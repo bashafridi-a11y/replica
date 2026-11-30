@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["KeepframeExportModule"] },
+  "android": { "modules": ["app.keepframe.export.KeepframeExportModule"] }
+}

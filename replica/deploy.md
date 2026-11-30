@@ -71,6 +71,35 @@ Never paste certificates or passwords into chat. They go into GitHub → Setting
 - **Exports:** watch for "the export came out black/silent" errors, which come from the output check. They point to a GPU encoder problem on specific machines; the software fallback should cover it.
 - **Whisper model downloads** failing behind corporate proxies: the app shows the error, and the basic engine works offline.
 
-## Mobile
+## Mobile (iOS and Android)
 
-The iOS and Android app is the next task (Expo, sharing `app/shared`). Store submission needs the Apple account above plus a Google Play Console account ($25 once), and the listing from `/replica-launch`.
+The app is in `mobile/`: Expo SDK 58, sharing `app/shared` with the desktop. Details are in `mobile/README.md`.
+
+| check | result |
+| --- | --- |
+| Typecheck (`npm run typecheck`) | **pass** |
+| Unit tests (`npm test`) | **pass**: 3 (render plan: sizes, timing, speed, sound order, what's desktop-only) |
+| UI end to end (`npm run e2e`, web build at iPhone 13 size) | **pass**: 2. Create (double tap makes one), import a video and a photo, scrub, split, delete, undo/redo, speed, a title with emoji, canvas shape, trim by dragging a handle (one undo step), reload keeps everything. |
+| Brand sweep | **clean** |
+| Native export (Swift / Kotlin) | **not compiled or run.** There's no Xcode here, and the Android SDK download is blocked. |
+| Real phones | **not tested** |
+
+What this leaves untested: anything native. That covers import from the real photo library, playback on a phone, the exporters, saving to Photos, and share. The web build runs the same screens through react-native-web, so the layout and the edit logic are covered, but the native parts are not.
+
+### Your steps for the stores
+
+| # | step | cost |
+| --- | --- | --- |
+| 1 | An Expo account, then in `mobile/`: `npx eas login`, `npx eas init` (fills in the project id) | free tier |
+| 2 | `npx eas build --profile development --platform ios` and `android`. Install them on your phones and run the manual checks below. **Fix what the first native build reports** (most likely in the two exporters). | free tier minutes |
+| 3 | Apple Developer Program (the same account as the Mac app). EAS creates the certificates and profiles when you sign in during the build. | $99/year (shared) |
+| 4 | Google Play Console | $25 once |
+| 5 | `npx eas build --profile production --platform all`, then `npx eas submit -p ios` (TestFlight) and `-p android` (internal testing) | – |
+| 6 | Store listing, screenshots and privacy answers from `/replica-launch`. Both stores ask about data collection: the app collects nothing and has no network calls. | – |
+
+Manual checks on a phone:
+- Import a long 4K HDR video from the camera roll.
+- Export 1080p: check that the text is in the right place, a sped-up voice keeps its pitch, music fades, and the length is right.
+- Save the export to Photos, and share it.
+- Kill the app mid-edit and reopen it.
+- Delete a project.

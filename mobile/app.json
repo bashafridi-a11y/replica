@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Keepframe",
+    "slug": "keepframe",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0e0f12",
+    "splash": { "image": "./assets/splash-icon.png", "resizeMode": "contain", "backgroundColor": "#0e0f12" },
+    "ios": {
+      "bundleIdentifier": "app.keepframe.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Keepframe opens the photos and videos you choose to edit.",
+        "NSPhotoLibraryAddUsageDescription": "Keepframe saves the videos you export to your library.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "app.keepframe.mobile",
+      "adaptiveIcon": { "foregroundImage": "./assets/adaptive-icon.png", "backgroundColor": "#6d4cff" },
+      "edgeToEdgeEnabled": true
+    },
+    "web": { "bundler": "metro", "output": "single", "favicon": "./assets/favicon.png" },
+    "plugins": [
+      "expo-video",
+      "expo-sharing",
+      ["expo-image-picker", { "photosPermission": "Keepframe opens the photos and videos you choose to edit.", "cameraPermission": false, "microphonePermission": false }],
+      ["expo-media-library", { "photosPermission": "Keepframe saves the videos you export to your library.", "savePhotosPermission": "Keepframe saves the videos you export to your library.", "isAccessMediaLocationEnabled": false }]
+    ]
+  }
+}
