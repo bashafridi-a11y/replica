@@ -5,7 +5,8 @@
 | Electron, Chromium, Node.js | MIT / BSD-style | application shell |
 | FFmpeg (LGPL build, no GPL components) | LGPL-2.1-or-later | separate executable `bin/ffmpeg`, `bin/ffprobe`; source: https://ffmpeg.org, build configuration in `.github/workflows/release.yml` |
 | OpenH264 (via FFmpeg) | BSD-2-Clause | software H.264 encoding |
-| whisper.cpp | MIT | separate executable `bin/whisper-cli`; models downloaded from the official repository on first use (MIT, OpenAI Whisper weights) |
+| whisper.cpp | MIT | separate executable `bin/whisper-cli` |
+| Whisper model weights | MIT (OpenAI), ggml conversion by the whisper.cpp project (MIT) | `models/whisper/ggml-base-q5_1.bin` ships with the app; other sizes download on first use from the whisper.cpp model repository |
 | pocketsphinx and its en-US model | BSD-2-Clause | separate executable `bin/pocketsphinx`, `models/pocketsphinx` |
 | MediaPipe Tasks Vision + selfie segmenter model | Apache-2.0 | background removal |
 | React, Zustand, Immer | MIT | user interface |

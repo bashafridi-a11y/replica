@@ -1,5 +1,5 @@
 // Speech to text for captions. Engines run as separate processes:
-//  - whisper.cpp (`whisper-cli`), multilingual, models downloaded on first use
+//  - whisper.cpp (`whisper-cli`), multilingual: the base model ships with the app; others download on first use
 //  - pocketsphinx (`pocketsphinx`), English only, model shipped with the binary
 //  - fixture (tests only): KEEPFRAME_ASR_FIXTURE points at recorded engine output
 import { ChildProcess, spawn } from 'child_process';
@@ -21,6 +21,15 @@ export const WHISPER_MODELS: { id: string; file: string; name: string; mb: numbe
   { id: 'whisper-small', file: 'ggml-small.bin', name: 'Most accurate (Whisper small)', mb: 466, detail: '99 languages, slower, best with accents and noise' },
   { id: 'whisper-tiny', file: 'ggml-tiny.bin', name: 'Fast (Whisper tiny)', mb: 75, detail: '99 languages, quickest, less accurate' },
 ];
+/** The model inside the installer (resources/models/whisper), so good captions work offline straight away. */
+export const BUILTIN_WHISPER = { id: 'whisper-builtin', file: 'ggml-base-q5_1.bin', name: 'Accurate (Whisper, built in)', detail: '99 languages, works offline, nothing to download' };
+const builtinModel = () => process.env.KEEPFRAME_WHISPER_BUILTIN || path.join(resources(), 'models', 'whisper', BUILTIN_WHISPER.file);
+/** Where a Whisper engine's model lives: inside the app for the built-in one, else in the user's data folder. */
+function whisperModelPath(id: string): string | null {
+  if (id === BUILTIN_WHISPER.id) return builtinModel();
+  const m = WHISPER_MODELS.find((x) => x.id === id);
+  return m ? path.join(modelsDir(), m.file) : null;
+}
 const modelUrl = (file: string) => `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${file}`;
 
 function findBin(envName: string, name: string): string | null {
@@ -41,16 +50,21 @@ const sphinxModel = () => process.env.POCKETSPHINX_MODEL || path.join(resources(
 
 export function engines(): CaptionEngineInfo[] {
   const wb = whisperBin();
-  const out: CaptionEngineInfo[] = WHISPER_MODELS.map((m) => {
+  const builtin = fs.existsSync(builtinModel());
+  const out: CaptionEngineInfo[] = [];
+  if (builtin)
+    out.push({ id: BUILTIN_WHISPER.id, name: BUILTIN_WHISPER.name, detail: BUILTIN_WHISPER.detail, languages: 'many', ready: !!wb, needs: wb ? undefined : 'The Whisper engine is not installed in this build.' });
+  // the full base model adds little over the built-in one, so it is only offered when that is missing
+  for (const m of WHISPER_MODELS.filter((x) => !(builtin && x.id === 'whisper-base'))) {
     const model = path.join(modelsDir(), m.file);
     const hasModel = fs.existsSync(model);
-    return {
+    out.push({
       id: m.id, name: m.name, detail: m.detail, languages: 'many',
       ready: !!wb && hasModel,
       needs: !wb ? 'The Whisper engine is not installed in this build.' : hasModel ? undefined : `Downloads a ${m.mb} MB model once.`,
       downloadMB: hasModel ? undefined : m.mb,
-    };
-  });
+    });
+  }
   const sb = sphinxBin();
   const sm = sphinxModel();
   out.push({
@@ -154,11 +168,10 @@ export async function transcribe(args: { project: Project; engine: string; langu
       if (r.code !== 0) throw new Error(`Recognition failed: ${r.stderr.trim().split('\n').pop()}`);
       words = parsePocketsphinx(r.stdout);
     } else {
-      const m = WHISPER_MODELS.find((x) => x.id === args.engine);
+      const model = whisperModelPath(args.engine);
       const bin = whisperBin();
-      if (!m || !bin) throw new Error('The Whisper engine is not installed in this build.');
-      const model = path.join(modelsDir(), m.file);
-      if (!fs.existsSync(model)) throw new Error('Download the model first.');
+      if (!model || !bin) throw new Error('The Whisper engine is not installed in this build.');
+      if (!fs.existsSync(model)) throw new Error(args.engine === BUILTIN_WHISPER.id ? 'The built-in model is missing. Reinstall Keepframe, or download a model.' : 'Download the model first.');
       const wav = await voiceWav(args.project, args.includeMusic, dir);
       const outBase = path.join(dir, 'out');
       const r = await runTracked(

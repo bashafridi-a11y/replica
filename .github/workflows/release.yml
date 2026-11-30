@@ -57,8 +57,8 @@ jobs:
       - name: Real speech engines on real speech
         if: matrix.os != 'win'
         run: |
-          curl -fsSL -o /tmp/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
-          WHISPER_CLI=resources/bin/${{ matrix.os }}-${{ matrix.arch }}/whisper-cli WHISPER_MODEL=/tmp/ggml-tiny.bin \
+          # the model that ships in the installer
+          WHISPER_CLI=resources/bin/${{ matrix.os }}-${{ matrix.arch }}/whisper-cli WHISPER_MODEL=resources/models/whisper/ggml-base-q5_1.bin \
           POCKETSPHINX=resources/bin/${{ matrix.os }}-${{ matrix.arch }}/pocketsphinx POCKETSPHINX_MODEL=resources/models/pocketsphinx/en-us \
           npx vitest run tests/asr-real.test.ts
       - name: Build installers

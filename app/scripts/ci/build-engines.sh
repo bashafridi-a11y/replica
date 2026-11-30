@@ -47,4 +47,20 @@ cmake --build pocketsphinx/build --config Release -j"$JOBS"
 find pocketsphinx/build -name "pocketsphinx$EXE" -type f -perm -u+x -exec cp {} "$OUT/" \; || find pocketsphinx/build -name "pocketsphinx$EXE" -exec cp {} "$OUT/" \;
 cp -R pocketsphinx/model/en-us/* "$ROOT/resources/models/pocketsphinx/"
 
+# --- Whisper base model (quantised), shipped so good captions work offline with no download ---
+# Pin its SHA-256 in WHISPER_MODEL_SHA256 once known (printed below); until then it is checked for shape and size.
+MODEL_DIR="$ROOT/resources/models/whisper"; mkdir -p "$MODEL_DIR"
+MODEL="$MODEL_DIR/ggml-base-q5_1.bin"
+if [ ! -s "$MODEL" ]; then
+  curl -fsSL --retry 3 -o "$MODEL.part" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin"
+  mv "$MODEL.part" "$MODEL"
+fi
+SIZE=$(wc -c < "$MODEL" | tr -d ' ')
+MAGIC=$(head -c 4 "$MODEL" | od -An -tx1 | tr -d ' \n')
+SHA=$( (sha256sum "$MODEL" 2>/dev/null || shasum -a 256 "$MODEL") | cut -d' ' -f1)
+echo "whisper model: $SIZE bytes, sha256 $SHA"
+[ "$MAGIC" = "6c6d6767" ] || { echo "not a ggml model (magic $MAGIC)"; exit 1; }
+[ "$SIZE" -gt 40000000 ] && [ "$SIZE" -lt 90000000 ] || { echo "unexpected model size $SIZE"; exit 1; }
+if [ -n "${WHISPER_MODEL_SHA256:-}" ] && [ "$SHA" != "$WHISPER_MODEL_SHA256" ]; then echo "model checksum mismatch"; exit 1; fi
+
 ls -la "$OUT"

@@ -15,7 +15,7 @@ Date: 2026-11-30. Keepframe is a desktop app, so "deploy" means signed installer
 | Contrast (`contrast.py`) | 0 AA failures |
 | Favicon, titles, icon | Keepframe's own (`resources/brand`) |
 | Store listing (`listing.py`) | n/a for direct download; needed for the mobile stores (`/replica-launch`) |
-| Privacy policy / terms | **to do** (`/replica-launch`). The app collects nothing; the policy should say so and list the one network call it makes (the Whisper model download from huggingface.co). |
+| Privacy policy / terms | **to do** (`/replica-launch`). The app collects nothing; the policy should say so and list the one network call it makes: downloading the optional larger or smaller Whisper models from huggingface.co. The standard model ships inside the app, so captions need no network. |
 | Account deletion, cookies | n/a: no accounts, no website yet |
 
 ## Licensing decision built into the installers
@@ -37,7 +37,13 @@ Date: 2026-11-30. Keepframe is a desktop app, so "deploy" means signed installer
 
   (That local build used this machine's ffmpeg in `resources/bin` for the test only; release builds use the LGPL ffmpeg from the workflow.)
 
-## What runs in CI (not run yet)
+## Captions work offline out of the box
+
+The installers include the quantised Whisper base model (`ggml-base-q5_1.bin`, about 57 MB, MIT). It's the default caption engine, needs no download, and handles 99 languages. The installers grow by that much. The basic engine (pocketsphinx) stays as a last resort; CI showed it's rough on synthetic speech.
+
+The build checks the model is a real ggml file of the expected size and prints its SHA-256 in the "Build ffmpeg…" step log (`whisper model: … sha256 …`). **Pin it:** add that value to the workflow as `WHISPER_MODEL_SHA256` (an env on the build-engines steps), so a changed upstream file fails the build instead of shipping.
+
+## What runs in CI
 
 `.github/workflows/release.yml` (Actions → **Release** → Run workflow; manual only):
 
@@ -69,7 +75,7 @@ Never paste certificates or passwords into chat. They go into GitHub → Setting
 - **Crash reports:** there's no telemetry, by design ("private by default"). Add an **opt-in** crash reporter if you want reports (Electron `crashReporter` to Sentry or a self-hosted endpoint), and say so in the privacy policy.
 - **Install problems:** Gatekeeper and SmartScreen warnings mean signing or notarisation is missing.
 - **Exports:** watch for "the export came out black/silent" errors, which come from the output check. They point to a GPU encoder problem on specific machines; the software fallback should cover it.
-- **Whisper model downloads** failing behind corporate proxies: the app shows the error, and the basic engine works offline.
+- **Whisper model downloads** (only for the optional extra sizes) failing behind corporate proxies: the app shows the error, and the built-in Whisper model works offline.
 
 ## Mobile (iOS and Android)
 
