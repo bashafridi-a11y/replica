@@ -56,7 +56,14 @@ export function parsePocketsphinx(out: string, offsetMs = 0): Word[] {
   for (const line of out.split(/\r?\n/)) {
     const s = line.trim();
     if (!s.startsWith('{')) continue;
-    const u = JSON.parse(s) as { w?: { b: number; d: number; t: string }[] };
+    const u = JSON.parse(s) as { b?: number; d?: number; t?: string; w?: { b: number; d: number; t: string }[] };
+    if (!u.w?.length && u.t?.trim() && u.b !== undefined && u.d) {
+      // no word timings in this utterance: spread its words evenly over it
+      const ts = u.t.trim().split(/\s+/);
+      const each = u.d / ts.length;
+      ts.forEach((t, i) => words.push({ start: offsetMs + (u.b! + i * each) * 1000, end: offsetMs + (u.b! + (i + 1) * each) * 1000, text: t }));
+      continue;
+    }
     for (const w of u.w ?? []) {
       if (!w.t || w.t.startsWith('<') || w.t.startsWith('[') || w.t === '(NULL)') continue;
       words.push({ start: offsetMs + w.b * 1000, end: offsetMs + (w.b + w.d) * 1000, text: w.t.replace(/\(\d+\)$/, '') });

@@ -112,4 +112,10 @@ describe('accents and scripts survive', () => {
     const clip = lineToClip(l, captionStyle('classic'));
     expect(parseSrt(toSrt([clip]))[0].text).toBe(text);
   });
+  it('pocketsphinx output without word timings still gives words, spread over the utterance', () => {
+    const w = parsePocketsphinx('{"b":1.0,"d":2.0,"p":0.9,"t":"hello big world"}\n{"b":4.0,"d":0.5,"p":1,"t":""}');
+    expect(w.map((x) => x.text)).toEqual(['hello', 'big', 'world']);
+    expect(w[0].start).toBeCloseTo(1000);
+    expect(w[2].end).toBeCloseTo(3000);
+  });
 });
