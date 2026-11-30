@@ -44,6 +44,9 @@ jobs:
         if: matrix.os == 'win'
         uses: msys2/setup-msys2@v2
         with: { msystem: MINGW64, install: mingw-w64-x86_64-toolchain mingw-w64-x86_64-nasm mingw-w64-x86_64-cmake make git diffutils pkgconf }
+      - name: ffmpeg for the tests (Windows; test-only, the installers ship the LGPL build)
+        if: matrix.os == 'win'
+        run: choco install ffmpeg -y --no-progress
       - run: npm ci
       - name: Build ffmpeg (LGPL), whisper-cli, pocketsphinx
         if: matrix.os != 'win'

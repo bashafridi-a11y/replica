@@ -10,6 +10,32 @@ import type { MediaAsset } from '../shared/types';
 const OUT = path.join(__dirname, '.out', 'pack');
 const sha = (f: string) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
+/** A minimal ustar archive with names taken as given (no safety rewriting). */
+function rawTar(entries: [string, string][]): Buffer {
+  const blocks: Buffer[] = [];
+  for (const [name, text] of entries) {
+    const data = Buffer.from(text);
+    const h = Buffer.alloc(512);
+    const put = (v: string, off: number, len: number) => h.write(v.slice(0, len), off, 'ascii');
+    put(name, 0, 100);
+    put('0000644\0', 100, 8);
+    put('0000000\0', 108, 8);
+    put('0000000\0', 116, 8);
+    put(`${data.length.toString(8).padStart(11, '0')}\0`, 124, 12);
+    put(`${Math.floor(Date.now() / 1000).toString(8).padStart(11, '0')}\0`, 136, 12);
+    put('        ', 148, 8);
+    put('0', 156, 1);
+    put('ustar\0', 257, 6);
+    put('00', 263, 2);
+    let sum = 0;
+    for (const b of h) sum += b;
+    put(`${sum.toString(8).padStart(6, '0')}\0 `, 148, 8);
+    blocks.push(h, data, Buffer.alloc((512 - (data.length % 512)) % 512));
+  }
+  blocks.push(Buffer.alloc(1024));
+  return Buffer.concat(blocks);
+}
+
 describe('project packages', () => {
   it('round-trips a project and its media byte for byte, and system tar can read it', async () => {
     fs.rmSync(OUT, { recursive: true, force: true });
@@ -27,7 +53,7 @@ describe('project packages', () => {
     await packProject(p, pkg, (x) => seen.push(x));
     expect(seen[seen.length - 1]).toBeCloseTo(1);
     // standard tar tools understand it
-    expect(execFileSync('tar', ['-tf', pkg]).toString().trim().split('\n')).toEqual(['keepframe.json', 'project.json', 'media/ast_1.mp4', 'luts/lut_1.cube']);
+    expect(execFileSync('tar', ['-tf', pkg]).toString().trim().split(/\r?\n/)).toEqual(['keepframe.json', 'project.json', 'media/ast_1.mp4', 'luts/lut_1.cube']);
     const q = await unpackProject(pkg, path.join(OUT, 'projects'));
     expect(q.id).not.toBe(p.id);
     expect(q.name).toBe('Trip (imported)');
@@ -39,13 +65,9 @@ describe('project packages', () => {
 
   it('refuses packages that try to write outside the project', async () => {
     const evil = path.join(OUT, 'evil.keepframe');
-    // build a tar by hand with a traversal name using system tar
-    const src = path.join(OUT, 'evil-src');
-    fs.mkdirSync(path.join(src, 'media'), { recursive: true });
-    fs.writeFileSync(path.join(src, 'keepframe.json'), '{}');
-    fs.writeFileSync(path.join(src, 'project.json'), '{}');
-    fs.writeFileSync(path.join(OUT, 'pwned.txt'), 'x');
-    execFileSync('tar', ['-cf', evil, '-C', src, 'keepframe.json', 'project.json', '-C', OUT, '../pack/pwned.txt'].filter(Boolean), { stdio: 'ignore' });
+    // build the tar byte by byte: system tars refuse (Windows) or quietly rewrite (GNU) a "../" name
+    fs.mkdirSync(OUT, { recursive: true });
+    fs.writeFileSync(evil, rawTar([['keepframe.json', '{}'], ['project.json', '{}'], ['../pack/pwned.txt', 'x']]));
     await expect(unpackProject(evil, path.join(OUT, 'projects'))).rejects.toThrow(/should not/);
     await expect(writeTar(path.join(OUT, 'x.tar'), [{ name: '../x', data: Buffer.from('a') }])).rejects.toThrow(/bad entry/);
     expect(listTar(evil).length).toBe(3);
