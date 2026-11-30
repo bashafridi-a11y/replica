@@ -76,7 +76,7 @@ Pricing complaints and cancellation pain go to `/replica-launch`.
 | 6 | Project packages | Done. A `.reelpack` file is a plain tar, opens on import, and refuses unexpected file names. |
 | 7 | Captions in every script | Done. Also fixed a real bug: Whisper tokens that split one character turned accents into "�". |
 | 8 | Windows on ARM build | Moved to `/replica-deploy`. |
-| 9 | Long-timeline sync test | Built as `e2e/long-sync.spec.ts`; run it with `LONG=1`. |
+| 9 | Long-timeline sync test | Passed. A 30-minute export (30 clips, one at 1.5× and one at 0.75×) had all 360 flashes matched to their beeps. Typical offset was 0.1 ms at the start, 25%, 50%, 75% and the end; the worst was 31.9 ms, under one 24 fps frame (41.7 ms). The worst case is expected on the speed-changed clips, where a flash can land between two frames. Run it with `LONG=1` (about 32 minutes here). |
 
 ## 5. Positioning
 

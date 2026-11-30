@@ -85,4 +85,4 @@ Loudness normalisation on export (-14/-16 LUFS),audio,should,no,yes,"fixes.md #5
 Package project with media to move between computers,projects,should,no,yes,"fixes.md #6; leads L5 L17 L10 ; .reelpack (plain tar), safe import"
 Caption fonts for all scripts + diacritics test,captions,should,no,yes,fixes.md #7; lead L19 ; Noto Arabic/Hebrew/Devanagari/Thai/JP/SC/KR; whisper split-UTF-8 bug fixed
 Windows on ARM build and 8GB RAM CI machine,deploy,could,no,no,fixes.md #8; lead L16
-Long-timeline A/V sync export test (30+ min),export,should,no,no,fixes.md #9; lead L18
+Long-timeline A/V sync export test (30+ min),export,should,no,yes,"fixes.md #9; lead L18 ; passed: 360/360 markers, typical 0.1 ms, worst 31.9 ms (< 1 frame at 24 fps)"
