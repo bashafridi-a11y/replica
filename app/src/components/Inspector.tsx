@@ -44,6 +44,7 @@ function Field(props: {
       </label>
       <input
         type="range"
+        aria-label={props.label}
         min={props.min}
         max={props.max}
         step={props.step ?? 1}
@@ -131,13 +132,13 @@ function ProjectSettings({ p }: { p: Project }) {
         <div className="field wide"><label>Size</label><span className="note">{p.canvas.width} × {p.canvas.height} ({ratioLabel(p.canvas.width, p.canvas.height)})</span></div>
         <div className="field wide">
           <label>Frame rate</label>
-          <select value={p.canvas.fps} onChange={(e) => A.updateProject((pp) => ({ ...pp, canvas: { ...pp.canvas, fps: Number(e.target.value) } }))}>
+          <select aria-label="Frame rate" value={p.canvas.fps} onChange={(e) => A.updateProject((pp) => ({ ...pp, canvas: { ...pp.canvas, fps: Number(e.target.value) } }))}>
             {[24, 25, 30, 50, 60].map((f) => <option key={f} value={f}>{f} fps</option>)}
           </select>
         </div>
         <div className="field wide">
           <label>Background</label>
-          <input type="color" value={p.canvas.background} onChange={(e) => A.updateProject((pp) => ({ ...pp, canvas: { ...pp.canvas, background: e.target.value } }))} />
+          <input type="color" aria-label="Background colour" value={p.canvas.background} onChange={(e) => A.updateProject((pp) => ({ ...pp, canvas: { ...pp.canvas, background: e.target.value } }))} />
         </div>
       </Section>
       {(p.markers?.length ?? 0) > 0 && (
@@ -237,7 +238,7 @@ function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKi
             <Field label="Opacity" value={propAt(clip, 'opacity', local)} min={0} max={100} display={(v) => v * 100} parse={(v) => Math.min(1, v / 100)} set={editProp('opacity')} kf={kf('opacity')} />
             <div className="field wide">
               <label>Mode</label>
-              <select value={clip.blend ?? 'normal'} onChange={(e) => commit((c) => { c.blend = e.target.value === 'normal' ? undefined : (e.target.value as BlendMode); })} data-testid="blend">
+              <select aria-label="Blend mode" value={clip.blend ?? 'normal'} onChange={(e) => commit((c) => { c.blend = e.target.value === 'normal' ? undefined : (e.target.value as BlendMode); })} data-testid="blend">
                 {BLEND_MODES.map((m) => <option key={m} value={m}>{m === 'softLight' ? 'Soft light' : m[0].toUpperCase() + m.slice(1)}</option>)}
               </select>
             </div>
@@ -344,7 +345,7 @@ function ChromaSection({ clip, commit, edit }: { clip: Clip; commit: Commit; edi
           <div className="field wide">
             <label>Colour</label>
             <div className="toggle-row" style={{ alignItems: 'center' }}>
-              <input type="color" value={k.color} onChange={(e) => commit((c) => { c.chroma!.color = e.target.value; }, 'chroma-color')} />
+              <input type="color" aria-label="Key colour" value={k.color} onChange={(e) => commit((c) => { c.chroma!.color = e.target.value; }, 'chroma-color')} />
               <button className={`btn ${picking ? 'primary' : ''}`} style={{ height: 26 }} onClick={pick} title="Click the preview to pick the background colour">{picking ? 'Click the preview…' : 'Pick'}</button>
             </div>
           </div>
@@ -365,7 +366,7 @@ function TransitionSection({ p, clip, edit }: { p: Project; clip: Clip; edit: Ed
     <Section title="Transition to next clip">
       <div className="field wide">
         <label>Type</label>
-        <select value={tr?.type ?? ''} onChange={(e) => A.applyTransition((e.target.value || null) as never)} data-testid="transition-select">
+        <select aria-label="Transition type" value={tr?.type ?? ''} onChange={(e) => A.applyTransition((e.target.value || null) as never)} data-testid="transition-select">
           <option value="">None</option>
           {TRANSITIONS.map((x) => <option key={x.type} value={x.type}>{x.name}</option>)}
         </select>
@@ -387,7 +388,7 @@ function ColorSection({ p, clip, commit, edit }: { p: Project; clip: Clip; commi
       <Section title="Filter">
         <div className="field wide">
           <label>Look</label>
-          <select value={clip.filter?.id ?? ''} onChange={(e) => A.applyFilter(e.target.value || null)} data-testid="filter-select">
+          <select aria-label="Filter" value={clip.filter?.id ?? ''} onChange={(e) => A.applyFilter(e.target.value || null)} data-testid="filter-select">
             <option value="">None</option>
             {FILTERS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </select>
@@ -408,7 +409,7 @@ function ColorSection({ p, clip, commit, edit }: { p: Project; clip: Clip; commi
       <Section title="LUT" right={<button className="btn ghost" style={{ height: 22, fontSize: 11 }} onClick={() => void A.importLut()}>Import .cube</button>}>
         <div className="field wide">
           <label>LUT</label>
-          <select value={clip.lut?.id ?? ''} onChange={(e) => commit((cc) => { if (e.target.value) cc.lut = { id: e.target.value, intensity: cc.lut?.intensity ?? 1 }; else delete cc.lut; })}>
+          <select aria-label="LUT" value={clip.lut?.id ?? ''} onChange={(e) => commit((cc) => { if (e.target.value) cc.lut = { id: e.target.value, intensity: cc.lut?.intensity ?? 1 }; else delete cc.lut; })}>
             <option value="">None</option>
             {(p.luts ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
           </select>
@@ -519,7 +520,7 @@ function EffectInspector({ clip, commit, edit }: { clip: Clip; commit: Commit; e
       <Section title="Effect">
         <div className="field wide">
           <label>Type</label>
-          <select value={clip.effect!.type} onChange={(e) => commit((c) => { c.effect!.type = e.target.value as never; })}>
+          <select aria-label="Effect type" value={clip.effect!.type} onChange={(e) => commit((c) => { c.effect!.type = e.target.value as never; })}>
             {EFFECTS.map((x) => <option key={x.type} value={x.type}>{x.name}</option>)}
           </select>
         </div>
@@ -537,7 +538,7 @@ function TextSection({ text, commit, edit }: { text: TextStyle; commit: Commit; 
       <textarea value={text.content} onChange={(e) => commit((c) => { c.text!.content = e.target.value; }, 'content')} data-testid="text-content" style={{ marginBottom: 10 }} />
       <div className="field wide">
         <label>Font</label>
-        <select value={text.fontFamily} onChange={(e) => set({ fontFamily: e.target.value })} style={{ fontFamily: `"${text.fontFamily}"` }}>
+        <select aria-label="Font" value={text.fontFamily} onChange={(e) => set({ fontFamily: e.target.value })} style={{ fontFamily: `"${text.fontFamily}"` }}>
           {FONTS.map((f) => <option key={f} value={f} style={{ fontFamily: `"${f}"` }}>{f}</option>)}
         </select>
       </div>
@@ -552,14 +553,14 @@ function TextSection({ text, commit, edit }: { text: TextStyle; commit: Commit; 
           ))}
         </div>
       </div>
-      <div className="field wide"><label>Color</label><input type="color" value={text.color} onChange={(e) => set({ color: e.target.value })} /></div>
-      <div className="field wide"><label>Outline</label><input type="color" value={text.strokeColor} onChange={(e) => set({ strokeColor: e.target.value })} /></div>
+      <div className="field wide"><label>Color</label><input type="color" aria-label="Text colour" value={text.color} onChange={(e) => set({ color: e.target.value })} /></div>
+      <div className="field wide"><label>Outline</label><input type="color" aria-label="Outline colour" value={text.strokeColor} onChange={(e) => set({ strokeColor: e.target.value })} /></div>
       <Field label="Width" value={text.strokeWidth} min={0} max={30} set={edit((c, v) => { c.text!.strokeWidth = Math.round(v); })} />
       <div className="field wide">
         <label>Background</label>
         <div className="toggle-row" style={{ alignItems: 'center' }}>
           <input type="checkbox" checked={!!text.background} onChange={(e) => set({ background: e.target.checked ? '#000000' : null })} aria-label="Background" />
-          {text.background && <input type="color" value={text.background} onChange={(e) => set({ background: e.target.value })} />}
+          {text.background && <input type="color" aria-label="Background colour" value={text.background} onChange={(e) => set({ background: e.target.value })} />}
         </div>
       </div>
       <div className="field wide">
@@ -592,7 +593,7 @@ function VoiceOverSection({ clipId }: { clipId: string }) {
         <>
           <div className="field wide">
             <label>Voice</label>
-            <select value={voice} onChange={(e) => setVoice(e.target.value)} data-testid="tts-voice">
+            <select aria-label="Voice" value={voice} onChange={(e) => setVoice(e.target.value)} data-testid="tts-voice">
               {voices?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
             </select>
           </div>

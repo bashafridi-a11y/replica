@@ -83,7 +83,7 @@ export function CaptionsPanel() {
     <div className="captions">
       <div className="row-block">
         <label className="lbl">Engine</label>
-        <select value={engine} onChange={(e) => setEngine(e.target.value)} disabled={!!busy} data-testid="caption-engine">
+        <select aria-label="Caption engine" value={engine} onChange={(e) => setEngine(e.target.value)} disabled={!!busy} data-testid="caption-engine">
           {engines?.map((e) => <option key={e.id} value={e.id}>{e.name}{e.ready ? '' : ' (not ready)'}</option>)}
         </select>
         {current && <div className="note">{current.detail}{current.needs ? ` · ${current.needs}` : ''}</div>}
@@ -91,7 +91,7 @@ export function CaptionsPanel() {
       {current?.languages === 'many' && (
         <div className="row-block">
           <label className="lbl">Language</label>
-          <select value={lang} onChange={(e) => setLang(e.target.value)} disabled={!!busy}>
+          <select aria-label="Caption language" value={lang} onChange={(e) => setLang(e.target.value)} disabled={!!busy}>
             {LANGS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </div>
@@ -136,7 +136,7 @@ export function CaptionsPanel() {
             <label className="check" style={{ margin: 0 }}>
               <input type="checkbox" checked={!!hl} onChange={(e) => A.setCaptionPatch({ highlight: e.target.checked ? '#ffd24d' : null })} /> Highlight spoken word
             </label>
-            {hl && <input type="color" value={hl} onChange={(e) => A.setCaptionPatch({ highlight: e.target.value })} />}
+            {hl && <input type="color" aria-label="Highlight colour" value={hl} onChange={(e) => A.setCaptionPatch({ highlight: e.target.value })} />}
           </div>
           <div className="seg" style={{ margin: '12px 0 4px' }}>
             <button className={view === 'lines' ? 'on' : ''} onClick={() => setView('lines')}>Lines</button>

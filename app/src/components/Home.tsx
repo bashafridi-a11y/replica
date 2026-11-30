@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ASPECTS, FILMSTRIP_TILE_W, ProjectSummary } from '../../shared/types';
 import { api, mediaUrl } from '../lib/api';
 import { ratioLabel, relDate, shortDuration } from '../lib/format';
@@ -150,7 +150,10 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
   useEffect(() => {
     void api.getSettings().then((s) => setFps(s.defaultFps));
   }, []);
+  const busy = useRef(false);
   const create = async () => {
+    if (busy.current) return; // a double click must make one project, not two
+    busy.current = true;
     const a = ASPECTS[aspect];
     const p = await api.createProject({ name: name.trim() || 'Untitled', width: a.w, height: a.h, fps });
     onClose();

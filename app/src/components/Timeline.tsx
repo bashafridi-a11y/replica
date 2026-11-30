@@ -317,6 +317,9 @@ export function Timeline() {
         <div
           className="tl-scroll"
           ref={scrollRef}
+          tabIndex={0}
+          role="region"
+          aria-label="Timeline"
           onScroll={(e) => {
             if (headRef.current) headRef.current.scrollTop = e.currentTarget.scrollTop;
           }}

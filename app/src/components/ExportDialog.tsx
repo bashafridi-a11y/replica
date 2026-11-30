@@ -54,7 +54,17 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const hw = encoders?.[settings.codec].filter((e) => !isSoftware(e)) ?? [];
   const hevcOk = (encoders?.hevc.length ?? 1) > 0;
 
+  const starting = useRef(false);
   const start = async () => {
+    if (starting.current) return; // a double click must start one export, not two racing for the same file
+    starting.current = true;
+    try {
+      await startOnce();
+    } finally {
+      starting.current = false;
+    }
+  };
+  const startOnce = async () => {
     const fmt = settings.format ?? 'mp4';
     const outPath = await api.pickExport(project.name, fmt === 'gif' ? 'gif' : fmt === 'audio' ? 'm4a' : 'mp4');
     if (!outPath) return;
@@ -107,7 +117,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           <>
             <div className="row">
               <label>Made for</label>
-              <select value={preset} disabled={running} data-testid="export-preset" onChange={(e) => {
+              <select aria-label="Made for" value={preset} disabled={running} data-testid="export-preset" onChange={(e) => {
                 setPreset(e.target.value);
                 const pr = PRESETS.find((x) => x.id === e.target.value);
                 if (pr) setSettings({ ...settings, ...pr.s, hardware: settings.hardware });
