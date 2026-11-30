@@ -5,6 +5,7 @@ declare global {
     api: Api;
     platform: string;
     onMenu?: (cb: (cmd: string) => void) => () => void;
+    onToast?: (cb: (msg: string) => void) => () => void;
   }
 }
 

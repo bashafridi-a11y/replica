@@ -3,11 +3,14 @@ import { ASPECTS, FILMSTRIP_TILE_W, ProjectSummary } from '../../shared/types';
 import { api, mediaUrl } from '../lib/api';
 import { ratioLabel, relDate, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
-import { IconEdit, IconFolder, IconPlus, IconTrash } from './icons';
+import { IconEdit, IconFolder, IconPlus, IconRotate, IconTrash } from './icons';
+import { SettingsDialog } from './SettingsDialog';
 
 export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [creating, setCreating] = useState(false);
+  const [settings, setSettings] = useState(false);
+  const [versions, setVersions] = useState<ProjectSummary | null>(null);
   const toast = useStore((s) => s.toast);
 
   const refresh = () => api.listProjects().then(setProjects).catch((e) => toast(String(e), 'error'));
@@ -34,6 +37,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
       <aside className="home-side">
         <div className="brand"><span className="brand-mark" />Reelwright</div>
         <div className="side-item active"><IconFolder /> Projects</div>
+        <button className="side-item" style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', marginTop: 'auto' }} onClick={() => setSettings(true)} data-testid="settings">⚙ Settings</button>
       </aside>
       <main className="home-main">
         <div className="hero">
@@ -63,6 +67,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
                 </div>
                 <div className="proj-menu" onClick={(e) => e.stopPropagation()}>
                   <button className="icon-btn" title="Rename" onClick={() => setRenaming(p.id)}><IconEdit /></button>
+                  <button className="icon-btn" title="Restore an earlier version" onClick={() => setVersions(p)}><IconRotate /></button>
                   <button className="icon-btn" title="Delete" onClick={() => remove(p)}><IconTrash /></button>
                 </div>
                 {renaming === p.id ? (
@@ -88,6 +93,8 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
         )}
       </main>
       {creating && <NewProjectDialog onClose={() => setCreating(false)} onCreated={(id) => onOpen(id)} />}
+      {settings && <SettingsDialog onClose={() => setSettings(false)} />}
+      {versions && <VersionsDialog p={versions} onClose={() => setVersions(null)} onRestored={() => { setVersions(null); void refresh(); }} />}
     </div>
   );
 }
@@ -96,6 +103,9 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
   const [name, setName] = useState(`Untitled ${new Date().toLocaleDateString()}`);
   const [aspect, setAspect] = useState(1); // 9:16 by default: most people make short-form
   const [fps, setFps] = useState(30);
+  useEffect(() => {
+    void api.getSettings().then((s) => setFps(s.defaultFps));
+  }, []);
   const create = async () => {
     const a = ASPECTS[aspect];
     const p = await api.createProject({ name: name.trim() || 'Untitled', width: a.w, height: a.h, fps });
@@ -136,6 +146,34 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
           <button className="btn" onClick={onClose}>Cancel</button>
           <button className="btn primary" onClick={create} data-testid="create-project">Create</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function VersionsDialog({ p, onClose, onRestored }: { p: ProjectSummary; onClose: () => void; onRestored: () => void }) {
+  const [list, setList] = useState<{ file: string; savedAt: string }[] | null>(null);
+  useEffect(() => {
+    void api.listVersions(p.id).then(setList);
+  }, [p.id]);
+  return (
+    <div className="scrim" onMouseDown={onClose}>
+      <div className="modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Versions">
+        <h2>Restore “{p.name}”</h2>
+        <div className="note" style={{ marginBottom: 10 }}>A version is kept every couple of minutes while you edit. Restoring keeps the current one as a version too.</div>
+        {list === null ? null : list.length === 0 ? (
+          <div className="empty">No earlier versions yet.</div>
+        ) : (
+          <div style={{ maxHeight: 300, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {list.map((v) => (
+              <div key={v.file} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 8px', background: 'var(--panel-2)', borderRadius: 6 }}>
+                <span>{new Date(v.savedAt).toLocaleString()}</span>
+                <button className="btn" onClick={async () => { await api.restoreVersion(p.id, v.file); onRestored(); }}>Restore</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="actions"><button className="btn" onClick={onClose}>Close</button></div>
       </div>
     </div>
   );

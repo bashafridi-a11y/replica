@@ -49,6 +49,7 @@ export function Preview() {
   const [size, setSize] = useState({ w: 0, h: 0, left: 0, top: 0 });
   const canvas = useStore((s) => s.project!.canvas);
   const playing = useStore((s) => s.playing);
+  const picking = useStore((s) => !!s.picking);
   const [guides, setGuides] = useState<{ v: boolean; h: boolean }>({ v: false, h: false });
 
   // fit canvas into the stage
@@ -82,7 +83,10 @@ export function Preview() {
       return;
     }
     engineRef.current = engine;
-    (window as unknown as { __previewPixel: (fx: number, fy: number) => number[] }).__previewPixel = (fx, fy) => engine.gl.pixelAt(fx, fy);
+    Object.assign(window, {
+      __previewPixel: (fx: number, fy: number) => engine.gl.pixelAt(fx, fy),
+      __previewReady: () => engine.complete,
+    });
     engine.setSize(sizeRef.current.w, sizeRef.current.h, useStore.getState().project!.canvas.width);
     let raf = 0;
     let clock: { t0: number; wall0: number; last: number } | null = null;
@@ -125,8 +129,18 @@ export function Preview() {
   };
 
   const onStageDown = (e: React.PointerEvent) => {
-    if (e.target !== canvasRef.current && e.target !== stageRef.current) return;
     const s = useStore.getState();
+    if (s.picking && engineRef.current) {
+      // eyedropper: sample the rendered preview
+      const r = canvasRef.current!.getBoundingClientRect();
+      const [pr, pg, pb] = engineRef.current.gl.pixelAt((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      const hex = `#${[pr, pg, pb].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+      const cb = s.picking;
+      s.setPicking(null);
+      cb(hex);
+      return;
+    }
+    if (e.target !== canvasRef.current && e.target !== stageRef.current) return;
     const p = s.project!;
     const pt = toCanvas(e);
     const locked = new Set(p.tracks.filter((t) => t.locked).flatMap((t) => t.clips.map((c) => c.id)));
@@ -222,7 +236,7 @@ export function Preview() {
 
   return (
     <section className="preview">
-      <div className="stage" ref={stageRef} onPointerDown={onStageDown}>
+      <div className={`stage ${picking ? 'picking' : ''}`} ref={stageRef} onPointerDown={onStageDown}>
         <canvas ref={canvasRef} style={{ width: size.w, height: size.h, position: 'absolute', left: size.left, top: size.top }} data-testid="preview-canvas" />
         <Handles ds={ds} left={size.left} top={size.top} onMove={startMove} onScale={startScale} onRotate={startRotate} />
         {guides.v && <div className="guide" style={{ left: size.left + size.w / 2, top: size.top, width: 1, height: size.h }} />}

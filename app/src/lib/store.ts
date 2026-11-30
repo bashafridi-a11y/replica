@@ -23,6 +23,8 @@ interface State {
   clipboard: Clip[];
   dirty: number; // bumps on every project change, drives autosave
   toasts: Toast[];
+  picking: ((hex: string) => void) | null; // eyedropper on the preview
+  setPicking(cb: ((hex: string) => void) | null): void;
 
   open(p: Project): void;
   close(): void;
@@ -53,6 +55,7 @@ function withAssets(snapshot: Project, current: Project): Project {
 }
 
 let toastId = 0;
+const earlyAssets = new Map<string, MediaAsset>();
 let lastCoalesce = { key: '', t: 0 };
 
 export const useStore = create<State>((set, get) => ({
@@ -68,6 +71,8 @@ export const useStore = create<State>((set, get) => ({
   clipboard: [],
   dirty: 0,
   toasts: [],
+  picking: null,
+  setPicking: (cb) => set({ picking: cb }),
 
   open: (p) => set({ project: p, past: [], future: [], selection: [], playheadMs: 0, playing: false, gestureBase: null }),
   close: () => set({ project: null, past: [], future: [], selection: [], playing: false }),
@@ -88,6 +93,10 @@ export const useStore = create<State>((set, get) => ({
       ...(select ? { selection: select } : {}),
     });
     get().setPlayhead(get().playheadMs); // clamp to new duration
+    if (earlyAssets.size) for (const [id, a] of [...earlyAssets]) if (next.assets.some((x) => x.id === id)) {
+      earlyAssets.delete(id);
+      get().patchAsset(a);
+    }
   },
 
   begin: () => {
@@ -123,7 +132,13 @@ export const useStore = create<State>((set, get) => ({
   patchAsset: (a) => {
     const { project, dirty } = get();
     if (!project) return;
-    set({ project: { ...project, assets: project.assets.map((x) => (x.id === a.id ? a : x)) }, dirty: dirty + 1 });
+    if (!project.assets.some((x) => x.id === a.id)) {
+      // update for an asset the renderer hasn't added yet (import still returning): apply it later
+      earlyAssets.set(a.id, a);
+      return;
+    }
+    // beats are detected in the renderer; keep them when main sends a newer asset
+    set({ project: { ...project, assets: project.assets.map((x) => (x.id === a.id ? { ...a, beats: a.beats ?? x.beats } : x)) }, dirty: dirty + 1 });
   },
   setAssetsOffline: (ids) => {
     const { project, dirty } = get();

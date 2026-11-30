@@ -101,6 +101,29 @@ Jobs (main process, in-memory queue with concurrency 2): `probe`, `filmstrip` (o
 3. **Should-haves, phase 2.** Keyframes, speed, transitions, effects, colour, masks, chroma, 4K/HEVC export, hardware encoding.
 4. **Fixes from `/replica-entrepreneur`.** Not run yet. Run it before phase 2 to decide priorities.
 
-## Later (not phase 1)
+## Phase 2 (built): one renderer for preview and export
 
-Accounts and payments for a Pro tier: Stripe Checkout plus a license key checked offline. AI captions with whisper.cpp in a worker. Cloud sync.
+Phase 1's Canvas-2D preview and ffmpeg-filter export couldn't stay identical once keyframes, masks, chroma, blend modes and transitions arrived. Phase 2 replaced both with a single path:
+
+- **`shared/frame.ts` → `describeFrame(project, t)`.** A pure description of every layer at time t: source file (original or variant) and source time, position, scale, rotation, opacity (keyframes and animations resolved), crop, colour, filter, LUT, mask, chroma and blend. It also lists transitions (both sides plus progress) and effect passes.
+- **`src/lib/gl/compositor.ts` (WebGL2).** Draws a `FrameDesc`, using premultiplied RGBA framebuffers ping-ponged per layer. Shaders: a layer shader (colour, filter look, 3D LUT, chroma key, masks), a blend shader with 9 modes, 14 transitions and 14 effects.
+- **Preview.** Pooled `<video>`/`<img>` elements feed the compositor as textures. Sound plays through separate `<audio>` elements (playbackRate, preservesPitch, Web Audio gain up to 200%).
+- **Export.** For frame n, main decodes the exact source frame each layer needs (one ffmpeg rawvideo reader per clip and file, picking the nearest frame for speed mapping). The renderer composites it with the same compositor class, reads the pixels back and streams them to the encoder over IPC. Audio is rendered separately by `shared/audio.ts` (atempo or asetrate for speed, `volume=eval=frame` expressions that mirror the JS keyframe easing, fades, mono duplicated to stereo the way Chromium plays it).
+- **Derived media ("variants").** Reverse (chunked, so memory stays bounded at 4K), stabilise (vidstab two-pass, falling back to deshake) and denoise (afftdn) are ffmpeg jobs that write files. Preview and export both read the same file, so they always match.
+- **Colour matrix.** Untagged HD is decoded as BT.709 and untagged SD as BT.601, which is what Chromium does. ffmpeg alone assumes BT.601, which shifted untagged HD colours in export. This was found by the parity test.
+- **Encoders.** Hardware encoders are detected by actually test-encoding with each one (VideoToolbox, NVENC, QSV, AMF, MediaFoundation). If a hardware encode fails, the export retries automatically with software x264/x265. HEVC is tagged `hvc1` for Apple players.
+
+Measured parity (e2e/phase2.spec.ts): the same frame from preview and export differs by at most 3/255 per channel. That covers a keyframed scale, a chroma-keyed overlay on a desaturated clip, the middle of a dissolve, and a reversed 2× clip.
+
+Known limits:
+- Speed curves play silent (constant speed keeps audio, with or without pitch).
+- Denoise is ignored while a clip is reversed.
+- Stabilise and reverse can't be combined on one clip.
+- Export decode is software ffmpeg.
+
+## Later
+
+- Phase 3: auto captions with whisper.cpp in a worker, an editable caption list, SRT export, background removal, TTS, templates.
+- Accounts and payments for a Pro tier: Stripe Checkout plus a license key checked offline.
+- Cloud sync.
+

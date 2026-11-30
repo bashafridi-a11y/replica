@@ -6,10 +6,12 @@ import { api, mediaUrl } from '../lib/api';
 import { shortDuration } from '../lib/format';
 import { drawPeaks, loadPeaks, tileHeight } from '../lib/peaks';
 import { useStore } from '../lib/store';
-import { IconAudio, IconImage, IconMedia, IconPlus, IconText, IconWarn } from './icons';
+import { EFFECTS, FILTERS, TRANSITIONS } from '../../shared/looks';
+import { IconAudio, IconFilter, IconImage, IconMedia, IconPlus, IconSparkle, IconText, IconTransition, IconWarn } from './icons';
 
 export const DRAG_ASSET = 'application/x-rw-asset';
 export const DRAG_TEXT = 'application/x-rw-text';
+export const DRAG_EFFECT = 'application/x-rw-effect';
 
 export const TEXT_PRESETS: { label: string; style: Partial<TextStyle> }[] = [
   { label: 'Default', style: {} },
@@ -22,21 +24,27 @@ export const TEXT_PRESETS: { label: string; style: Partial<TextStyle> }[] = [
   { label: 'Mono', style: { content: 'code_mode', fontFamily: 'JetBrains Mono', fontSize: 80, bold: true, color: '#3ccf91', background: '#0e0f12' } },
 ];
 
-type Tab = 'media' | 'audio' | 'text';
+type Tab = 'media' | 'audio' | 'text' | 'transitions' | 'effects' | 'filters';
 
 export function LeftPanel() {
   const [tab, setTab] = useState<Tab>('media');
   return (
     <aside className="left">
       <div className="tabs" role="tablist">
-        <button className={`tab ${tab === 'media' ? 'on' : ''}`} onClick={() => setTab('media')} role="tab"><IconMedia />Media</button>
-        <button className={`tab ${tab === 'audio' ? 'on' : ''}`} onClick={() => setTab('audio')} role="tab"><IconAudio />Audio</button>
+        <button className={`tab ${tab === 'media' ? 'on' : ''}`} onClick={() => setTab('media')} role="tab" data-testid="tab-media"><IconMedia />Media</button>
+        <button className={`tab ${tab === 'audio' ? 'on' : ''}`} onClick={() => setTab('audio')} role="tab" data-testid="tab-audio"><IconAudio />Audio</button>
         <button className={`tab ${tab === 'text' ? 'on' : ''}`} onClick={() => setTab('text')} role="tab" data-testid="tab-text"><IconText />Text</button>
+        <button className={`tab ${tab === 'transitions' ? 'on' : ''}`} onClick={() => setTab('transitions')} role="tab" data-testid="tab-transitions"><IconTransition />Transitions</button>
+        <button className={`tab ${tab === 'effects' ? 'on' : ''}`} onClick={() => setTab('effects')} role="tab" data-testid="tab-effects"><IconSparkle />Effects</button>
+        <button className={`tab ${tab === 'filters' ? 'on' : ''}`} onClick={() => setTab('filters')} role="tab" data-testid="tab-filters"><IconFilter />Filters</button>
       </div>
       <div className="panel-body">
         {tab === 'media' && <MediaTab />}
         {tab === 'audio' && <AudioTab />}
         {tab === 'text' && <TextTab />}
+        {tab === 'transitions' && <TransitionsTab />}
+        {tab === 'effects' && <EffectsTab />}
+        {tab === 'filters' && <FiltersTab />}
       </div>
     </aside>
   );
@@ -226,5 +234,72 @@ function TextTab() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** A tiny animated-looking swatch for each transition (two frames meeting). */
+function TransitionsTab() {
+  return (
+    <>
+      <div className="note" style={{ marginBottom: 8 }}>Select a clip on the main track, then pick a transition to the next clip.</div>
+      <div className="tile-grid">
+        <button className="tile" onClick={() => A.applyTransition(null)}><span className="swatch none" />None</button>
+        {TRANSITIONS.map((t) => (
+          <button key={t.type} className="tile" onClick={() => A.applyTransition(t.type)} data-testid={`transition-${t.type}`}>
+            <span className={`swatch tr-${t.type}`} />
+            {t.name}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function EffectsTab() {
+  return (
+    <>
+      <div className="note" style={{ marginBottom: 8 }}>Adds a 3s effect at the playhead. It applies to everything below it.</div>
+      <div className="tile-grid">
+        {EFFECTS.map((e) => (
+          <button
+            key={e.type}
+            className="tile"
+            draggable
+            onDragStart={(ev) => ev.dataTransfer.setData(DRAG_EFFECT, e.type)}
+            onClick={() => A.addEffect(e.type)}
+            data-testid={`effect-${e.type}`}
+          >
+            <span className={`swatch fx-${e.type}`} />
+            {e.name}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/** CSS approximations of each look, for the thumbnails only (the real look is rendered by WebGL). */
+const LOOK_CSS: Record<string, string> = {
+  vivid: 'saturate(1.5) contrast(1.15)', warm: 'sepia(0.35) saturate(1.2)', cool: 'hue-rotate(-15deg) saturate(0.9) brightness(1.02)',
+  film: 'contrast(0.9) saturate(0.85) sepia(0.15)', noir: 'grayscale(1) contrast(1.4)', silver: 'grayscale(1) contrast(0.9) brightness(1.1)',
+  teal: 'saturate(1.2) hue-rotate(-8deg) contrast(1.1)', faded: 'saturate(0.7) contrast(0.8) brightness(1.08)', punch: 'contrast(1.3) saturate(1.3)',
+  dream: 'brightness(1.1) contrast(0.85) saturate(0.95)', night: 'brightness(0.8) hue-rotate(20deg) saturate(0.8)', retro: 'sepia(0.4) contrast(1.05)',
+};
+
+function FiltersTab() {
+  const sel = useStore((s) => s.selection);
+  return (
+    <>
+      <div className="note" style={{ marginBottom: 8 }}>{sel.length ? 'Click a look to apply it to the selected clip.' : 'Select a clip on the timeline, then pick a look.'}</div>
+      <div className="tile-grid">
+        <button className="tile" onClick={() => A.applyFilter(null)}><span className="swatch look" />None</button>
+        {FILTERS.map((f) => (
+          <button key={f.id} className="tile" onClick={() => A.applyFilter(f.id)} data-testid={`filter-${f.id}`}>
+            <span className="swatch look" style={{ filter: LOOK_CSS[f.id] }} />
+            {f.name}
+          </button>
+        ))}
+      </div>
+    </>
   );
 }

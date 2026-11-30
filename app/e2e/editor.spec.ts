@@ -127,10 +127,11 @@ test('make, edit, export and reopen a vertical video', async () => {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 60, { steps: 5 });
   await page.mouse.up();
-  const y = Number(await page.getByLabel('Y', { exact: true }).inputValue());
+  await page.getByTestId('insp-tab-video').click();
+  const y = Number(await page.getByRole('spinbutton', { name: 'Y', exact: true }).inputValue());
   expect(y).toBeGreaterThan(100);
   await page.keyboard.press('Control+z');
-  await expect(page.getByLabel('Y', { exact: true })).toHaveValue('0');
+  await expect(page.getByRole('spinbutton', { name: 'Y', exact: true })).toHaveValue('0');
   await page.keyboard.press('Control+Shift+z');
 
   // drag a text preset from the panel onto the timeline at ~1s: lands on a free text track slot
@@ -142,11 +143,11 @@ test('make, edit, export and reopen a vertical video', async () => {
   await clips('text').first().click();
 
   // F03: music onto an audio track, at 50% volume
-  await page.getByRole('tab', { name: 'Audio' }).click();
+  await page.getByTestId('tab-audio').click();
   await page.locator('.audio-row', { hasText: 'music.mp3' }).getByTitle('Add at playhead').click();
   await expect(clips('audio')).toHaveCount(1);
-  await page.getByLabel('Volume').fill('50');
-  await page.getByLabel('Volume').blur();
+  await page.getByRole('spinbutton', { name: 'Volume', exact: true }).fill('50');
+  await page.getByRole('spinbutton', { name: 'Volume', exact: true }).blur();
   await expect(page.getByTestId('timecode')).toContainText('/ 00:10:00');
 
   // play for a moment

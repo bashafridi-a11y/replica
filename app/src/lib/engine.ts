@@ -172,10 +172,14 @@ export class Engine {
       const s = this.mediaSlot(key, previewFile(a, l.file), a.kind === 'image');
       if (a.kind !== 'image') this.syncVideo(s, l, speedAt(c, l.localMs), playing && isActive, fps);
       if (isActive) {
-        const ready = s.el instanceof HTMLImageElement ? s.el.complete && s.el.naturalWidth > 0 : (s.el as HTMLVideoElement).readyState >= 2;
+        const v = s.el as HTMLVideoElement;
+        const ready = s.el instanceof HTMLImageElement ? s.el.complete && s.el.naturalWidth > 0 : v.readyState >= 2;
         sources.set(key, ready ? s.el : null);
+        const settled = s.el instanceof HTMLImageElement ? ready : ready && !v.seeking && s.pendingSeek === undefined;
+        if (!settled) complete = false;
       }
     };
+    let complete = true;
     for (const l of active) handle(l, true);
     // warm up clips that start soon
     for (const ahead of [700, PRELOAD_MS]) for (const l of frameLayers(describeFrame(p, t + ahead))) if (!wantVideo.has(sourceKey(l))) handle({ ...l }, false);
@@ -224,11 +228,16 @@ export class Engine {
 
     // draw when something changed, or continuously while playing
     const size = { w: this.gl.canvas.width, h: this.gl.canvas.height };
+    if (!complete) this.needsDraw = true; // keep drawing until every layer is ready
     if (!playing && !this.needsDraw && this.last.project === p && this.last.t === t && this.last.w === size.w && this.last.h === size.h) return;
     this.needsDraw = false;
     this.last = { project: p, t, ...size };
     this.gl.render(desc, p, { media: (l) => sources.get(sourceKey(l)) ?? null });
+    this.complete = complete && !playing;
   }
+
+  /** True when the last drawn frame had every layer decoded at the right time (tests, thumbnails). */
+  complete = false;
 
   pauseAll() {
     for (const s of this.video.values()) if (s.el instanceof HTMLVideoElement) s.el.pause();

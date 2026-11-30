@@ -29,32 +29,32 @@ Opacity,video,must,yes,yes,S06
 Export MP4 H.264 up to 1080p,export,must,yes,yes,S12
 Export progress with cancel,export,must,yes,yes,S12
 Export without watermark on free tier,export,must,no,yes,positioning: users hate paywalled exports
-Export 4K / 60fps / HEVC,export,should,yes,no,S12
-Keyframes on transform opacity and volume with easing,animation,should,yes,no,F04 source 1
-In/out/combo animations for clips and text,animation,should,yes,no,S06
-Text animation presets,text,should,yes,no,S08 own presets
-Text style presets,text,should,yes,no,S08 own presets
+Export 4K / 60fps / HEVC,export,should,yes,yes,S12
+Keyframes on transform opacity and volume with easing,animation,should,yes,yes,F04 source 1
+In/out/combo animations for clips and text,animation,should,yes,yes,S06
+Text animation presets,text,should,yes,yes,S08 own presets
+Text style presets,text,should,yes,yes,S08 own presets ; 8 original presets in the Text panel
 Auto captions from speech (on-device),captions,should,yes,no,S09 Whisper-class model
 Editable caption list with timing,captions,should,yes,no,S09
 Caption style presets and bulk styling,captions,should,yes,no,S09
 Export captions as SRT,captions,should,yes,no,
-Speed normal (0.1x-100x),speed,should,yes,no,S06
-Speed curves with presets,speed,should,yes,no,S10
-Reverse and freeze frame,speed,should,yes,no,F07
-Transitions between main-track clips,transitions,should,yes,no,F06 own presets
-Effects on an effect track spanning clips,effects,should,yes,no,F06 own presets
-Filters and colour adjust (exposure contrast saturation temp HSL),color,should,yes,no,S06
-LUT import (.cube),color,should,yes,no,
-Blend modes,video,should,yes,no,F05
-Masks (linear mirror circle rect) with feather and invert,video,should,yes,no,S11
-Chroma key,video,should,yes,no,S11 F08
-Stabilisation,video,should,yes,no,S06
-Audio denoise,audio,should,yes,no,S06
-Voice volume ducking under music,audio,should,yes,no,F03
-Beat marks on music,audio,should,yes,no,F03
-Hardware-accelerated decode/encode with software fallback,export,should,yes,no,F09 edge
-Crash recovery,projects,should,yes,partial,"F10 edge ; atomic saves + .bak fallback done, no autosave-history UI yet"
-Settings: cache location and clear proxy toggle hw accel,settings,should,yes,no,S13
+Speed normal (0.1x-100x),speed,should,yes,yes,S06
+Speed curves with presets,speed,should,yes,yes,S10
+Reverse and freeze frame,speed,should,yes,yes,F07
+Transitions between main-track clips,transitions,should,yes,yes,F06 own presets
+Effects on an effect track spanning clips,effects,should,yes,yes,F06 own presets
+Filters and colour adjust (exposure contrast saturation temp HSL),color,should,yes,yes,S06
+LUT import (.cube),color,should,yes,yes,
+Blend modes,video,should,yes,yes,F05
+Masks (linear mirror circle rect) with feather and invert,video,should,yes,yes,S11
+Chroma key,video,should,yes,yes,S11 F08
+Stabilisation,video,should,yes,yes,S06
+Audio denoise,audio,should,yes,yes,S06
+Voice volume ducking under music,audio,should,yes,yes,"F03 ; writes volume keyframes from voice waveform, so preview and export match"
+Beat marks on music,audio,should,yes,yes,F03
+Hardware-accelerated decode/encode with software fallback,export,should,yes,partial,F09 edge ; hw encode (videotoolbox/nvenc/qsv/amf/mf) detected by test-encode with automatic software fallback; preview decode is hardware via Chromium; export decode is software ffmpeg
+Crash recovery,projects,should,yes,yes,"F10 edge ; atomic saves + .bak fallback done, no autosave-history UI yet ; atomic saves + .bak + version history every 2 min with restore"
+Settings: cache location and clear proxy toggle hw accel,settings,should,yes,yes,"S13 ; hw encoding, proxies, default fps, cache size + clear (location fixed to app data)"
 Remove background (AI segmentation),ai,could,yes,no,S11 own model
 Text to speech,ai,could,yes,no,licensed TTS API
 Auto reframe to another aspect ratio,ai,could,yes,no,
@@ -62,7 +62,7 @@ Camera / object tracking,video,could,yes,no,source 12
 Picture-in-picture presets,video,could,yes,no,F05
 Stickers library,library,could,yes,no,own or open-licensed set
 Templates system with replaceable slots,templates,could,yes,no,S16 F11
-Adjustment layer track,effects,could,yes,no,
+Adjustment layer track,effects,could,yes,partial,effect track applies to everything below; no colour-adjust-only layer yet
 Export GIF and audio-only,export,could,yes,no,S12
 Export presets per platform (TikTok Reels Shorts YouTube),export,could,yes,no,
 Shortcut presets (Premiere / Final Cut-style),settings,could,yes,no,S15

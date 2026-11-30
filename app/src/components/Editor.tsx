@@ -111,15 +111,18 @@ export function Editor() {
       else if (k === 'home') A.seek(0);
       else if (k === 'end') A.seek(Number.MAX_SAFE_INTEGER);
       else if (k === 'n') useStore.getState().toggleSnapping();
+      else if (k === 'm') A.toggleMarker();
       else if (k === 'escape') useStore.getState().select([]);
       else handled = false;
       if (handled) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     const offMenu = window.onMenu?.(runCommand);
+    const offToast = window.onToast?.((m) => useStore.getState().toast(m, 'error'));
     return () => {
       window.removeEventListener('keydown', onKey);
       offMenu?.();
+      offToast?.();
     };
   }, []);
 

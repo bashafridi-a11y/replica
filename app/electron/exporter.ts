@@ -12,6 +12,7 @@ import { exportSize } from '../shared/layout';
 import { findClip, projectDuration, uid } from '../shared/timeline';
 import type { EncoderInfo, ExportSettings, FrameLayer, Project } from '../shared/types';
 import { FFMPEG, run } from './ffmpeg';
+import { decodeMatrix } from './media';
 
 /** Sequential decoder of one file from a start time, at a fixed rate and size. */
 class FrameReader {
@@ -24,12 +25,12 @@ class FrameReader {
   private last: Uint8Array | null = null;
   readonly frameBytes: number;
 
-  constructor(readonly file: string, readonly startMs: number, readonly rate: number, readonly w: number, readonly h: number) {
+  constructor(readonly file: string, readonly startMs: number, readonly rate: number, readonly w: number, readonly h: number, matrix = 'auto') {
     this.frameBytes = w * h * 4;
     this.proc = spawn(
       FFMPEG(),
       ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', (startMs / 1000).toFixed(4), '-i', file, '-an',
-        '-vf', `fps=${rate},scale=${w}:${h}:flags=bicubic,format=rgba`, '-f', 'rawvideo', 'pipe:1'],
+        '-vf', `fps=${rate},scale=${w}:${h}:flags=bicubic:in_color_matrix=${matrix},format=rgba`, '-f', 'rawvideo', 'pipe:1'],
       { windowsHide: true },
     );
     this.proc.stdout!.on('data', (d: Buffer) => {
@@ -231,7 +232,7 @@ export class Exporter {
       if (!reader || !reader.canServe(ms)) {
         reader?.close();
         const rate = Math.min(60, Math.max(1, Math.round(a.fps || 30)));
-        reader = new FrameReader(l.file, Math.max(0, ms - 1), rate, size.w, size.h);
+        reader = new FrameReader(l.file, Math.max(0, ms - 1), rate, size.w, size.h, decodeMatrix(a));
         job.readers.set(key, reader);
       }
       const data = await reader.frameAt(ms);

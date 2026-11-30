@@ -45,3 +45,8 @@ export const IconImage = I(<><rect x="3" y="4" width="18" height="16" rx="2" /><
 export const IconWarn = I(<><path d="M12 3 2 20h20z" /><path d="M12 10v4M12 17h.01" /></>);
 export const IconDuplicate = I(<><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M4 16V6a2 2 0 0 1 2-2h10" /><path d="M14 11v6M11 14h6" /></>);
 export const IconDetach = I(<><path d="M3 10h18M3 14h7" /><path d="M14 17l3 3 4-6" /></>);
+export const IconTransition = I(<><rect x="3" y="6" width="8" height="12" rx="1.5" /><rect x="13" y="6" width="8" height="12" rx="1.5" /><path d="M9 12h6" /></>);
+export const IconSparkle = I(<><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 16l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z" /></>);
+export const IconFilter = I(<><circle cx="9" cy="10" r="5" /><circle cx="15" cy="10" r="5" /><circle cx="12" cy="15" r="5" /></>);
+export const IconSnow = I(<><path d="M12 2v20M4 6l16 12M20 6 4 18" /></>);
+export const IconMarker = I(<><path d="M6 3h12v12l-6 5-6-5z" /></>);

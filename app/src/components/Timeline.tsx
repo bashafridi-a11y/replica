@@ -4,6 +4,7 @@ import {
   assetOf,
   clipFromAsset,
   baseClip,
+  beatTimes,
   findClip,
   leaderFor,
   mainInsertIndex,
@@ -21,15 +22,17 @@ import { drawPeaks, loadPeaks, loadSprite, tileHeight } from '../lib/peaks';
 import { useStore } from '../lib/store';
 import {
   IconCopy, IconDetach, IconDuplicate, IconEye, IconEyeOff, IconFit, IconLink, IconLock, IconMagnet, IconMute, IconSplit,
-  IconTrash, IconUnlink, IconUnlock, IconVolume, IconZoomIn, IconZoomOut,
+  IconTrash, IconUnlink, IconUnlock, IconVolume, IconZoomIn, IconZoomOut, IconSnow, IconMarker, IconTransition,
 } from './icons';
-import { DRAG_ASSET, DRAG_TEXT, TEXT_PRESETS } from './LeftPanel';
+import { DRAG_ASSET, DRAG_EFFECT, DRAG_TEXT, TEXT_PRESETS } from './LeftPanel';
+import { EFFECTS } from '../../shared/looks';
+import type { EffectType } from '../../shared/types';
 
 const PAD = 12; // left padding in px before time 0
 const RULER_H = 26;
 const TRACKS_PAD_TOP = 8;
 const GAP = 6;
-const rowH = (t: Track) => (t.kind === 'main' ? 68 : t.kind === 'text' ? 40 : 56);
+const rowH = (t: Track) => (t.kind === 'main' ? 68 : t.kind === 'text' ? 40 : t.kind === 'effect' ? 36 : 56);
 const SNAP_PX = 8;
 
 /** Display order: visual tracks top-down, then main, then audio. tracks[] index 0 is the bottom of the stack. */
@@ -246,7 +249,7 @@ export function Timeline() {
   };
   const onDragOver = (e: React.DragEvent) => {
     const t = e.dataTransfer.types;
-    if (!t.includes(DRAG_ASSET) && !t.includes(DRAG_TEXT) && !t.includes('Files')) return;
+    if (!t.includes(DRAG_ASSET) && !t.includes(DRAG_TEXT) && !t.includes(DRAG_EFFECT) && !t.includes('Files')) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
     setDropHint(dropTarget(e));
@@ -258,6 +261,11 @@ export function Timeline() {
     const s = useStore.getState();
     const assetData = e.dataTransfer.getData(DRAG_ASSET);
     const textData = e.dataTransfer.getData(DRAG_TEXT);
+    const effectData = e.dataTransfer.getData(DRAG_EFFECT);
+    if (effectData) {
+      A.addEffect(effectData as EffectType, ms, trackId ?? undefined);
+      return;
+    }
     if (assetData) {
       const [id, as] = assetData.split(':');
       const a = s.project!.assets.find((x) => x.id === id);
@@ -288,6 +296,8 @@ export function Timeline() {
         <button className="icon-btn" title="Copy (Ctrl+C)" onClick={A.copy} disabled={!selection.length}><IconCopy /></button>
         <button className="icon-btn" title="Extract audio" onClick={A.detachAudio} disabled={!canExtract}><IconDetach /></button>
         <button className="icon-btn" title="Unlink" onClick={A.unlinkSel} disabled={!selClip?.clip.linkId}><IconUnlink /></button>
+        <button className="icon-btn" title="Freeze frame at playhead" onClick={() => void A.freezeFrame()}><IconSnow /></button>
+        <button className="icon-btn" title="Add/remove marker (M)" onClick={A.toggleMarker} data-testid="marker"><IconMarker /></button>
         <span className="sep" />
         <button className={`icon-btn ${snapping ? 'on' : ''}`} title="Snapping (N)" onClick={() => useStore.getState().toggleSnapping()} data-testid="snap"><IconMagnet /></button>
         <div className="zoom">
@@ -315,7 +325,7 @@ export function Timeline() {
           onDrop={onDrop}
         >
           <div className="tl-content" style={{ width: contentW }} onPointerDown={onBackgroundDown}>
-            <Ruler width={contentW} pxPerSec={pxPerSec} />
+            <Ruler width={contentW} pxPerSec={pxPerSec} markers={project.markers ?? []} />
             <div style={{ position: 'relative', height: contentH }}>
               {rows.map((r) => (
                 <div
@@ -330,6 +340,7 @@ export function Timeline() {
                       clip={c}
                       track={r.track}
                       asset={assetOf(project, c)}
+                      beats={beatTimes(project, c)}
                       pxPerMs={pxPerMs}
                       selected={selection.includes(c.id)}
                       dragging={drag?.clipId === c.id}
@@ -342,6 +353,27 @@ export function Timeline() {
                       }}
                     />
                   ))}
+                  {r.track.kind === 'main' &&
+                    r.track.clips.slice(0, -1).map((c, i) => {
+                      const next = r.track.clips[i + 1];
+                      const at = c.transition ? next.startMs + c.transition.durationMs / 2 : next.startMs;
+                      return (
+                        <div
+                          key={`tr${c.id}`}
+                          className={`tr-chip ${c.transition ? 'on' : ''}`}
+                          style={{ left: PAD + at * pxPerMs }}
+                          title={c.transition ? `Transition: ${c.transition.type}` : 'Add a transition'}
+                          onPointerDown={(e) => {
+                            e.stopPropagation();
+                            useStore.getState().select([c.id]);
+                            if (!c.transition) A.applyTransition('dissolve');
+                          }}
+                          data-testid="transition-chip"
+                        >
+                          <IconTransition />
+                        </div>
+                      );
+                    })}
                   {r.track.kind === 'main' && r.track.clips.length === 0 && (
                     <div className="tl-empty" style={{ top: 0, bottom: 0 }}>Drag media here to start</div>
                   )}
@@ -377,12 +409,12 @@ function Ghost({ drag, project, rows, pxPerMs }: { drag: NonNullable<DragState>;
 function TrackHeader({ row }: { row: Row }) {
   const t = row.track;
   const toggle = (k: 'locked' | 'muted' | 'hidden') => useStore.getState().commit((p) => ({ ...p, tracks: p.tracks.map((x) => (x.id === t.id ? { ...x, [k]: !x[k] } : x)) }));
-  const label = t.kind === 'main' ? 'Main' : t.kind === 'video' ? 'Overlay' : t.kind === 'text' ? 'Text' : 'Audio';
+  const label = t.kind === 'main' ? 'Main' : t.kind === 'video' ? 'Overlay' : t.kind === 'text' ? 'Text' : t.kind === 'effect' ? 'Effects' : 'Audio';
   return (
     <div className="track-head" style={{ position: 'absolute', top: row.top, height: row.h, left: 0, right: 0, margin: 0 }}>
       <span className="label">{label}</span>
       <button className={`icon-btn ${t.locked ? 'on' : ''}`} title={t.locked ? 'Unlock track' : 'Lock track'} onClick={() => toggle('locked')}>{t.locked ? <IconLock /> : <IconUnlock />}</button>
-      {t.kind !== 'text' && (
+      {t.kind !== 'text' && t.kind !== 'effect' && (
         <button className={`icon-btn ${t.muted ? 'on' : ''}`} title={t.muted ? 'Unmute' : 'Mute'} onClick={() => toggle('muted')} data-testid="mute">{t.muted ? <IconMute /> : <IconVolume />}</button>
       )}
       {t.kind !== 'audio' && (
@@ -392,7 +424,7 @@ function TrackHeader({ row }: { row: Row }) {
   );
 }
 
-function Ruler({ width, pxPerSec }: { width: number; pxPerSec: number }) {
+function Ruler({ width, pxPerSec, markers }: { width: number; pxPerSec: number; markers: number[] }) {
   const steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
   const step = steps.find((s) => s * pxPerSec >= 90) ?? 600;
   const minor = step / 5;
@@ -407,7 +439,12 @@ function Ruler({ width, pxPerSec }: { width: number; pxPerSec: number }) {
       ticks.push(<span key={`l${i}`} className="tick-label" style={{ left: x }}>{label}</span>);
     }
   }
-  return <div className="ruler" data-testid="ruler">{ticks}</div>;
+  return (
+    <div className="ruler" data-testid="ruler">
+      {ticks}
+      {markers.map((m) => <span key={`m${m}`} className="marker" style={{ left: PAD + (m / 1000) * pxPerSec }} title="Marker" />)}
+    </div>
+  );
 }
 
 function Playhead({ pxPerMs }: { pxPerMs: number }) {
@@ -419,6 +456,7 @@ const ClipView = memo(function ClipView(props: {
   clip: Clip;
   track: Track;
   asset?: MediaAsset;
+  beats: number[];
   pxPerMs: number;
   selected: boolean;
   dragging: boolean;
@@ -428,10 +466,24 @@ const ClipView = memo(function ClipView(props: {
 }) {
   const { clip, track, asset, pxPerMs } = props;
   const isAudio = track.kind === 'audio' || clip.audioOnly || asset?.kind === 'audio';
-  const kind = clip.kind === 'text' ? 'text' : isAudio ? 'audio' : 'video';
+  const kind = clip.kind === 'text' ? 'text' : clip.kind === 'effect' ? 'effect' : isAudio ? 'audio' : 'video';
   const w = Math.max(2, clip.durationMs * pxPerMs);
   const offline = asset?.status === 'offline';
-  const label = clip.kind === 'text' ? clip.text?.content.split('\n')[0] || 'Text' : asset?.name ?? 'Missing media';
+  const label =
+    clip.kind === 'text' ? clip.text?.content.split('\n')[0] || 'Text'
+      : clip.kind === 'effect' ? EFFECTS.find((e) => e.type === clip.effect?.type)?.name ?? 'Effect'
+        : asset?.name ?? 'Missing media';
+  const kfTimes = props.selected ? [...new Set(Object.values(clip.keyframes ?? {}).flatMap((k) => k?.map((x) => x.t) ?? []))] : [];
+  const badges = [
+    clip.speed?.curve ? 'curve' : clip.speed && clip.speed.rate !== 1 ? `${clip.speed.rate}x` : null,
+    clip.reversed ? 'rev' : null,
+    clip.stabilize ? 'stab' : null,
+    clip.denoise ? 'dn' : null,
+    clip.filter || clip.color || clip.lut ? 'color' : null,
+    clip.mask ? 'mask' : null,
+    clip.chroma ? 'key' : null,
+    clip.anim ? 'anim' : null,
+  ].filter(Boolean);
   return (
     <div
       className={`clip ${kind} ${props.selected ? 'selected' : ''} ${offline ? 'offline' : ''}`}
@@ -449,6 +501,9 @@ const ClipView = memo(function ClipView(props: {
         {clip.linkId && <span className="link"><IconLink /></span>}
         {offline ? '⚠ ' : ''}{label} · {shortDuration(clip.durationMs)}
       </span>
+      {badges.length > 0 && w > 240 && <span className="badges">{badges.map((b) => <span key={b}>{b}</span>)}</span>}
+      {props.beats.map((b) => <i key={b} className="beat" style={{ left: (b - clip.startMs) * pxPerMs }} />)}
+      {kfTimes.length > 0 && <span className="kfs">{kfTimes.map((t) => <i key={t} style={{ left: t * pxPerMs }} />)}</span>}
       {clip.fadeInMs > 0 && <div className="fade" style={{ left: 0, width: clip.fadeInMs * pxPerMs, clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />}
       {clip.fadeOutMs > 0 && <div className="fade" style={{ right: 0, width: clip.fadeOutMs * pxPerMs, clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }} />}
       {!track.locked && (

@@ -1,19 +1,45 @@
-import type { ReactNode } from 'react';
-import { assetOf, findClip, updateClip } from '../../shared/timeline';
-import { ASPECTS, Clip, Project, TextStyle } from '../../shared/types';
+import { ReactNode, useState } from 'react';
+import { animLabel, applyProp, COMBO_ANIMS, IN_ANIMS, keyframeNear, propAt, SPEED_CURVES, toggleKeyframe } from '../../shared/anim';
+import { BLEND_MODES, EFFECTS, FILTERS, NEUTRAL, TRANSITIONS } from '../../shared/looks';
+import { assetOf, findClip, maxTransition, nextOnMain, setSpeed, updateClip } from '../../shared/timeline';
+import { AnimType, ASPECTS, BlendMode, Clip, ColorAdjust, KeyProp, Mask, Project, Speed, TextStyle } from '../../shared/types';
 import * as A from '../lib/actions';
 import { FONTS } from '../lib/fonts';
 import { ratioLabel, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
 import { IconDetach, IconFlipH, IconFlipV, IconRotate, IconTrash, IconUnlink } from './icons';
+import { SpeedCurve } from './SpeedCurve';
 
-/** Slider + number. Dragging the slider is one undo step. */
-function Field(props: { label: string; value: number; min: number; max: number; step?: number; unit?: string; set: (v: number, mode: 'live' | 'commit', key: string) => void; testId?: string; display?: (v: number) => number; parse?: (v: number) => number }) {
+type SetFn = (v: number, mode: 'live' | 'commit', key: string) => void;
+
+/** Slider + number. Dragging the slider is one undo step; typing coalesces. */
+function Field(props: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  set: SetFn;
+  testId?: string;
+  display?: (v: number) => number;
+  parse?: (v: number) => number;
+  kf?: { on: boolean; has: boolean; toggle: () => void };
+}) {
   const { display = (v) => v, parse = (v) => v } = props;
   const s = useStore.getState;
   return (
     <div className="field">
-      <label>{props.label}</label>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        {props.kf && (
+          <button
+            className={`kf ${props.kf.on ? 'on' : props.kf.has ? 'has' : ''}`}
+            title={props.kf.on ? 'Remove keyframe here' : 'Add keyframe at the playhead'}
+            onClick={props.kf.toggle}
+            data-testid={`kf-${props.label}`}
+          />
+        )}
+        {props.label}
+      </label>
       <input
         type="range"
         min={props.min}
@@ -22,10 +48,7 @@ function Field(props: { label: string; value: number; min: number; max: number; 
         value={display(props.value)}
         onPointerDown={() => s().begin()}
         onPointerUp={() => s().end()}
-        onChange={(e) => {
-          const v = parse(Number(e.target.value));
-          props.set(v, s().gestureBase ? 'live' : 'commit', props.label);
-        }}
+        onChange={(e) => props.set(parse(Number(e.target.value)), s().gestureBase ? 'live' : 'commit', props.label)}
         data-testid={props.testId}
       />
       <input
@@ -43,14 +66,29 @@ function Field(props: { label: string; value: number; min: number; max: number; 
   );
 }
 
-function Section({ title, children, onReset }: { title: string; children: ReactNode; onReset?: () => void }) {
+function Section({ title, children, onReset, right }: { title: string; children: ReactNode; onReset?: () => void; right?: ReactNode }) {
   return (
     <div className="insp-section">
       <h4>
         {title}
-        {onReset && <button className="btn ghost" style={{ height: 22, padding: '0 6px', fontSize: 11 }} onClick={onReset}>Reset</button>}
+        <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          {right}
+          {onReset && <button className="btn ghost" style={{ height: 22, padding: '0 6px', fontSize: 11 }} onClick={onReset}>Reset</button>}
+        </span>
       </h4>
       {children}
+    </div>
+  );
+}
+
+function Chips<T extends string>({ value, options, label, onPick, testPrefix }: { value: T | null; options: (T | null)[]; label: (v: T | null) => string; onPick: (v: T | null) => void; testPrefix?: string }) {
+  return (
+    <div className="chips" style={{ gap: 6 }}>
+      {options.map((o) => (
+        <button key={String(o)} className={`chip small ${value === o ? 'on' : ''}`} onClick={() => onPick(o)} data-testid={testPrefix ? `${testPrefix}-${o ?? 'none'}` : undefined}>
+          {label(o)}
+        </button>
+      ))}
     </div>
   );
 }
@@ -70,7 +108,11 @@ export function Inspector() {
   }
   const hit = selection[0] ? findClip(project, selection[0]) : null;
   if (!hit) return <aside className="inspector"><ProjectSettings p={project} /></aside>;
-  return <aside className="inspector"><ClipInspector p={project} clip={hit.clip} trackKind={hit.track.kind} /></aside>;
+  return (
+    <aside className="inspector">
+      <ClipInspector key={hit.clip.id} p={project} clip={hit.clip} trackKind={hit.track.kind} />
+    </aside>
+  );
 }
 
 function ProjectSettings({ p }: { p: Project }) {
@@ -81,9 +123,7 @@ function ProjectSettings({ p }: { p: Project }) {
       <Section title="Canvas">
         <div className="chips" style={{ marginBottom: 12 }}>
           {ASPECTS.map((a) => (
-            <button key={a.label} className={`chip ${a.w === p.canvas.width && a.h === p.canvas.height ? 'on' : ''}`} onClick={() => setCanvas(a.w, a.h)} style={{ minWidth: 48, padding: '6px 8px' }}>
-              {a.label}
-            </button>
+            <button key={a.label} className={`chip small ${a.w === p.canvas.width && a.h === p.canvas.height ? 'on' : ''}`} onClick={() => setCanvas(a.w, a.h)}>{a.label}</button>
           ))}
         </div>
         <div className="field wide"><label>Size</label><span className="note">{p.canvas.width} × {p.canvas.height} ({ratioLabel(p.canvas.width, p.canvas.height)})</span></div>
@@ -98,75 +138,153 @@ function ProjectSettings({ p }: { p: Project }) {
           <input type="color" value={p.canvas.background} onChange={(e) => A.updateProject((pp) => ({ ...pp, canvas: { ...pp.canvas, background: e.target.value } }))} />
         </div>
       </Section>
+      {(p.markers?.length ?? 0) > 0 && (
+        <Section title={`Markers (${p.markers!.length})`} right={<button className="btn ghost" style={{ height: 22, fontSize: 11 }} onClick={() => A.updateProject((pp) => ({ ...pp, markers: [] }))}>Clear</button>}>
+          <div className="note">Press M to add or remove a marker at the playhead. Clips snap to markers.</div>
+        </Section>
+      )}
       <div className="insp-empty">Select a clip on the timeline to edit it.</div>
     </>
   );
 }
 
+type Tab = 'video' | 'color' | 'speed' | 'anim' | 'audio' | 'text';
+type Commit = (fn: (c: Clip) => void, coalesce?: string) => void;
+type Edit = (fn: (c: Clip, v: number) => void) => SetFn;
+
 function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKind: string }) {
   const s = useStore.getState;
+  const playhead = useStore((st) => st.playheadMs);
+  const local = Math.min(Math.max(0, playhead - clip.startMs), clip.durationMs);
   const asset = assetOf(p, clip);
   const live = (fn: (c: Clip) => void) => s().live((base) => updateClip(base, clip.id, fn));
-  const commit = (fn: (c: Clip) => void, coalesce?: string) => s().commit((base) => updateClip(base, clip.id, fn), undefined, coalesce && `${clip.id}:${coalesce}`);
-  const edit = (fn: (c: Clip, v: number) => void) => (v: number, mode: 'live' | 'commit', key: string) =>
-    mode === 'live' ? live((c) => fn(c, v)) : commit((c) => fn(c, v), key);
-  const isAudio = trackKind === 'audio' || clip.audioOnly || asset?.kind === 'audio';
-  const hasVisual = clip.kind === 'text' || (!isAudio && !!asset?.hasVideo);
+  const commit: Commit = (fn, coalesce) => s().commit((base) => updateClip(base, clip.id, fn), undefined, coalesce && `${clip.id}:${coalesce}`);
+  const edit: Edit = (fn) => (v, mode, key) => (mode === 'live' ? live((c) => fn(c, v)) : commit((c) => fn(c, v), key));
+  /** keyframe-aware edit of an animatable property */
+  const editProp = (prop: KeyProp): SetFn => edit((c, v) => applyProp(c, prop, v, local));
+  const kf = (prop: KeyProp) => ({
+    on: !!keyframeNear(clip.keyframes?.[prop], local),
+    has: !!clip.keyframes?.[prop]?.length,
+    toggle: () => commit((c) => toggleKeyframe(c, prop, local)),
+  });
+
+  const isAudio = trackKind === 'audio' || !!clip.audioOnly || asset?.kind === 'audio';
+  const isText = clip.kind === 'text';
+  const isVideo = !isAudio && asset?.kind === 'video';
+  const hasVisual = isText || (!isAudio && !!asset?.hasVideo);
   const hasSound = clip.kind === 'media' && !!asset?.hasAudio;
-  const title = clip.kind === 'text' ? 'Text' : isAudio ? 'Audio' : asset?.kind === 'image' ? 'Photo' : 'Video';
+  const tabs: [Tab, string][] = isText
+    ? [['text', 'Text'], ['video', 'Transform'], ['anim', 'Animation']]
+    : isAudio
+      ? [['audio', 'Audio'], ['speed', 'Speed']]
+      : [['video', 'Video'], ['color', 'Color'], ...(isVideo ? ([['speed', 'Speed']] as [Tab, string][]) : []), ['anim', 'Animation'], ...(hasSound ? ([['audio', 'Audio']] as [Tab, string][]) : [])];
+  const [tab, setTab] = useState<Tab>(tabs[0][0]);
+
+  if (clip.kind === 'effect' && clip.effect) return <EffectInspector clip={clip} commit={commit} edit={edit} />;
+
+  const active = tabs.some(([t]) => t === tab) ? tab : tabs[0][0];
+  const title = isText ? 'Text' : isAudio ? 'Audio' : asset?.kind === 'image' ? 'Photo' : 'Video';
+  const allKf = [...new Set(Object.values(clip.keyframes ?? {}).flatMap((k) => k?.map((x) => x.t) ?? []))].sort((a, b) => a - b);
+  const jump = (dir: 1 | -1) => {
+    const t = dir > 0 ? allKf.find((k) => k > local + 1) : [...allKf].reverse().find((k) => k < local - 1);
+    if (t !== undefined) useStore.getState().setPlayhead(clip.startMs + t);
+  };
   const t = clip.transform;
+
   return (
     <>
       <div className="insp-head">
         <span>{title}</span>
-        <span className="note">{shortDuration(clip.durationMs)}</span>
+        <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          {allKf.length > 0 && (
+            <>
+              <button className="icon-btn" title="Previous keyframe" onClick={() => jump(-1)} style={{ width: 22, height: 22 }}>‹</button>
+              <span className="note">◆ {allKf.length}</span>
+              <button className="icon-btn" title="Next keyframe" onClick={() => jump(1)} style={{ width: 22, height: 22 }}>›</button>
+            </>
+          )}
+          <span className="note">{shortDuration(clip.durationMs)}</span>
+        </span>
       </div>
-      {clip.kind === 'text' && clip.text && <TextSection text={clip.text} commit={commit} edit={edit} />}
-      {hasVisual && (
-        <Section title="Transform" onReset={() => commit((c) => { c.transform = { x: 0, y: 0, scale: 1, rotation: 0, flipH: false, flipV: false }; })}>
-          <Field label="Scale" value={t.scale} min={1} max={500} unit="%" display={(v) => v * 100} parse={(v) => v / 100} set={edit((c, v) => { c.transform.scale = v; })} testId="scale" />
-          <Field label="X" value={t.x} min={-p.canvas.width} max={p.canvas.width} set={edit((c, v) => { c.transform.x = Math.round(v); })} />
-          <Field label="Y" value={t.y} min={-p.canvas.height} max={p.canvas.height} set={edit((c, v) => { c.transform.y = Math.round(v); })} />
-          <Field label="Rotate" value={t.rotation} min={-180} max={180} set={edit((c, v) => { c.transform.rotation = v; })} />
-          <div className="toggle-row">
-            <button className={`icon-btn ${t.flipH ? 'on' : ''}`} title="Flip horizontally" onClick={() => commit((c) => { c.transform.flipH = !c.transform.flipH; })}><IconFlipH /></button>
-            <button className={`icon-btn ${t.flipV ? 'on' : ''}`} title="Flip vertically" onClick={() => commit((c) => { c.transform.flipV = !c.transform.flipV; })}><IconFlipV /></button>
-            <button className="icon-btn" title="Rotate 90°" onClick={() => commit((c) => { c.transform.rotation = ((c.transform.rotation + 90 + 180) % 360) - 180; })}><IconRotate /></button>
-          </div>
-        </Section>
+      <div className="insp-tabs" role="tablist">
+        {tabs.map(([id, label]) => (
+          <button key={id} className={active === id ? 'on' : ''} onClick={() => setTab(id)} role="tab" data-testid={`insp-tab-${id}`}>{label}</button>
+        ))}
+      </div>
+
+      {active === 'text' && clip.text && <TextSection text={clip.text} commit={commit} edit={edit} />}
+
+      {active === 'video' && hasVisual && (
+        <>
+          <Section title="Transform" onReset={() => commit((c) => { c.transform = { x: 0, y: 0, scale: 1, rotation: 0, flipH: false, flipV: false }; if (c.keyframes) { delete c.keyframes.x; delete c.keyframes.y; delete c.keyframes.scale; delete c.keyframes.rotation; } })}>
+            <Field label="Scale" value={propAt(clip, 'scale', local)} min={1} max={500} display={(v) => v * 100} parse={(v) => v / 100} set={editProp('scale')} testId="scale" kf={kf('scale')} />
+            <Field label="X" value={propAt(clip, 'x', local)} min={-p.canvas.width} max={p.canvas.width} set={editProp('x')} kf={kf('x')} />
+            <Field label="Y" value={propAt(clip, 'y', local)} min={-p.canvas.height} max={p.canvas.height} set={editProp('y')} kf={kf('y')} />
+            <Field label="Rotate" value={propAt(clip, 'rotation', local)} min={-180} max={180} set={editProp('rotation')} kf={kf('rotation')} />
+            <div className="toggle-row">
+              <button className={`icon-btn ${t.flipH ? 'on' : ''}`} title="Flip horizontally" onClick={() => commit((c) => { c.transform.flipH = !c.transform.flipH; })}><IconFlipH /></button>
+              <button className={`icon-btn ${t.flipV ? 'on' : ''}`} title="Flip vertically" onClick={() => commit((c) => { c.transform.flipV = !c.transform.flipV; })}><IconFlipV /></button>
+              <button className="icon-btn" title="Rotate 90°" onClick={() => commit((c) => applyProp(c, 'rotation', ((propAt(c, 'rotation', local) + 90 + 180) % 360) - 180, local))}><IconRotate /></button>
+            </div>
+          </Section>
+          <Section title="Blend">
+            <Field label="Opacity" value={propAt(clip, 'opacity', local)} min={0} max={100} display={(v) => v * 100} parse={(v) => Math.min(1, v / 100)} set={editProp('opacity')} kf={kf('opacity')} />
+            <div className="field wide">
+              <label>Mode</label>
+              <select value={clip.blend ?? 'normal'} onChange={(e) => commit((c) => { c.blend = e.target.value === 'normal' ? undefined : (e.target.value as BlendMode); })} data-testid="blend">
+                {BLEND_MODES.map((m) => <option key={m} value={m}>{m === 'softLight' ? 'Soft light' : m[0].toUpperCase() + m.slice(1)}</option>)}
+              </select>
+            </div>
+          </Section>
+          {!isText && (
+            <Section title="Crop" onReset={() => commit((c) => { c.crop = { l: 0, t: 0, r: 0, b: 0 }; })}>
+              {(['l', 't', 'r', 'b'] as const).map((k) => (
+                <Field key={k} label={{ l: 'Left', t: 'Top', r: 'Right', b: 'Bottom' }[k]} value={clip.crop[k]} min={0} max={45} display={(v) => v * 100} parse={(v) => Math.min(0.45, v / 100)} set={edit((c, v) => { c.crop[k] = v; })} />
+              ))}
+            </Section>
+          )}
+          <MaskSection clip={clip} commit={commit} edit={edit} />
+          {!isText && <ChromaSection clip={clip} commit={commit} edit={edit} />}
+          {isVideo && (
+            <Section title="Stabilize">
+              <label className="check"><input type="checkbox" checked={!!clip.stabilize} onChange={(e) => A.setVariantFlag('stabilized', e.target.checked)} data-testid="stabilize" /> Smooth out shaky footage</label>
+              {clip.stabilize && asset?.pendingVariants?.includes('stabilized') && <div className="note"><span className="spinner" /> Analysing…</div>}
+            </Section>
+          )}
+          {trackKind === 'main' && <TransitionSection p={p} clip={clip} edit={edit} />}
+        </>
       )}
-      {hasVisual && (
-        <Section title="Opacity">
-          <Field label="Opacity" value={clip.opacity} min={0} max={100} display={(v) => v * 100} parse={(v) => Math.min(1, v / 100)} set={edit((c, v) => { c.opacity = v; })} />
-        </Section>
+
+      {active === 'color' && <ColorSection p={p} clip={clip} commit={commit} edit={edit} />}
+
+      {active === 'speed' && <SpeedSection clip={clip} isVideo={!!isVideo} pending={asset?.pendingVariants?.includes('reversed') ?? false} />}
+
+      {active === 'anim' && <AnimSection clip={clip} commit={commit} edit={edit} isText={isText} />}
+
+      {active === 'audio' && hasSound && (
+        <>
+          <Section title="Volume">
+            <Field label="Volume" value={propAt(clip, 'volume', local)} min={0} max={200} display={(v) => v * 100} parse={(v) => Math.min(2, v / 100)} set={editProp('volume')} testId="volume" kf={kf('volume')} />
+            <Field label="Fade in" value={clip.fadeInMs} min={0} max={Math.min(10000, clip.durationMs)} step={100} display={(v) => v / 1000} parse={(v) => v * 1000} set={edit((c, v) => { c.fadeInMs = Math.min(v, c.durationMs); })} />
+            <Field label="Fade out" value={clip.fadeOutMs} min={0} max={Math.min(10000, clip.durationMs)} step={100} display={(v) => v / 1000} parse={(v) => v * 1000} set={edit((c, v) => { c.fadeOutMs = Math.min(v, c.durationMs); })} />
+            {clip.speed?.curve && <div className="note">Curve speed plays this clip silent.</div>}
+          </Section>
+          <Section title="Clean up">
+            <label className="check"><input type="checkbox" checked={!!clip.denoise} onChange={(e) => A.setVariantFlag('denoised', e.target.checked)} data-testid="denoise" /> Reduce noise</label>
+            {clip.denoise && asset?.pendingVariants?.includes('denoised') && <div className="note"><span className="spinner" /> Processing…</div>}
+            {clip.denoise && clip.reversed && <div className="note">Noise reduction is off while the clip is reversed.</div>}
+          </Section>
+          <Section title="Tools">
+            <div className="toggle-row">
+              {!isAudio && isVideo && !clip.linkId && <button className="btn" onClick={A.detachAudio}><IconDetach /> Extract audio</button>}
+              {clip.linkId && <button className="btn" onClick={A.unlinkSel}><IconUnlink /> Unlink</button>}
+              {isAudio && <button className="btn" onClick={() => void A.autoDuck(clip.id)} title="Lower this clip where there's voice on the video tracks" data-testid="auto-duck">Duck under voice</button>}
+              {asset && <button className="btn" onClick={() => void A.detectBeats(asset)} data-testid="detect-beats">{asset.beats?.length ? `Beats: ${asset.beats.length}` : 'Detect beats'}</button>}
+            </div>
+          </Section>
+        </>
       )}
-      {hasVisual && clip.kind === 'media' && (
-        <Section title="Crop" onReset={() => commit((c) => { c.crop = { l: 0, t: 0, r: 0, b: 0 }; })}>
-          {(['l', 't', 'r', 'b'] as const).map((k) => (
-            <Field
-              key={k}
-              label={{ l: 'Left', t: 'Top', r: 'Right', b: 'Bottom' }[k]}
-              value={clip.crop[k]}
-              min={0}
-              max={45}
-              display={(v) => v * 100}
-              parse={(v) => Math.min(0.45, v / 100)}
-              set={edit((c, v) => { c.crop[k] = v; })}
-            />
-          ))}
-        </Section>
-      )}
-      {hasSound && (
-        <Section title="Audio">
-          <Field label="Volume" value={clip.volume} min={0} max={200} display={(v) => v * 100} parse={(v) => Math.min(2, v / 100)} set={edit((c, v) => { c.volume = v; })} testId="volume" />
-          <Field label="Fade in" value={clip.fadeInMs} min={0} max={Math.min(10000, clip.durationMs)} step={100} display={(v) => v / 1000} parse={(v) => v * 1000} set={edit((c, v) => { c.fadeInMs = Math.min(v, c.durationMs); })} />
-          <Field label="Fade out" value={clip.fadeOutMs} min={0} max={Math.min(10000, clip.durationMs)} step={100} display={(v) => v / 1000} parse={(v) => v * 1000} set={edit((c, v) => { c.fadeOutMs = Math.min(v, c.durationMs); })} />
-          <div className="toggle-row">
-            {!isAudio && asset?.kind === 'video' && !clip.linkId && <button className="btn" onClick={A.detachAudio}><IconDetach /> Extract audio</button>}
-            {clip.linkId && <button className="btn" onClick={A.unlinkSel}><IconUnlink /> Unlink</button>}
-          </div>
-        </Section>
-      )}
+
       {asset && (
         <Section title="Source">
           <div className="note" style={{ wordBreak: 'break-all' }}>{asset.name}</div>
@@ -177,20 +295,239 @@ function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKi
   );
 }
 
-function TextSection({ text, commit, edit }: {
-  text: TextStyle;
-  commit: (fn: (c: Clip) => void, coalesce?: string) => void;
-  edit: (fn: (c: Clip, v: number) => void) => (v: number, mode: 'live' | 'commit', key: string) => void;
-}) {
+function MaskSection({ clip, commit, edit }: { clip: Clip; commit: Commit; edit: Edit }) {
+  const m = clip.mask;
+  const setShape = (shape: Mask['shape'] | null) =>
+    commit((c) => {
+      if (!shape) delete c.mask;
+      else c.mask = { ...(c.mask ?? { x: 0, y: 0, w: 0.6, h: 0.6, rotation: 0, feather: 0.1, roundness: 0.2, invert: false }), shape };
+    });
+  const mk = (k: 'x' | 'y' | 'w' | 'h' | 'rotation' | 'feather' | 'roundness') => edit((c, v) => { if (c.mask) c.mask[k] = v; });
+  return (
+    <Section title="Mask">
+      <Chips value={m?.shape ?? null} options={[null, 'linear', 'mirror', 'circle', 'rect']} label={(v) => (v ? v[0].toUpperCase() + v.slice(1) : 'None')} onPick={setShape} testPrefix="mask" />
+      {m && (
+        <div style={{ marginTop: 10 }}>
+          <Field label="Position X" value={m.x} min={-50} max={50} display={(v) => v * 100} parse={(v) => v / 100} set={mk('x')} />
+          <Field label="Position Y" value={m.y} min={-50} max={50} display={(v) => v * 100} parse={(v) => v / 100} set={mk('y')} />
+          {m.shape !== 'linear' && <Field label="Width" value={m.w} min={1} max={150} display={(v) => v * 100} parse={(v) => v / 100} set={mk('w')} />}
+          {m.shape !== 'linear' && <Field label="Height" value={m.h} min={1} max={150} display={(v) => v * 100} parse={(v) => v / 100} set={mk('h')} />}
+          <Field label="Rotate" value={m.rotation} min={-180} max={180} set={mk('rotation')} />
+          <Field label="Feather" value={m.feather} min={0} max={100} display={(v) => v * 100} parse={(v) => v / 100} set={mk('feather')} />
+          {m.shape === 'rect' && <Field label="Round" value={m.roundness} min={0} max={100} display={(v) => v * 100} parse={(v) => v / 100} set={mk('roundness')} />}
+          <label className="check"><input type="checkbox" checked={m.invert} onChange={(e) => commit((c) => { c.mask!.invert = e.target.checked; })} /> Invert</label>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function ChromaSection({ clip, commit, edit }: { clip: Clip; commit: Commit; edit: Edit }) {
+  const k = clip.chroma;
+  const picking = useStore((s) => !!s.picking);
+  const pick = () => useStore.getState().setPicking((hex) => commit((c) => { c.chroma = { ...(c.chroma ?? { similarity: 0.4, smoothness: 0.1, spill: 0.3, color: hex }), color: hex }; }));
+  return (
+    <Section title="Chroma key">
+      <label className="check">
+        <input type="checkbox" checked={!!k} onChange={(e) => commit((c) => { if (e.target.checked) c.chroma = { color: '#00ff00', similarity: 0.4, smoothness: 0.1, spill: 0.3 }; else delete c.chroma; })} data-testid="chroma" />
+        Remove a colour (green screen)
+      </label>
+      {k && (
+        <div style={{ marginTop: 10 }}>
+          <div className="field wide">
+            <label>Colour</label>
+            <div className="toggle-row" style={{ alignItems: 'center' }}>
+              <input type="color" value={k.color} onChange={(e) => commit((c) => { c.chroma!.color = e.target.value; }, 'chroma-color')} />
+              <button className={`btn ${picking ? 'primary' : ''}`} style={{ height: 26 }} onClick={pick} title="Click the preview to pick the background colour">{picking ? 'Click the preview…' : 'Pick'}</button>
+            </div>
+          </div>
+          <Field label="Strength" value={k.similarity} min={0} max={100} display={(v) => v * 100} parse={(v) => v / 100} set={edit((c, v) => { c.chroma!.similarity = v; })} />
+          <Field label="Smooth" value={k.smoothness} min={0} max={100} display={(v) => v * 100} parse={(v) => v / 100} set={edit((c, v) => { c.chroma!.smoothness = v; })} />
+          <Field label="Spill" value={k.spill} min={0} max={100} display={(v) => v * 100} parse={(v) => v / 100} set={edit((c, v) => { c.chroma!.spill = v; })} />
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function TransitionSection({ p, clip, edit }: { p: Project; clip: Clip; edit: Edit }) {
+  const next = nextOnMain(p, clip.id);
+  if (!next) return null;
+  const tr = clip.transition;
+  return (
+    <Section title="Transition to next clip">
+      <div className="field wide">
+        <label>Type</label>
+        <select value={tr?.type ?? ''} onChange={(e) => A.applyTransition((e.target.value || null) as never)} data-testid="transition-select">
+          <option value="">None</option>
+          {TRANSITIONS.map((x) => <option key={x.type} value={x.type}>{x.name}</option>)}
+        </select>
+      </div>
+      {tr && (
+        <Field label="Duration" value={tr.durationMs} min={100} max={Math.max(100, maxTransition(clip, next))} step={100} display={(v) => v / 1000} parse={(v) => v * 1000} set={edit((c, v) => { if (c.transition) c.transition.durationMs = Math.round(v); })} />
+      )}
+      {!tr && <div className="note">Or pick one from the Transitions tab on the left.</div>}
+    </Section>
+  );
+}
+
+function ColorSection({ p, clip, commit, edit }: { p: Project; clip: Clip; commit: Commit; edit: Edit }) {
+  const c = clip.color ?? NEUTRAL;
+  const adj = (k: keyof ColorAdjust) => edit((cc, v) => { cc.color = { ...(cc.color ?? NEUTRAL), [k]: v }; });
+  const pct = { display: (v: number) => Math.round(v * 100), parse: (v: number) => v / 100 };
+  return (
+    <>
+      <Section title="Filter">
+        <div className="field wide">
+          <label>Look</label>
+          <select value={clip.filter?.id ?? ''} onChange={(e) => A.applyFilter(e.target.value || null)} data-testid="filter-select">
+            <option value="">None</option>
+            {FILTERS.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </div>
+        {clip.filter && <Field label="Strength" value={clip.filter.intensity} min={0} max={100} {...pct} set={edit((cc, v) => { cc.filter!.intensity = v; })} />}
+      </Section>
+      <Section title="Adjust" onReset={() => commit((cc) => { delete cc.color; })}>
+        <Field label="Exposure" value={c.exposure} min={-100} max={100} {...pct} set={adj('exposure')} testId="exposure" />
+        <Field label="Contrast" value={c.contrast} min={-100} max={100} {...pct} set={adj('contrast')} />
+        <Field label="Saturation" value={c.saturation} min={-100} max={100} {...pct} set={adj('saturation')} testId="saturation" />
+        <Field label="Temp" value={c.temperature} min={-100} max={100} {...pct} set={adj('temperature')} />
+        <Field label="Tint" value={c.tint} min={-100} max={100} {...pct} set={adj('tint')} />
+        <Field label="Highlights" value={c.highlights} min={-100} max={100} {...pct} set={adj('highlights')} />
+        <Field label="Shadows" value={c.shadows} min={-100} max={100} {...pct} set={adj('shadows')} />
+        <Field label="Vignette" value={c.vignette} min={0} max={100} {...pct} set={adj('vignette')} />
+        <Field label="Sharpen" value={c.sharpen} min={0} max={100} {...pct} set={adj('sharpen')} />
+      </Section>
+      <Section title="LUT" right={<button className="btn ghost" style={{ height: 22, fontSize: 11 }} onClick={() => void A.importLut()}>Import .cube</button>}>
+        <div className="field wide">
+          <label>LUT</label>
+          <select value={clip.lut?.id ?? ''} onChange={(e) => commit((cc) => { if (e.target.value) cc.lut = { id: e.target.value, intensity: cc.lut?.intensity ?? 1 }; else delete cc.lut; })}>
+            <option value="">None</option>
+            {(p.luts ?? []).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+        </div>
+        {clip.lut && <Field label="Strength" value={clip.lut.intensity} min={0} max={100} {...pct} set={edit((cc, v) => { cc.lut!.intensity = v; })} />}
+      </Section>
+    </>
+  );
+}
+
+function SpeedSection({ clip, isVideo, pending }: { clip: Clip; isVideo: boolean; pending: boolean }) {
+  const s = useStore.getState;
+  const sp: Speed = clip.speed ?? { rate: 1, keepPitch: true };
+  const mode = sp.curve ? 'curve' : 'normal';
+  const setSp = (next: Speed | undefined, coalesce?: string) => s().commit((pp) => setSpeed(pp, clip.id, next), undefined, coalesce && `${clip.id}:${coalesce}`);
+  // log slider: 0.1x .. 10x
+  const toPos = (r: number) => Math.round((Math.log10(r) + 1) * 50);
+  const fromPos = (v: number) => Math.round(10 ** (v / 50 - 1) * 100) / 100;
+  return (
+    <>
+      <Section title="Speed">
+        <div className="seg" style={{ marginBottom: 10 }}>
+          <button className={mode === 'normal' ? 'on' : ''} onClick={() => setSp({ rate: sp.rate, keepPitch: sp.keepPitch })}>Normal</button>
+          <button className={mode === 'curve' ? 'on' : ''} onClick={() => setSp({ ...sp, rate: 1, curve: sp.curve ?? SPEED_CURVES[0] })} data-testid="speed-curve">Curve</button>
+        </div>
+        {mode === 'normal' ? (
+          <>
+            <div className="field">
+              <label>Speed</label>
+              <input type="range" min={0} max={100} value={toPos(sp.rate)} onChange={(e) => setSp({ ...sp, rate: fromPos(Number(e.target.value)) }, 'rate')} data-testid="speed" />
+              <input type="number" step={0.1} min={0.1} max={100} value={sp.rate} aria-label="Speed" onChange={(e) => { const v = Number(e.target.value); if (v >= 0.1 && v <= 100) setSp({ ...sp, rate: v }, 'rate'); }} />
+            </div>
+            <label className="check"><input type="checkbox" checked={sp.keepPitch} onChange={(e) => setSp({ ...sp, keepPitch: e.target.checked })} /> Keep voice pitch</label>
+            <div className="note">{shortDuration(clip.durationMs)} on the timeline</div>
+          </>
+        ) : (
+          <>
+            <Chips
+              value={sp.curve!.name}
+              options={SPEED_CURVES.map((c) => c.name).concat(sp.curve!.name === 'Custom' ? ['Custom'] : [])}
+              label={(v) => v ?? ''}
+              onPick={(name) => {
+                const c = SPEED_CURVES.find((x) => x.name === name);
+                if (c) setSp({ ...sp, curve: c });
+              }}
+            />
+            <SpeedCurve
+              points={sp.curve!.points}
+              onChange={(pts, done) => {
+                if (done) return s().end();
+                if (!s().gestureBase) s().begin();
+                s().live((pp) => setSpeed(pp, clip.id, { ...sp, curve: { name: 'Custom', points: pts } }));
+              }}
+            />
+            <div className="note">Curve speed plays the clip silent.</div>
+          </>
+        )}
+      </Section>
+      {isVideo && (
+        <Section title="Time">
+          <label className="check"><input type="checkbox" checked={!!clip.reversed} onChange={(e) => A.setVariantFlag('reversed', e.target.checked)} data-testid="reverse" /> Reverse</label>
+          {clip.reversed && pending && <div className="note"><span className="spinner" /> Reversing…</div>}
+          <button className="btn" style={{ marginTop: 8 }} onClick={() => void A.freezeFrame()} data-testid="freeze">Freeze frame at playhead</button>
+        </Section>
+      )}
+    </>
+  );
+}
+
+function AnimSection({ clip, commit, edit, isText }: { clip: Clip; commit: Commit; edit: Edit; isText: boolean }) {
+  const a = clip.anim ?? {};
+  const set = (slot: 'in' | 'out' | 'combo', type: AnimType | null, dur: number) =>
+    commit((c) => {
+      const next = { ...(c.anim ?? {}) };
+      if (type) next[slot] = { type, durationMs: next[slot]?.durationMs ?? dur };
+      else delete next[slot];
+      if (slot === 'combo' && type) {
+        delete next.in;
+        delete next.out;
+      }
+      if (slot !== 'combo' && type) delete next.combo;
+      c.anim = next;
+    });
+  const opts: (AnimType | null)[] = [null, ...IN_ANIMS, ...(isText ? (['typewriter'] as AnimType[]) : [])];
+  const maxD = Math.max(100, Math.min(5000, clip.durationMs));
+  return (
+    <>
+      <Section title="In">
+        <Chips value={a.in?.type ?? null} options={opts} label={(v) => (v ? animLabel(v) : 'None')} onPick={(v) => set('in', v, 500)} testPrefix="anim-in" />
+        {a.in && <Field label="Duration" value={a.in.durationMs} min={100} max={maxD} step={100} display={(v) => v / 1000} parse={(v) => v * 1000} set={edit((c, v) => { c.anim!.in!.durationMs = v; })} />}
+      </Section>
+      <Section title="Out">
+        <Chips value={a.out?.type ?? null} options={opts.filter((o) => o !== 'typewriter')} label={(v) => (v ? animLabel(v) : 'None')} onPick={(v) => set('out', v, 500)} />
+        {a.out && <Field label="Duration" value={a.out.durationMs} min={100} max={maxD} step={100} display={(v) => v / 1000} parse={(v) => v * 1000} set={edit((c, v) => { c.anim!.out!.durationMs = v; })} />}
+      </Section>
+      <Section title="Loop">
+        <Chips value={a.combo?.type ?? null} options={[null, ...COMBO_ANIMS]} label={(v) => (v ? animLabel(v) : 'None')} onPick={(v) => set('combo', v, 1000)} />
+        {a.combo && <Field label="Period" value={a.combo.durationMs} min={200} max={4000} step={100} display={(v) => v / 1000} parse={(v) => v * 1000} set={edit((c, v) => { c.anim!.combo!.durationMs = v; })} />}
+      </Section>
+    </>
+  );
+}
+
+function EffectInspector({ clip, commit, edit }: { clip: Clip; commit: Commit; edit: Edit }) {
+  return (
+    <>
+      <div className="insp-head"><span>Effect</span><span className="note">{shortDuration(clip.durationMs)}</span></div>
+      <Section title="Effect">
+        <div className="field wide">
+          <label>Type</label>
+          <select value={clip.effect!.type} onChange={(e) => commit((c) => { c.effect!.type = e.target.value as never; })}>
+            {EFFECTS.map((x) => <option key={x.type} value={x.type}>{x.name}</option>)}
+          </select>
+        </div>
+        <Field label="Strength" value={clip.effect!.intensity} min={0} max={100} display={(v) => Math.round(v * 100)} parse={(v) => v / 100} set={edit((c, v) => { c.effect!.intensity = v; })} />
+        <div className="note">Applies to everything on the tracks below it.</div>
+      </Section>
+    </>
+  );
+}
+
+function TextSection({ text, commit, edit }: { text: TextStyle; commit: Commit; edit: Edit }) {
   const set = (patch: Partial<TextStyle>) => commit((c) => { Object.assign(c.text!, patch); }, Object.keys(patch).join());
   return (
     <Section title="Text">
-      <textarea
-        value={text.content}
-        onChange={(e) => commit((c) => { c.text!.content = e.target.value; }, 'content')}
-        data-testid="text-content"
-        style={{ marginBottom: 10 }}
-      />
+      <textarea value={text.content} onChange={(e) => commit((c) => { c.text!.content = e.target.value; }, 'content')} data-testid="text-content" style={{ marginBottom: 10 }} />
       <div className="field wide">
         <label>Font</label>
         <select value={text.fontFamily} onChange={(e) => set({ fontFamily: e.target.value })} style={{ fontFamily: `"${text.fontFamily}"` }}>
@@ -209,12 +546,7 @@ function TextSection({ text, commit, edit }: {
         </div>
       </div>
       <div className="field wide"><label>Color</label><input type="color" value={text.color} onChange={(e) => set({ color: e.target.value })} /></div>
-      <div className="field wide">
-        <label>Outline</label>
-        <div className="toggle-row" style={{ alignItems: 'center' }}>
-          <input type="color" value={text.strokeColor} onChange={(e) => set({ strokeColor: e.target.value })} />
-        </div>
-      </div>
+      <div className="field wide"><label>Outline</label><input type="color" value={text.strokeColor} onChange={(e) => set({ strokeColor: e.target.value })} /></div>
       <Field label="Width" value={text.strokeWidth} min={0} max={30} set={edit((c, v) => { c.text!.strokeWidth = Math.round(v); })} />
       <div className="field wide">
         <label>Background</label>

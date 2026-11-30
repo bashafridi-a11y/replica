@@ -231,3 +231,49 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .asset .thumb svg { width: 28px; height: 28px; }
 .asset .state svg { width: 12px; height: 12px; vertical-align: -2px; }
 .clip .link svg { width: 11px; height: 11px; vertical-align: -1px; }
+
+/* phase 2 */
+.tabs { flex-wrap: wrap; }
+.tab { flex: 1 0 30%; }
+.tile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px; border-radius: var(--radius); background: var(--panel-2); border: 1px solid var(--border); cursor: pointer; font-size: var(--text-xs); color: var(--text-dim); }
+.tile:hover { border-color: var(--accent); color: var(--text); }
+.swatch { width: 100%; aspect-ratio: 16 / 10; border-radius: 4px; display: block; background: linear-gradient(90deg, #3b6fd8 0 50%, #e2624b 50% 100%); }
+.swatch.none { background: var(--panel-3); }
+.swatch.look { background: linear-gradient(160deg, #f2b25c 0%, #e2624b 35%, #3b8fd8 70%, #2c3e6b 100%); }
+.swatch.tr-dissolve { background: linear-gradient(90deg, #3b6fd8, #e2624b); }
+.swatch.tr-fadeBlack { background: linear-gradient(90deg, #3b6fd8, #000 50%, #e2624b); }
+.swatch.tr-fadeWhite { background: linear-gradient(90deg, #3b6fd8, #fff 50%, #e2624b); }
+.swatch.tr-circle { background: radial-gradient(circle, #e2624b 0 35%, #3b6fd8 36%); }
+.swatch.tr-zoomIn { background: radial-gradient(circle, #e2624b 0 20%, #3b6fd8 60%); }
+.swatch.tr-blur { background: linear-gradient(90deg, #3b6fd8 20%, #8a6aa0 50%, #e2624b 80%); filter: blur(1px); }
+.swatch.tr-wipeUp, .swatch.tr-wipeDown { background: linear-gradient(180deg, #3b6fd8 0 50%, #e2624b 50% 100%); }
+.swatch[class*='fx-'] { background: linear-gradient(135deg, #46337a, #8f74ff 60%, #ff6fb1); }
+.swatch.fx-blackWhite { filter: grayscale(1); }
+.swatch.fx-invert { filter: invert(1); }
+.swatch.fx-blur { filter: blur(2px); }
+.insp-tabs { display: flex; gap: 2px; padding: 6px 8px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--panel); z-index: 2; }
+.insp-tabs button { flex: 1; border: none; background: none; padding: 6px 4px; border-radius: var(--radius-sm); cursor: pointer; color: var(--text-dim); font-size: var(--text-xs); }
+.insp-tabs button.on { background: var(--panel-3); color: var(--text); }
+.chip.small { padding: 4px 8px; min-width: 0; font-size: var(--text-xs); }
+.check { display: flex; align-items: center; gap: 8px; color: var(--text-dim); font-size: var(--text-sm); margin: 4px 0; }
+.kf { width: 10px; height: 10px; transform: rotate(45deg); border: 1.5px solid var(--text-faint); background: transparent; padding: 0; cursor: pointer; flex: none; border-radius: 1px; }
+.kf.has { border-color: var(--warning); }
+.kf.on { background: var(--warning); border-color: var(--warning); }
+.curve { width: 100%; height: 120px; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); margin-top: 10px; touch-action: none; }
+.curve .axis { stroke: var(--border); stroke-width: 1; }
+.curve .axis.one { stroke: var(--border-strong); stroke-dasharray: 3 3; }
+.curve .axis-label { fill: var(--text-faint); font-size: 9px; font-family: var(--font-mono); }
+.curve .line { fill: none; stroke: var(--accent); stroke-width: 2; }
+.curve .pt { fill: #fff; stroke: var(--accent); stroke-width: 2; cursor: grab; }
+.clip.effect { background: #4a2f7a; border-color: #a58bff; }
+.tr-chip { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 4px; background: var(--panel-3); border: 1px solid var(--border-strong); z-index: 4; display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--text); }
+.tr-chip svg { width: 12px; height: 12px; }
+.tr-chip.on { background: var(--accent); border-color: var(--accent); }
+.clip .kfs { position: absolute; left: 0; right: 0; bottom: 2px; height: 8px; pointer-events: none; z-index: 2; }
+.clip .kfs i { position: absolute; width: 7px; height: 7px; margin-left: -3.5px; transform: rotate(45deg); background: var(--warning); border-radius: 1px; }
+.clip .beat { position: absolute; top: 0; width: 2px; height: 6px; margin-left: -1px; background: var(--snap); pointer-events: none; z-index: 2; border-radius: 1px; }
+.clip .badges { position: absolute; right: 6px; top: 3px; display: flex; gap: 4px; font-size: 9px; color: #fff; z-index: 1; pointer-events: none; }
+.clip .badges span { background: rgba(0, 0, 0, 0.45); border-radius: 3px; padding: 0 4px; }
+.marker { position: absolute; bottom: 0; width: 10px; height: 10px; margin-left: -5px; background: var(--snap); clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); z-index: 5; }
+.stage.picking, .stage.picking canvas { cursor: crosshair; }

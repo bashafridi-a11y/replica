@@ -17,6 +17,7 @@ export interface MediaAsset {
   hasAudio: boolean;
   hasVideo: boolean;
   channels?: number;
+  colorSpace?: string; // ffprobe color_space of the video stream ('unknown' when untagged)
   codec: string;
   sizeBytes: number;
   proxyPath?: string;

@@ -14,6 +14,7 @@ export const MAX_PREVIEW_W = 1920;
 
 interface ProbeStream {
   channels?: number;
+  color_space?: string;
   codec_type: string;
   codec_name: string;
   width?: number;
@@ -55,6 +56,7 @@ export async function probe(file: string): Promise<Omit<MediaAsset, 'id' | 'stat
     fps: de ? Math.round((nu / de) * 100) / 100 : 30,
     hasAudio: !!a && kind !== 'image',
     channels: a?.channels,
+    colorSpace: kind === 'video' ? (v?.color_space ?? 'unknown') : undefined,
     hasVideo: !!v,
     codec: (kind === 'audio' ? a?.codec_name : v?.codec_name) ?? 'unknown',
     sizeBytes: st.size,
@@ -260,3 +262,13 @@ export async function grabFrame(file: string, ms: number, out: string) {
   await ff(['-ss', (ms / 1000).toFixed(3), '-i', file, '-frames:v', '1', out]);
 }
 
+
+/**
+ * YUV->RGB matrix for decoding, matching Chromium's preview: tagged streams use their tag;
+ * untagged HD (720+ rows) is BT.709 and untagged SD is BT.601. (ffmpeg alone would use BT.601.)
+ */
+export function decodeMatrix(a: Pick<MediaAsset, 'colorSpace' | 'width' | 'height'>): string {
+  const cs = a.colorSpace;
+  if (cs && cs !== 'unknown' && cs !== 'unspecified') return 'auto';
+  return Math.min(a.width, a.height) >= 720 || a.height >= 720 ? 'bt709' : 'bt601';
+}
