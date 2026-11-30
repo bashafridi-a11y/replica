@@ -11,6 +11,7 @@ import { ProjectStore } from './projects';
 import * as asr from './asr';
 import * as tts from './tts';
 import { MatteJobs } from './matte';
+import { PACKAGE_EXT, packProject, unpackProject } from './pack';
 import { decodeMatrix } from './media';
 import { FFMPEG, run } from './ffmpeg';
 import { BUILT_IN_TEMPLATES, projectToTemplate } from '../shared/templates';
@@ -216,6 +217,23 @@ function registerIpc() {
   handle('projects:delete', (id: string) => store.delete(id));
   handle('projects:rename', (id: string, name: string) => store.rename(id, name));
   handle('projects:versions', (id: string) => store.versions(id));
+  handle('projects:package', async (id: string) => {
+    const p = store.load(id);
+    const r = await dialog.showSaveDialog(win!, {
+      defaultPath: path.join(app.getPath('documents'), `${p.name.replace(/[\\/:*?"<>|]/g, '_')}.${PACKAGE_EXT}`),
+      filters: [{ name: 'Project package', extensions: [PACKAGE_EXT] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    await packProject(p, r.filePath, (x) => progress('package', x));
+    return r.filePath;
+  });
+  handle('projects:unpack', async () => {
+    const r = await dialog.showOpenDialog(win!, { properties: ['openFile'], filters: [{ name: 'Project package', extensions: [PACKAGE_EXT] }] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const p = await unpackProject(r.filePaths[0], DATA, (x) => progress('package', x));
+    store.save(p);
+    return p.id;
+  });
   handle('projects:restore', (id: string, file: string) => {
     const p = store.restore(id, file);
     revalidate(p);

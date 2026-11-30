@@ -22,26 +22,32 @@ export function parseWhisperJson(json: unknown, offsetMs = 0): Word[] {
   const doc = json as { transcription?: { offsets: { from: number; to: number }; text: string; tokens?: { text: string; offsets: { from: number; to: number } }[] }[] };
   const words: Word[] = [];
   for (const seg of doc.transcription ?? []) {
+    const spelled = seg.text.trim().split(/\s+/).filter(Boolean);
     const toks = (seg.tokens ?? []).filter((t) => !/^\s*\[_?[A-Z_0-9]+_?\]\s*$/.test(t.text) && !/^\[_/.test(t.text.trim()));
-    if (!toks.length) {
-      // no token detail: spread the segment's words evenly
-      const parts = seg.text.trim().split(/\s+/).filter(Boolean);
-      const d = (seg.offsets.to - seg.offsets.from) / Math.max(1, parts.length);
-      parts.forEach((p, i) => words.push({ start: offsetMs + seg.offsets.from + i * d, end: offsetMs + seg.offsets.from + (i + 1) * d, text: p }));
-      continue;
-    }
+    const local: Word[] = [];
     for (const t of toks) {
-      const startsWord = /^\s/.test(t.text) || !words.length || words[words.length - 1].end < offsetMs + seg.offsets.from;
       const txt = t.text.replace(/\s+/g, ' ');
-      if (startsWord || !words.length) words.push({ start: offsetMs + t.offsets.from, end: offsetMs + t.offsets.to, text: txt.trim() });
+      if (/^\s/.test(t.text) || !local.length) local.push({ start: offsetMs + t.offsets.from, end: offsetMs + t.offsets.to, text: txt.trim() });
       else {
-        const w = words[words.length - 1];
+        const w = local[local.length - 1];
         w.text += txt.trim();
         w.end = offsetMs + t.offsets.to;
       }
     }
+    const timed = local.filter((w) => w.text.length > 0);
+    if (timed.length === spelled.length) {
+      // tokens give the timing; the segment text gives the spelling. Tokens can split a multi-byte
+      // character (é, ñ, ü, Arabic, CJK…) and come back as "\uFFFD" pieces, so never trust their text.
+      timed.forEach((w, i) => words.push({ ...w, text: spelled[i] }));
+    } else if (spelled.length) {
+      // can't line them up: spread the correctly spelled words over the segment
+      const from = offsetMs + (timed[0]?.start ?? seg.offsets.from);
+      const to = offsetMs + Math.max(timed[timed.length - 1]?.end ?? 0, seg.offsets.to) - (timed.length ? offsetMs : 0);
+      const d = (to - from) / spelled.length;
+      spelled.forEach((p, i) => words.push({ start: from + i * d, end: from + (i + 1) * d, text: p }));
+    }
   }
-  return words.filter((w) => w.text.length > 0);
+  return words;
 }
 
 /** pocketsphinx `single` output: one JSON object per utterance, times in seconds ({b, d, t, w: [{b, d, t}]}). */

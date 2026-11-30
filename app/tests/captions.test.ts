@@ -97,3 +97,19 @@ describe('templates', () => {
     expect(mainTrack(again).clips.map((c) => c.assetId)).toEqual(['c', 'd']);
   });
 });
+
+describe('accents and scripts survive', () => {
+  it('whisper tokens that split a character never leak "\\uFFFD" into captions', () => {
+    const w = parseWhisperJson(JSON.parse(fx('whisper-split-utf8.json')));
+    expect(w.map((x) => x.text)).toEqual(['Café', 'in', 'São', 'Paulo,', 'naïve?']);
+    expect(w[0]).toMatchObject({ start: 100, end: 500 });
+    expect(w.some((x) => x.text.includes('�'))).toBe(false);
+  });
+  it('SRT keeps every script byte for byte', () => {
+    const text = 'Đà Nẵng · São Paulo · naïve\nمرحبا بالعالم · שלום · नमस्ते · สวัสดี · 日本語 · 안녕하세요 · 你好';
+    const [l] = parseSrt(`1\n00:00:01,000 --> 00:00:02,000\n${text}\n`);
+    expect(l.text).toBe(text);
+    const clip = lineToClip(l, captionStyle('classic'));
+    expect(parseSrt(toSrt([clip]))[0].text).toBe(text);
+  });
+});

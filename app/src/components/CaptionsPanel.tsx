@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CAPTION_STYLES } from '../../shared/captions';
 import { updateClip } from '../../shared/timeline';
+import { cutRanges, isFiller, pauseRanges, rangesForWords, transcriptWords } from '../../shared/transcript';
 import type { CaptionEngineInfo } from '../../shared/types';
 import * as A from '../lib/actions';
 import { api } from '../lib/api';
@@ -25,6 +26,7 @@ export function CaptionsPanel() {
   const [style, setStyle] = useState('classic');
   const [busy, setBusy] = useState<{ kind: 'download' | 'transcribe'; p: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<'lines' | 'transcript'>('lines');
 
   const refresh = () =>
     api.captionEngines().then((list) => {
@@ -136,6 +138,11 @@ export function CaptionsPanel() {
             </label>
             {hl && <input type="color" value={hl} onChange={(e) => A.setCaptionPatch({ highlight: e.target.value })} />}
           </div>
+          <div className="seg" style={{ margin: '12px 0 4px' }}>
+            <button className={view === 'lines' ? 'on' : ''} onClick={() => setView('lines')}>Lines</button>
+            <button className={view === 'transcript' ? 'on' : ''} onClick={() => setView('transcript')} data-testid="view-transcript">Edit by transcript</button>
+          </div>
+          {view === 'transcript' ? <TranscriptEditor /> : (
           <div className="cap-list" data-testid="caption-list">
             {track.clips.map((c, i) => (
               <div key={c.id} className={`cap-row ${selection.includes(c.id) ? 'on' : ''}`}>
@@ -157,8 +164,60 @@ export function CaptionsPanel() {
               </div>
             ))}
           </div>
+          )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Words of the captions as text: select words and delete them to cut the video. */
+function TranscriptEditor() {
+  const project = useStore((s) => s.project!);
+  const playhead = useStore((s) => s.playheadMs);
+  const words = transcriptWords(project);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const toggle = (i: number, range: boolean) => {
+    const next = new Set(range ? sel : sel);
+    if (range && anchor !== null) {
+      const [lo, hi] = anchor < i ? [anchor, i] : [i, anchor];
+      for (let k = lo; k <= hi; k++) next.add(words[k].id);
+    } else if (next.has(words[i].id)) next.delete(words[i].id);
+    else next.add(words[i].id);
+    setAnchor(i);
+    setSel(next);
+    useStore.getState().setPlayhead(words[i].start);
+  };
+  const cut = (ranges: [number, number][], what: string) => {
+    if (!ranges.length) return useStore.getState().toast(`No ${what} found`);
+    const total = ranges.reduce((n, [a, b]) => n + (b - a), 0);
+    useStore.getState().commit((p) => cutRanges(p, ranges), []);
+    setSel(new Set());
+    useStore.getState().toast(`Removed ${what}: ${(total / 1000).toFixed(1)}s shorter`, 'success');
+  };
+  return (
+    <div className="transcript">
+      <div className="note">Click words to select them (shift-click for a range), then delete them to cut the video. Captions, music and overlays stay in sync.</div>
+      <div className="toggle-row" style={{ margin: '8px 0' }}>
+        <button className="btn primary" disabled={!sel.size} onClick={() => cut(rangesForWords(words, sel), `${sel.size} word${sel.size === 1 ? '' : 's'}`)} data-testid="transcript-delete">
+          Delete {sel.size || ''} selected
+        </button>
+        <button className="btn" onClick={() => setSel(new Set(words.filter(isFiller).map((w) => w.id)))} data-testid="select-fillers">Select filler words</button>
+        <button className="btn" onClick={() => cut(pauseRanges(words), 'pauses')} data-testid="remove-pauses">Remove pauses</button>
+      </div>
+      <p className="words" data-testid="transcript">
+        {words.map((w, i) => (
+          <span
+            key={w.id}
+            className={`word ${sel.has(w.id) ? 'sel' : ''} ${playhead >= w.start && playhead < w.end ? 'now' : ''} ${isFiller(w) ? 'filler' : ''}`}
+            onClick={(e) => toggle(i, e.shiftKey)}
+            data-testid="t-word"
+          >
+            {w.text}{' '}
+          </span>
+        ))}
+      </p>
     </div>
   );
 }

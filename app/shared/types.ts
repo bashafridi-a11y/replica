@@ -240,9 +240,11 @@ export interface ExportSettings {
   codec: 'h264' | 'hevc';
   hardware: boolean; // use a hardware encoder when one works, else fall back to software
   format?: 'mp4' | 'gif' | 'audio'; // default mp4
+  loudness?: 'off' | 'social' | 'podcast'; // EBU R128 normalisation: -14 / -16 LUFS
 }
 
 export interface Settings {
+  previewQuality?: 'full' | 'half' | 'quarter';
   hardwareEncoding: boolean;
   proxies: 'auto' | 'off';
   defaultFps: number;
@@ -278,6 +280,8 @@ export interface Api {
   deleteProject(id: string): Promise<void>;
   renameProject(id: string, name: string): Promise<void>;
   listVersions(id: string): Promise<{ file: string; savedAt: string }[]>;
+  packageProject(id: string): Promise<string | null>;
+  openPackage(): Promise<string | null>;
   restoreVersion(id: string, file: string): Promise<Project>;
   pickMedia(): Promise<string[]>;
   importMedia(projectId: string, paths: string[]): Promise<MediaAsset[]>;

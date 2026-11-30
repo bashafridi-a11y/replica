@@ -3,6 +3,7 @@ import { describeFrame, sourceKey } from '../../shared/frame';
 import type { ExportSettings, Project } from '../../shared/types';
 import { api } from './api';
 import { ensureFonts } from './fonts';
+import { loadGlyphs } from './text';
 import { Compositor, matteKey } from './gl/compositor';
 
 export interface ExportHandle {
@@ -19,6 +20,7 @@ export async function runExport(
   handle: { cancelled: boolean },
 ): Promise<{ outPath: string; encoder: string }> {
   await ensureFonts();
+  await loadGlyphs(project.tracks.flatMap((t) => t.clips).filter((c) => c.text).map((c) => c.text!));
   const job = await api.exportBegin({ project, outPath, settings });
   if (job.frames === 0) {
     // audio only

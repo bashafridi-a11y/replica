@@ -3,7 +3,7 @@ import { ASPECTS, FILMSTRIP_TILE_W, ProjectSummary } from '../../shared/types';
 import { api, mediaUrl } from '../lib/api';
 import { ratioLabel, relDate, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
-import { IconEdit, IconFolder, IconPlus, IconRotate, IconTrash } from './icons';
+import { IconEdit, IconExport, IconFolder, IconPlus, IconRotate, IconTrash } from './icons';
 import { SettingsDialog } from './SettingsDialog';
 import { TemplatesView } from './Templates';
 
@@ -52,9 +52,26 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
         <>
         <div className="hero">
           <h1>Projects</h1>
+          <div className="toggle-row">
+          <button
+            className="btn lg"
+            data-testid="open-package"
+            title="Open a project package made on another computer"
+            onClick={async () => {
+              try {
+                const id = await api.openPackage();
+                if (id) onOpen(id);
+              } catch (e) {
+                toast(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
+              }
+            }}
+          >
+            Open package
+          </button>
           <button className="btn primary lg" onClick={() => setCreating(true)} data-testid="new-project">
             <IconPlus /> New project
           </button>
+          </div>
         </div>
         <div className="create-card" onClick={() => setCreating(true)} role="button" tabIndex={0}>
           <div className="plus">+</div>
@@ -78,6 +95,21 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
                 <div className="proj-menu" onClick={(e) => e.stopPropagation()}>
                   <button className="icon-btn" title="Rename" onClick={() => setRenaming(p.id)}><IconEdit /></button>
                   <button className="icon-btn" title="Restore an earlier version" onClick={() => setVersions(p)}><IconRotate /></button>
+                  <button
+                    className="icon-btn"
+                    title="Package with its media, to open on another computer"
+                    data-testid="package-project"
+                    onClick={async () => {
+                      try {
+                        const f = await api.packageProject(p.id);
+                        if (f) toast(`Packaged to ${f}`, 'success');
+                      } catch (e) {
+                        toast(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
+                      }
+                    }}
+                  >
+                    <IconExport />
+                  </button>
                   <button className="icon-btn" title="Delete" onClick={() => remove(p)}><IconTrash /></button>
                 </div>
                 {renaming === p.id ? (

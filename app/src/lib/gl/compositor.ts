@@ -4,7 +4,7 @@ import { sourceKey } from '../../../shared/frame';
 import { FILTERS, parseCube } from '../../../shared/looks';
 import type { BlendMode, Project, TransitionType, EffectType } from '../../../shared/types';
 import { mediaUrl } from '../api';
-import { rasterText } from '../text';
+import { glyphsReady, rasterText } from '../text';
 import { BLEND_FS, COPY_FS, EFFECT_FS, FULL_VS, LAYER_FS, LAYER_VS, TRANS_FS } from './shaders';
 
 export interface RawFrame {
@@ -64,7 +64,8 @@ export class Compositor {
   private luts = new Map<string, { tex: WebGLTexture; size: number } | 'loading' | 'error'>();
   private frameNo = 0;
   private textCanvas = document.createElement('canvas');
-  onLutLoaded?: () => void;
+  onLutLoaded?: () => void; // also called when fonts finish loading
+  pendingText = false;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, premultipliedAlpha: true, preserveDrawingBuffer: false });
@@ -210,6 +211,10 @@ export class Compositor {
     const clip = project.tracks.flatMap((t) => t.clips).find((c) => c.id === l.clipId);
     if (!clip?.text) return null;
     const style = clip.text;
+    if (!glyphsReady(style, () => this.onLutLoaded?.())) {
+      this.pendingText = true; // fonts for this script are still loading: don't cache a fallback raster
+      return null;
+    }
     const chars = (style.content || ' ').replace(/\n/g, '').length;
     const shown = l.reveal >= 1 ? chars : Math.floor(l.reveal * chars);
     // rasterise near the displayed size, bucketed so animated scale doesn't re-raster every frame
@@ -351,6 +356,7 @@ export class Compositor {
   render(desc: FrameDesc, project: Project, sources: Sources, toScreen = true) {
     const gl = this.gl;
     this.frameNo++;
+    this.pendingText = false;
     gl.disable(gl.DEPTH_TEST);
     this.cur = 0;
     this.bindTarget(this.acc[0]);

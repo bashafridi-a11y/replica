@@ -4,6 +4,7 @@ import { describeFrame, frameLayers, LayerDesc } from '../../shared/frame';
 import { findClip, projectDuration, updateClip } from '../../shared/timeline';
 import type { Project } from '../../shared/types';
 import * as A from '../lib/actions';
+import { api } from '../lib/api';
 import { Engine } from '../lib/engine';
 import { timecode } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -48,6 +49,7 @@ export function Preview() {
   const sizeRef = useRef({ w: 2, h: 2 });
   const [size, setSize] = useState({ w: 0, h: 0, left: 0, top: 0 });
   const canvas = useStore((s) => s.project!.canvas);
+  const quality = useStore((s) => s.previewQuality);
   const playing = useStore((s) => s.playing);
   const picking = useStore((s) => !!s.picking);
   const [guides, setGuides] = useState<{ v: boolean; h: boolean }>({ v: false, h: false });
@@ -63,7 +65,9 @@ export function Preview() {
       const h = Math.max(1, Math.floor(canvas.height * k));
       setSize({ w, h, left: (stage.clientWidth - w) / 2, top: (stage.clientHeight - h) / 2 });
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const pw = Math.min(canvas.width, Math.round(w * dpr));
+      // lower preview resolution keeps long or 4K timelines smooth on modest machines; export is unaffected
+      const factor = quality === 'quarter' ? 0.25 : quality === 'half' ? 0.5 : 1;
+      const pw = Math.max(16, Math.min(canvas.width, Math.round(w * dpr * factor)));
       sizeRef.current = { w: pw, h: Math.round((pw * canvas.height) / canvas.width) };
       engineRef.current?.setSize(sizeRef.current.w, sizeRef.current.h, canvas.width);
     };
@@ -71,7 +75,7 @@ export function Preview() {
     ro.observe(stage);
     fit();
     return () => ro.disconnect();
-  }, [canvas.width, canvas.height]);
+  }, [canvas.width, canvas.height, quality]);
 
   // render loop + playback clock
   useEffect(() => {
@@ -287,6 +291,7 @@ function Handles(props: {
 }
 
 function Transport() {
+  const quality = useStore((s) => s.previewQuality);
   const t = useStore((s) => s.playheadMs);
   const playing = useStore((s) => s.playing);
   const fps = useStore((s) => s.project!.canvas.fps);
@@ -295,6 +300,24 @@ function Transport() {
     <div className="transport">
       <span className="timecode" data-testid="timecode"><b>{timecode(t, fps)}</b> / {timecode(dur, fps)}</span>
       <button className="play" onClick={A.togglePlay} title="Play/Pause (Space)" data-testid="play">{playing ? <IconPause /> : <IconPlay />}</button>
+      <div className="right">
+        <select
+          value={quality}
+          title="Preview quality: lower it if playback stutters. Exports are always full quality."
+          aria-label="Preview quality"
+          data-testid="preview-quality"
+          onChange={async (e) => {
+            const q = e.target.value as 'full' | 'half' | 'quarter';
+            useStore.getState().setPreviewQuality(q);
+            const s = await api.getSettings();
+            await api.setSettings({ ...s, previewQuality: q });
+          }}
+        >
+          <option value="full">Full</option>
+          <option value="half">Half</option>
+          <option value="quarter">Quarter</option>
+        </select>
+      </div>
     </div>
   );
 }

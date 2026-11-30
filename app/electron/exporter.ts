@@ -13,6 +13,7 @@ import { findClip, projectDuration, uid } from '../shared/timeline';
 import type { EncoderInfo, ExportSettings, FrameLayer, Project } from '../shared/types';
 import { FFMPEG, FFPROBE, run } from './ffmpeg';
 import { decodeMatrix } from './media';
+import { LOUDNESS_TARGETS, normalizeLoudness, STALL_MS, verifyExport, withTimeout, writeWithTimeout } from './verify';
 
 /** Sequential decoder of one file from a start time, at a fixed rate and size. */
 export class FrameReader {
@@ -102,6 +103,10 @@ interface Job {
   readers: Map<string, FrameReader>;
   images: Map<string, FrameLayer>;
   failed: string | null;
+  format?: 'mp4' | 'gif' | 'audio';
+  durationMs?: number;
+  sound?: boolean;
+  brightest?: number; // brightest sampled pixel among rendered frames
 }
 
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
@@ -176,18 +181,25 @@ export class Exporter {
     const ap = buildAudio(project, wav);
     const ar = await run(FFMPEG(), ap.args);
     if (ar.code !== 0) throw new Error(`Audio render failed: ${ar.stderr.trim().split('\n').slice(-2).join(' ')}`);
+    let mix = wav;
+    if (settings.loudness && settings.loudness !== 'off' && ap.clips > 0) {
+      mix = path.join(dir, 'audio.norm.wav');
+      await normalizeLoudness(wav, mix, LOUDNESS_TARGETS[settings.loudness]);
+    }
+    const sound = ap.clips > 0 && (await hasSound(mix));
 
     const fmt = settings.format ?? 'mp4';
     const ext = path.extname(args.outPath) || (fmt === 'gif' ? '.gif' : fmt === 'audio' ? '.m4a' : '.mp4');
     const tmpOutFor = path.join(path.dirname(args.outPath), `.${path.basename(args.outPath, ext)}.part${ext}`);
     if (fmt === 'audio') {
       // audio only: no frames to render, just encode the mix
-      const proc = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', wav, '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', tmpOutFor], { windowsHide: true });
+      const proc = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', mix, '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', tmpOutFor], { windowsHide: true });
       const job: Job = {
         id, project, fps: settings.fps, frames: 0, w, h, k: 1, outPath: args.outPath, tmpOut: tmpOutFor, dir, enc: proc, encErr: '',
         encDone: new Promise((r) => proc.on('close', (c) => r(c ?? -1))), readers: new Map(), images: new Map(), failed: null,
       };
       proc.stderr!.on('data', (d: Buffer) => (job.encErr = (job.encErr + d.toString()).slice(-4000)));
+      Object.assign(job, { format: 'audio', durationMs: total, sound, brightest: 0 });
       this.jobs.set(id, job);
       return { jobId: id, frames: 0, width: 0, height: 0, encoder: 'aac' };
     }
@@ -205,6 +217,7 @@ export class Exporter {
       };
       proc.stderr!.on('data', (d: Buffer) => (job.encErr = (job.encErr + d.toString()).slice(-4000)));
       proc.stdin!.on('error', () => {});
+      Object.assign(job, { format: 'gif', durationMs: total, sound: false, brightest: 0 });
       this.jobs.set(id, job);
       return { jobId: id, frames, width: w, height: h, encoder: 'gif' };
     }
@@ -218,7 +231,7 @@ export class Exporter {
     const proc = spawn(
       FFMPEG(),
       ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(settings.fps), '-i', 'pipe:0',
-        '-i', wav, '-map', '0:v', '-map', '1:a', '-vf', 'vflip,format=yuv420p', ...encoderArgs(enc, settings, w, h),
+        '-i', mix, '-map', '0:v', '-map', '1:a', '-vf', 'vflip,format=yuv420p', ...encoderArgs(enc, settings, w, h),
         '-c:a', 'aac', '-b:a', '192k', '-t', (total / 1000).toFixed(3), '-movflags', '+faststart', tmpOut],
       { windowsHide: true },
     );
@@ -231,6 +244,7 @@ export class Exporter {
     void job.encDone.then((code) => {
       if (code !== 0 && !job.failed) job.failed = job.encErr.trim().split('\n').slice(-3).join(' ') || `encoder exited with ${code}`;
     });
+    Object.assign(job, { format: 'mp4', durationMs: total, sound, brightest: 0 });
     this.jobs.set(id, job);
     return { jobId: id, frames, width: w, height: h, encoder: enc };
   }
@@ -280,7 +294,7 @@ export class Exporter {
         reader = new FrameReader(l.file, Math.max(0, ms - 1), rate, size.w, size.h, decodeMatrix(a));
         job.readers.set(key, reader);
       }
-      const data = await reader.frameAt(ms);
+      const data = await withTimeout(reader.frameAt(ms), STALL_MS, `Reading ${a.name}`);
       if (data) out[key] = { w: size.w, h: size.h, data };
       if (l.matte) {
         const mkey = `matte|${l.clipId}|${l.matte.file}`;
@@ -291,7 +305,7 @@ export class Exporter {
           mr = new FrameReader(l.matte.file, Math.max(0, l.matte.ms - 1), dims.fps, dims.w, dims.h);
           job.readers.set(mkey, mr);
         }
-        const md = await mr.frameAt(l.matte.ms);
+        const md = await withTimeout(mr.frameAt(l.matte.ms), STALL_MS, 'Reading the background cut-out');
         if (md) out[mkey] = { w: mr.w, h: mr.h, data: md };
       }
     }
@@ -309,18 +323,47 @@ export class Exporter {
   async write(id: string, rgba: Uint8Array) {
     const job = this.get(id);
     if (rgba.length !== job.w * job.h * 4) throw new Error('frame size mismatch');
-    const ok = job.enc.stdin!.write(Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength));
-    if (!ok) await new Promise<void>((r) => job.enc.stdin!.once('drain', () => r()));
+    // remember whether we rendered anything visible, to catch encoders that output black
+    if ((job.brightest ?? 0) < 40) {
+      for (let i = 0; i < rgba.length; i += 4 * 997) job.brightest = Math.max(job.brightest ?? 0, rgba[i], rgba[i + 1], rgba[i + 2]);
+    }
+    try {
+      await writeWithTimeout(job.enc.stdin!, Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength), STALL_MS, 'The video encoder');
+    } catch (e) {
+      job.failed = (e as Error).message;
+      job.enc.kill('SIGKILL');
+      throw e;
+    }
   }
 
   async finish(id: string): Promise<string> {
     const job = this.get(id);
     job.enc.stdin!.end();
-    const code = await job.encDone;
+    let code: number;
+    try {
+      code = await withTimeout(job.encDone, STALL_MS * 3, 'The video encoder');
+    } catch (e) {
+      job.enc.kill('SIGKILL');
+      this.cleanup(job);
+      fs.rmSync(job.tmpOut, { force: true });
+      throw e;
+    }
     this.cleanup(job);
     if (code !== 0) {
       fs.rmSync(job.tmpOut, { force: true });
       throw new Error(job.failed ?? `encoder exited with ${code}`);
+    }
+    // check the file before saying "done"
+    const problem = await verifyExport(job.tmpOut, {
+      format: job.format ?? 'mp4',
+      durationMs: job.durationMs ?? 0,
+      ...(job.format === 'audio' ? {} : { width: job.w, height: job.h }),
+      picture: (job.brightest ?? 0) >= 40,
+      sound: !!job.sound,
+    });
+    if (problem) {
+      fs.rmSync(job.tmpOut, { force: true });
+      throw new Error(`${problem} Nothing was saved. Try again, or turn off hardware encoding.`);
     }
     fs.renameSync(job.tmpOut, job.outPath);
     return job.outPath;
@@ -340,4 +383,10 @@ export class Exporter {
     this.jobs.delete(job.id);
     fs.rmSync(job.dir, { recursive: true, force: true });
   }
+}
+
+async function hasSound(wav: string): Promise<boolean> {
+  const r = await run(FFMPEG(), ['-hide_banner', '-nostats', '-i', wav, '-af', 'volumedetect', '-f', 'null', '-']);
+  const m = /max_volume:\s*(-?[\d.]+|-inf) dB/.exec(r.stderr);
+  return !!m && m[1] !== '-inf' && Number(m[1]) > -70;
 }

@@ -74,6 +74,10 @@ export function Editor() {
     };
   }, []);
 
+  useEffect(() => {
+    void api.getSettings().then((s) => s.previewQuality && useStore.getState().setPreviewQuality(s.previewQuality));
+  }, []);
+
   // background media jobs (filmstrips, waveforms, proxies)
   useEffect(
     () =>

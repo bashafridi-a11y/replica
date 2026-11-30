@@ -13,12 +13,12 @@ const isSoftware = (e: string) => e === 'libx264' || e === 'libx265';
 
 /** One-click settings for where the video is going. Aspect ratio comes from the project. */
 const PRESETS: { id: string; name: string; aspect: 'vertical' | 'landscape' | 'square' | 'portrait' | 'any'; s: Partial<ExportSettings> }[] = [
-  { id: 'tiktok', name: 'TikTok / Reels / Shorts', aspect: 'vertical', s: { format: 'mp4', height: 1080, fps: 30, codec: 'h264', quality: 'high' } },
-  { id: 'youtube', name: 'YouTube 1080p', aspect: 'landscape', s: { format: 'mp4', height: 1080, fps: 30, codec: 'h264', quality: 'high' } },
-  { id: 'youtube4k', name: 'YouTube 4K', aspect: 'landscape', s: { format: 'mp4', height: 2160, fps: 30, codec: 'h264', quality: 'high' } },
-  { id: 'insta', name: 'Instagram post', aspect: 'portrait', s: { format: 'mp4', height: 1080, fps: 30, codec: 'h264', quality: 'recommended' } },
+  { id: 'tiktok', name: 'TikTok / Reels / Shorts', aspect: 'vertical', s: { format: 'mp4', height: 1080, fps: 30, codec: 'h264', quality: 'high', loudness: 'social' } },
+  { id: 'youtube', name: 'YouTube 1080p', aspect: 'landscape', s: { format: 'mp4', height: 1080, fps: 30, codec: 'h264', quality: 'high', loudness: 'social' } },
+  { id: 'youtube4k', name: 'YouTube 4K', aspect: 'landscape', s: { format: 'mp4', height: 2160, fps: 30, codec: 'h264', quality: 'high', loudness: 'social' } },
+  { id: 'insta', name: 'Instagram post', aspect: 'portrait', s: { format: 'mp4', height: 1080, fps: 30, codec: 'h264', quality: 'recommended', loudness: 'social' } },
   { id: 'gif', name: 'GIF for chat', aspect: 'any', s: { format: 'gif', height: 480, fps: 30 } },
-  { id: 'podcast', name: 'Audio only', aspect: 'any', s: { format: 'audio' } },
+  { id: 'podcast', name: 'Audio only', aspect: 'any', s: { format: 'audio', loudness: 'podcast' } },
 ];
 const aspectOf = (w: number, h: number) => (Math.abs(w - h) < 2 ? 'square' : w > h ? 'landscape' : w / h > 0.7 ? 'portrait' : 'vertical');
 
@@ -34,6 +34,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     codec: 'h264',
     hardware: true,
     format: 'mp4',
+    loudness: 'off',
   });
   const [preset, setPreset] = useState('');
   const [state, setState] = useState<State>({ kind: 'idle' });
@@ -135,9 +136,16 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               </label>
             </div>
             </>}
+            {settings.format !== 'gif' && (
+              <div className="row">
+                <label>Loudness</label>
+                {seg('loudness', ['off', 'social', 'podcast'] as const, (l) => (l === 'off' ? 'As mixed' : l === 'social' ? 'Social (−14 LUFS)' : 'Podcast (−16 LUFS)'))}
+              </div>
+            )}
             <div className="note">
               {settings.format === 'audio' ? 'AAC audio (.m4a) of the whole mix' : settings.format === 'gif' ? `GIF · ${out.w}×${out.h} · up to 15 fps, loops` : `MP4 · ${out.w}×${out.h} · about ${estMB < 1 ? '<1' : Math.round(estMB)} MB`} · no watermark
             </div>
+            <div className="note" style={{ marginTop: 4 }} data-testid="export-promise">Everything on your timeline exports, free, forever. Every file is checked before it's saved.</div>
             {offline.length > 0 && <div className="error-box" style={{ marginTop: 12 }}>Missing media: {offline.map((a) => a.name).join(', ')}. Relink it from the Media panel to export.</div>}
             {pendingVariants.length > 0 && <div className="note" style={{ marginTop: 8 }}>Still processing reverse/stabilise/denoise for {pendingVariants.map((a) => a.name).join(', ')}…</div>}
             {dur === 0 && <div className="note" style={{ marginTop: 8 }}>Add something to the timeline first.</div>}

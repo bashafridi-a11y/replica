@@ -4,7 +4,29 @@ import type { TextStyle } from '../../shared/types';
 
 const LINE = 1.2;
 
-export const fontCss = (s: TextStyle) => `${s.italic ? 'italic ' : ''}${s.bold ? 700 : 400} ${s.fontSize}px "${s.fontFamily}"`;
+import { FALLBACK_FONTS } from './fonts';
+
+const families = (s: TextStyle) => [s.fontFamily, ...FALLBACK_FONTS.filter((f) => f !== s.fontFamily)].map((f) => `"${f}"`).join(', ');
+export const fontCss = (s: TextStyle) => `${s.italic ? 'italic ' : ''}${s.bold ? 700 : 400} ${s.fontSize}px ${families(s)}, sans-serif`;
+
+const loading = new Map<string, Promise<unknown>>();
+/**
+ * True when every glyph this text needs is loaded. Fonts are split by unicode range and fetched on demand,
+ * so a caption in a new script starts a load and returns false; `onReady` runs when it lands.
+ */
+export function glyphsReady(s: TextStyle, onReady?: () => void): boolean {
+  const font = fontCss({ ...s, fontSize: 32 });
+  const text = s.content || ' ';
+  if (document.fonts.check(font, text)) return true;
+  const key = `${font}|${text}`;
+  if (!loading.has(key)) loading.set(key, document.fonts.load(font, text).catch(() => []).then(() => onReady?.()));
+  return false;
+}
+
+/** Load every glyph a project's text needs (export waits for this). */
+export async function loadGlyphs(styles: TextStyle[]): Promise<void> {
+  await Promise.all(styles.map((s) => document.fonts.load(fontCss({ ...s, fontSize: 32 }), s.content || ' ').catch(() => [])));
+}
 
 let measureCtx: CanvasRenderingContext2D | null = null;
 export function measureText(s: TextStyle): { w: number; h: number; lines: string[]; widths: number[] } {

@@ -247,7 +247,8 @@ export class Engine {
     this.needsDraw = false;
     this.last = { project: p, t, ...size };
     this.gl.render(desc, p, { media: (l) => sources.get(sourceKey(l)) ?? null, matte: (l) => mattes.get(matteKey(l)) ?? null });
-    this.complete = complete && !playing;
+    if (this.gl.pendingText) this.needsDraw = true;
+    this.complete = complete && !playing && !this.gl.pendingText;
   }
 
   /** True when the last drawn frame had every layer decoded at the right time (tests, thumbnails). */

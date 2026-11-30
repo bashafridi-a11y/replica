@@ -24,6 +24,8 @@ interface State {
   dirty: number; // bumps on every project change, drives autosave
   toasts: Toast[];
   picking: ((hex: string) => void) | null; // eyedropper on the preview
+  previewQuality: 'full' | 'half' | 'quarter';
+  setPreviewQuality(q: 'full' | 'half' | 'quarter'): void;
   setPicking(cb: ((hex: string) => void) | null): void;
 
   open(p: Project): void;
@@ -72,6 +74,8 @@ export const useStore = create<State>((set, get) => ({
   dirty: 0,
   toasts: [],
   picking: null,
+  previewQuality: 'full',
+  setPreviewQuality: (q) => set({ previewQuality: q }),
   setPicking: (cb) => set({ picking: cb }),
 
   open: (p) => set({ project: p, past: [], future: [], selection: [], playheadMs: 0, playing: false, gestureBase: null }),
