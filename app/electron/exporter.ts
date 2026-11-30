@@ -142,18 +142,26 @@ export function detectEncoders(): Promise<EncoderInfo> {
     const out: EncoderInfo = { h264: [], hevc: [] };
     for (const c of ['h264', 'hevc'] as const) {
       for (const e of hw[c]) if (await works(e)) out[c].push(e);
-      const sw = c === 'h264' ? 'libx264' : 'libx265';
-      if (await works(sw)) out[c].push(sw);
+      // software fallbacks, best first. Installers ship an LGPL ffmpeg, which has OpenH264 (Cisco, BSD) but not x264/x265 (GPL)
+      for (const sw of c === 'h264' ? ['libx264', 'libopenh264'] : ['libx265']) if (await works(sw)) {
+        out[c].push(sw);
+        break;
+      }
     }
     return out;
   })();
   return encoderCache;
 }
 
-const isSoftware = (enc: string) => enc === 'libx264' || enc === 'libx265';
+const isSoftware = (enc: string) => enc === 'libx264' || enc === 'libx265' || enc === 'libopenh264';
 
 function encoderArgs(enc: string, s: ExportSettings, w: number, h: number): string[] {
   const crf = { low: 28, recommended: 21, high: 17 }[s.quality] + (enc === 'libx265' ? 4 : 0);
+  if (enc === 'libopenh264') {
+    // no CRF in OpenH264: aim for a bitrate by pixel rate
+    const mbps = ((w * h * s.fps) / (1920 * 1080 * 30)) * { low: 5, recommended: 10, high: 16 }[s.quality];
+    return ['-c:v', enc, '-b:v', `${Math.max(1, mbps).toFixed(1)}M`, '-allow_skip_frames', '0'];
+  }
   if (isSoftware(enc)) return ['-c:v', enc, '-preset', 'medium', '-crf', String(crf), ...(enc === 'libx265' ? ['-tag:v', 'hvc1'] : [])];
   // hardware: target a bitrate by pixel rate
   const mbps = ((w * h * s.fps) / (1920 * 1080 * 30)) * { low: 5, recommended: 10, high: 18 }[s.quality] * (s.codec === 'hevc' ? 0.7 : 1);

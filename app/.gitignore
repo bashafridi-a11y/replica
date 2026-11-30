@@ -5,3 +5,5 @@ test-results
 playwright-report
 tests/.out
 public/mediapipe
+release
+resources/bin

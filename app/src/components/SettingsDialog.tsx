@@ -19,14 +19,14 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     setS(next);
     void api.setSettings(next);
   };
-  const hw = enc?.h264.filter((e) => e !== 'libx264') ?? [];
+  const hw = enc?.h264.filter((e) => e !== 'libx264' && e !== 'libopenh264') ?? [];
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Settings">
         <h2>Settings</h2>
         <div className="row">
           <label className="check"><input type="checkbox" checked={s.hardwareEncoding} onChange={(e) => save({ hardwareEncoding: e.target.checked })} /> Use hardware encoding when exporting</label>
-          <div className="note">{enc ? (hw.length ? `Found: ${hw.join(', ')}` : 'No hardware encoder found on this computer; exports use software (libx264).') : 'Checking encoders…'}</div>
+          <div className="note">{enc ? (hw.length ? `Found: ${hw.join(', ')}` : 'No hardware encoder found on this computer; exports use software encoding.') : 'Checking encoders…'}</div>
         </div>
         <div className="row">
           <label className="check"><input type="checkbox" checked={s.proxies === 'auto'} onChange={(e) => save({ proxies: e.target.checked ? 'auto' : 'off' })} /> Make preview copies of heavy footage (HEVC, ProRes, 4K)</label>

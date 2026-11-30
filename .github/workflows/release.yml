@@ -1,0 +1,106 @@
+# Builds Keepframe installers on macOS, Windows and Linux. Runs only when started by hand
+# (Actions → Release → Run workflow). Nothing is published: installers are uploaded as build artifacts,
+# and a DRAFT GitHub release is created only if "draft_release" is ticked. You publish it yourself.
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      draft_release:
+        description: Create a draft GitHub release with the installers
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-14, os: mac, arch: arm64, eb: --mac --arm64 }
+          - { runner: macos-13, os: mac, arch: x64, eb: --mac --x64 }
+          - { runner: windows-2022, os: win, arch: x64, eb: --win --x64 }
+          - { runner: ubuntu-24.04, os: linux, arch: x64, eb: --linux --x64 }
+          - { runner: ubuntu-24.04-arm, os: linux, arch: arm64, eb: --linux --arm64 }
+          # Windows on ARM: build on an ARM runner when available to your account (windows-11-arm), same steps
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        working-directory: app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: app/package-lock.json }
+      - name: Tools (Linux)
+        if: matrix.os == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y nasm cmake espeak-ng libva-dev xvfb ffmpeg
+      - name: Tools (macOS)
+        if: matrix.os == 'mac'
+        run: brew install nasm cmake espeak-ng ffmpeg
+      - name: Tools (Windows)
+        if: matrix.os == 'win'
+        uses: msys2/setup-msys2@v2
+        with: { msystem: MINGW64, install: mingw-w64-x86_64-toolchain mingw-w64-x86_64-nasm mingw-w64-x86_64-cmake make git diffutils pkgconf }
+      - run: npm ci
+      - name: Build ffmpeg (LGPL), whisper-cli, pocketsphinx
+        if: matrix.os != 'win'
+        run: KF_OS=${{ matrix.os }} KF_ARCH=${{ matrix.arch }} scripts/ci/build-engines.sh
+      - name: Build ffmpeg (LGPL), whisper-cli, pocketsphinx (Windows)
+        if: matrix.os == 'win'
+        shell: msys2 {0}
+        run: KF_OS=win KF_ARCH=x64 scripts/ci/build-engines.sh
+      - name: Unit tests
+        run: npm test
+      - name: Real speech engines on real speech
+        if: matrix.os != 'win'
+        run: |
+          curl -fsSL -o /tmp/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+          WHISPER_CLI=resources/bin/${{ matrix.os }}-${{ matrix.arch }}/whisper-cli WHISPER_MODEL=/tmp/ggml-tiny.bin \
+          POCKETSPHINX=resources/bin/${{ matrix.os }}-${{ matrix.arch }}/pocketsphinx POCKETSPHINX_MODEL=resources/models/pocketsphinx/en-us \
+          npx vitest run tests/asr-real.test.ts
+      - name: Build installers
+        env:
+          # macOS signing + notarisation (set these repository secrets; without them the build is unsigned)
+          CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Windows signing (a code-signing certificate as base64 .pfx)
+          WIN_CSC_LINK: ${{ secrets.WIN_CERT_PFX_BASE64 }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+        run: |
+          npm run build
+          npx electron-builder ${{ matrix.eb }} --publish never $([ -n "${APPLE_ID:-}" ] && echo "-c.mac.notarize=true")
+      - name: Smoke test the packaged app (Linux)
+        if: matrix.os == 'linux'
+        run: |
+          DIR=$(ls -d release/linux*-unpacked | head -1)
+          PACKAGED=$DIR/keepframe xvfb-run -a npx playwright test e2e/packaged.spec.ts --trace off
+      - uses: actions/upload-artifact@v4
+        with:
+          name: keepframe-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            app/release/*.dmg
+            app/release/*.zip
+            app/release/*.exe
+            app/release/*.AppImage
+            app/release/*.deb
+          if-no-files-found: error
+
+  draft-release:
+    if: inputs.draft_release
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist }
+      - name: Create a draft release (you publish it)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$(date +%Y.%m.%d)-${GITHUB_RUN_NUMBER}" --repo "$GITHUB_REPOSITORY" --draft \
+            --title "Keepframe build ${GITHUB_RUN_NUMBER}" --notes "Draft build. Test before publishing." dist/*/*

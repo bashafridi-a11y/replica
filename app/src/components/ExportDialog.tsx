@@ -9,7 +9,7 @@ import { useStore } from '../lib/store';
 // rough bitrates (Mbps) at 30fps per short side, for the size estimate only
 const MBPS: Record<number, number> = { 480: 2, 720: 4.5, 1080: 9, 1440: 16, 2160: 35 };
 const Q = { low: 0.6, recommended: 1, high: 1.7 };
-const isSoftware = (e: string) => e === 'libx264' || e === 'libx265';
+const isSoftware = (e: string) => e === 'libx264' || e === 'libx265' || e === 'libopenh264';
 
 /** One-click settings for where the video is going. Aspect ratio comes from the project. */
 const PRESETS: { id: string; name: string; aspect: 'vertical' | 'landscape' | 'square' | 'portrait' | 'any'; s: Partial<ExportSettings> }[] = [
