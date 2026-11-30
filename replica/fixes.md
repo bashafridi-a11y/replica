@@ -64,6 +64,20 @@ Already done, and worth saying out loud on the site:
 
 Pricing complaints and cancellation pain go to `/replica-launch`.
 
+## Status (2026-11-30)
+
+| # | fix | status |
+| --- | --- | --- |
+| 1 | Never lock an export | Done. The promise is stated in the export dialog; there was never a paywall in the code. |
+| 2 | Export watchdog and output check | Done. Every export in every test suite now goes through the check. |
+| 3 | Preview quality | Done: full, half or quarter. A separate low-memory mode wasn't built. |
+| 4 | Edit by transcript | Done, plus "select filler words" and "remove pauses". |
+| 5 | Loudness normalisation | Done. Social −14 LUFS and podcast −16; the end-to-end test measured within 1.5 LU. |
+| 6 | Project packages | Done. A `.reelpack` file is a plain tar, opens on import, and refuses unexpected file names. |
+| 7 | Captions in every script | Done. Also fixed a real bug: Whisper tokens that split one character turned accents into "�". |
+| 8 | Windows on ARM build | Moved to `/replica-deploy`. |
+| 9 | Long-timeline sync test | Built as `e2e/long-sync.spec.ts`; run it with `LONG=1`. |
+
 ## 5. Positioning
 
 **A. Own your exports (recommended)**
