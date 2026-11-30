@@ -70,12 +70,14 @@ function processAsset(projectId: string, asset: MediaAsset) {
     current = { ...current, filmstripPath: s.file, filmstripTiles: s.tiles };
   });
   if (asset.hasAudio) jobs.push(async () => {
-    current = { ...current, waveformPath: await makeWaveform(current, cache) };
+    const waveformPath = await makeWaveform(current, cache); // await first: don't spread a stale `current`
+    current = { ...current, waveformPath };
   });
   jobs.push(async () => {
     const ac = asset.kind === 'audio' ? await audioCodecOf(asset.path) : undefined;
     if (needsProxy(asset, ac)) {
-      current = { ...current, proxyPath: await makeProxy(current, cache) };
+      const proxyPath = await makeProxy(current, cache);
+      current = { ...current, proxyPath };
       allowAsset(current);
     }
   });

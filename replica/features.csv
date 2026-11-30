@@ -1,34 +1,34 @@
 feature,area,priority,original,clone,notes
-Create project with aspect ratio presets (16:9 9:16 1:1 4:5),projects,must,yes,no,S01 S02
-Project gallery with thumbnails duration and date,projects,must,yes,no,S01
-Autosave and reopen drafts exactly as left,projects,must,yes,no,F10
-Relink offline media,projects,must,yes,no,F10 edge
-Import video image and audio by picker and drag-drop,media,must,yes,no,S03
-Thumbnail filmstrips and audio waveforms,media,must,yes,no,S07
-Proxy generation for 4K/HEVC footage,media,must,yes,no,hard part 1
-Real-time preview player with play/pause/scrub/timecode,preview,must,yes,no,S05
-On-canvas transform handles (move scale rotate),preview,must,yes,no,S05
-Multi-track timeline (main + overlay video + audio + text),timeline,must,yes,no,S07
-Magnetic main track (ripple on delete/move),timeline,must,yes,no,S07
-Trim clip edges,timeline,must,yes,no,S07
-Split at playhead,timeline,must,yes,no,S07
-Delete / duplicate / copy-paste clips,timeline,must,yes,no,S07
-Snapping to playhead and clip edges,timeline,must,yes,no,S07
-Timeline zoom,timeline,must,yes,no,S07
-Undo / redo,timeline,must,yes,no,deep history
-Track lock mute hide,timeline,must,yes,no,S07
-Linked audio/video with unlink,timeline,must,yes,no,S07
-Keyboard shortcuts for core edits,timeline,must,yes,no,S15
-Clip volume and fade in/out,audio,must,yes,no,S06
-Add music track from own files,audio,must,yes,no,F03
-Extract audio from video,audio,must,yes,no,F03
-Add text with font size colour stroke shadow background,text,must,yes,no,S08
-Ship open-licensed font set,text,must,no,no,replaces CapCut fonts
-Crop flip rotate,video,must,yes,no,S06
-Opacity,video,must,yes,no,S06
-Export MP4 H.264 up to 1080p,export,must,yes,no,S12
-Export progress with cancel,export,must,yes,no,S12
-Export without watermark on free tier,export,must,no,no,positioning: users hate paywalled exports
+Create project with aspect ratio presets (16:9 9:16 1:1 4:5),projects,must,yes,yes,S01 S02
+Project gallery with thumbnails duration and date,projects,must,yes,yes,S01
+Autosave and reopen drafts exactly as left,projects,must,yes,yes,F10
+Relink offline media,projects,must,yes,yes,F10 edge
+Import video image and audio by picker and drag-drop,media,must,yes,yes,S03
+Thumbnail filmstrips and audio waveforms,media,must,yes,yes,S07
+Proxy generation for 4K/HEVC footage,media,must,yes,yes,hard part 1
+Real-time preview player with play/pause/scrub/timecode,preview,must,yes,yes,S05
+On-canvas transform handles (move scale rotate),preview,must,yes,yes,S05
+Multi-track timeline (main + overlay video + audio + text),timeline,must,yes,yes,S07
+Magnetic main track (ripple on delete/move),timeline,must,yes,yes,S07
+Trim clip edges,timeline,must,yes,yes,S07
+Split at playhead,timeline,must,yes,yes,S07
+Delete / duplicate / copy-paste clips,timeline,must,yes,yes,S07
+Snapping to playhead and clip edges,timeline,must,yes,yes,S07
+Timeline zoom,timeline,must,yes,yes,S07
+Undo / redo,timeline,must,yes,yes,deep history
+Track lock mute hide,timeline,must,yes,yes,S07
+Linked audio/video with unlink,timeline,must,yes,yes,S07
+Keyboard shortcuts for core edits,timeline,must,yes,yes,S15
+Clip volume and fade in/out,audio,must,yes,yes,S06
+Add music track from own files,audio,must,yes,yes,F03
+Extract audio from video,audio,must,yes,yes,F03
+Add text with font size colour stroke shadow background,text,must,yes,yes,S08
+Ship open-licensed font set,text,must,no,yes,replaces CapCut fonts
+Crop flip rotate,video,must,yes,yes,S06
+Opacity,video,must,yes,yes,S06
+Export MP4 H.264 up to 1080p,export,must,yes,yes,S12
+Export progress with cancel,export,must,yes,yes,S12
+Export without watermark on free tier,export,must,no,yes,positioning: users hate paywalled exports
 Export 4K / 60fps / HEVC,export,should,yes,no,S12
 Keyframes on transform opacity and volume with easing,animation,should,yes,no,F04 source 1
 In/out/combo animations for clips and text,animation,should,yes,no,S06
@@ -53,7 +53,7 @@ Audio denoise,audio,should,yes,no,S06
 Voice volume ducking under music,audio,should,yes,no,F03
 Beat marks on music,audio,should,yes,no,F03
 Hardware-accelerated decode/encode with software fallback,export,should,yes,no,F09 edge
-Crash recovery,projects,should,yes,no,F10 edge
+Crash recovery,projects,should,yes,partial,"F10 edge ; atomic saves + .bak fallback done, no autosave-history UI yet"
 Settings: cache location and clear proxy toggle hw accel,settings,should,yes,no,S13
 Remove background (AI segmentation),ai,could,yes,no,S11 own model
 Text to speech,ai,could,yes,no,licensed TTS API

@@ -1,0 +1,47 @@
+/* Design tokens. Rebrand by changing this file only. */
+:root {
+  --bg: #0e0f12;
+  --panel: #16181d;
+  --panel-2: #1d2026;
+  --panel-3: #252932;
+  --border: #2a2e36;
+  --border-strong: #3a3f4a;
+  --text: #e8eaf0;
+  --text-dim: #9aa0ad;
+  --text-faint: #6b7180;
+  --accent: #7c5cff;
+  --accent-hover: #8f74ff;
+  --accent-soft: rgba(124, 92, 255, 0.18);
+  --danger: #ff5a5f;
+  --warning: #ffb547;
+  --success: #3ccf91;
+  --clip-video: #2d5f8f;
+  --clip-video-border: #4d8ac4;
+  --clip-audio: #22614a;
+  --clip-audio-border: #3ccf91;
+  --clip-text: #7a4f22;
+  --clip-text-border: #e59a4b;
+  --clip-selected: #ffffff;
+  --playhead: #ff4d6d;
+  --snap: #ffd24d;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 16px;
+  --text-xl: 22px;
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+  --track-h: 56px;
+  --track-h-main: 68px;
+  --header-w: 132px;
+}
