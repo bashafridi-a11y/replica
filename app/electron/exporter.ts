@@ -1,74 +1,285 @@
+// Frame-based export. Main decodes exactly the source frames each output frame needs;
+// the renderer composites them with the same WebGL compositor as the preview and
+// streams RGBA back; ffmpeg encodes it with the pre-rendered audio.
+
 import { ChildProcess, spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { buildExport, parseProgress } from '../shared/graph';
-import { uid } from '../shared/timeline';
-import { ExportProgress, ExportSettings, Project, TextLayer } from '../shared/types';
-import { FFMPEG } from './ffmpeg';
+import { maxScale } from '../shared/anim';
+import { buildAudio } from '../shared/audio';
+import { describeFrame, frameLayers, LayerDesc, sourceKey } from '../shared/frame';
+import { exportSize } from '../shared/layout';
+import { findClip, projectDuration, uid } from '../shared/timeline';
+import type { EncoderInfo, ExportSettings, FrameLayer, Project } from '../shared/types';
+import { FFMPEG, run } from './ffmpeg';
 
-export class Exporter {
-  private jobs = new Map<string, { proc: ChildProcess; cancelled: boolean }>();
-  constructor(private emit: (p: ExportProgress) => void) {}
+/** Sequential decoder of one file from a start time, at a fixed rate and size. */
+class FrameReader {
+  private proc: ChildProcess;
+  private chunks: Buffer[] = [];
+  private bytes = 0;
+  private ended = false;
+  private waiter: (() => void) | null = null;
+  private index = -1; // index of `last`
+  private last: Uint8Array | null = null;
+  readonly frameBytes: number;
 
-  start(args: { project: Project; outPath: string; settings: ExportSettings; textLayers: TextLayer[]; workDir: string }): string {
-    const jobId = uid('exp');
-    const dir = path.join(args.workDir, jobId);
-    fs.mkdirSync(dir, { recursive: true });
-    const pngs = new Map<string, string>();
-    for (const t of args.textLayers) {
-      const f = path.join(dir, `${t.clipId.replace(/[^a-zA-Z0-9_]/g, '')}.png`);
-      fs.writeFileSync(f, Buffer.from(t.png.replace(/^data:image\/png;base64,/, ''), 'base64'));
-      pngs.set(t.clipId, f);
-    }
-    const plan = buildExport(args.project, args.settings, args.outPath, pngs);
-    if (plan.missing.length) {
-      fs.rmSync(dir, { recursive: true, force: true });
-      throw new Error(`Media offline: ${plan.missing.join(', ')}. Relink it before exporting.`);
-    }
-    const tmpOut = path.join(path.dirname(args.outPath), `.${path.basename(args.outPath)}.part${path.extname(args.outPath) || '.mp4'}`);
-    const ffArgs = [...plan.args.slice(0, -1), tmpOut];
-    fs.writeFileSync(path.join(dir, 'filter.txt'), plan.filter);
-    const proc = spawn(FFMPEG(), ffArgs, { windowsHide: true });
-    const job = { proc, cancelled: false };
-    this.jobs.set(jobId, job);
-    let err = '';
-    proc.stdout.on('data', (d: Buffer) => {
-      const ms = parseProgress(d.toString());
-      if (ms !== null) this.emit({ jobId, status: 'running', progress: Math.min(0.99, ms / plan.durationMs) });
+  constructor(readonly file: string, readonly startMs: number, readonly rate: number, readonly w: number, readonly h: number) {
+    this.frameBytes = w * h * 4;
+    this.proc = spawn(
+      FFMPEG(),
+      ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', (startMs / 1000).toFixed(4), '-i', file, '-an',
+        '-vf', `fps=${rate},scale=${w}:${h}:flags=bicubic,format=rgba`, '-f', 'rawvideo', 'pipe:1'],
+      { windowsHide: true },
+    );
+    this.proc.stdout!.on('data', (d: Buffer) => {
+      this.chunks.push(d);
+      this.bytes += d.length;
+      if (this.bytes > this.frameBytes * 4) this.proc.stdout!.pause(); // backpressure
+      this.waiter?.();
     });
-    proc.stderr.on('data', (d: Buffer) => {
-      err = (err + d.toString()).slice(-4000);
-    });
-    const cleanup = () => {
-      this.jobs.delete(jobId);
-      fs.rmSync(dir, { recursive: true, force: true });
+    const end = () => {
+      this.ended = true;
+      this.waiter?.();
     };
-    proc.on('error', (e) => {
-      cleanup();
-      this.emit({ jobId, status: 'error', progress: 0, error: `Couldn't start ffmpeg: ${e.message}` });
-    });
-    proc.on('close', (code) => {
-      cleanup();
-      if (job.cancelled) {
-        fs.rmSync(tmpOut, { force: true });
-        this.emit({ jobId, status: 'cancelled', progress: 0 });
-      } else if (code === 0) {
-        fs.renameSync(tmpOut, args.outPath);
-        this.emit({ jobId, status: 'done', progress: 1, outPath: args.outPath });
-      } else {
-        fs.rmSync(tmpOut, { force: true });
-        const msg = /No space left/i.test(err) ? 'Not enough disk space.' : err.trim().split('\n').slice(-3).join(' ') || `ffmpeg exited with ${code}`;
-        this.emit({ jobId, status: 'error', progress: 0, error: msg });
-      }
-    });
-    this.emit({ jobId, status: 'running', progress: 0 });
-    return jobId;
+    this.proc.stdout!.on('end', end);
+    this.proc.on('error', end);
   }
 
-  cancel(jobId: string) {
-    const j = this.jobs.get(jobId);
-    if (!j) return;
-    j.cancelled = true;
-    j.proc.kill('SIGKILL');
+  private async nextFrame(): Promise<Uint8Array | null> {
+    while (this.bytes < this.frameBytes && !this.ended) {
+      this.proc.stdout!.resume();
+      await new Promise<void>((r) => (this.waiter = r));
+      this.waiter = null;
+    }
+    if (this.bytes < this.frameBytes) return null;
+    const all = Buffer.concat(this.chunks);
+    const frame = new Uint8Array(all.subarray(0, this.frameBytes));
+    const rest = all.subarray(this.frameBytes);
+    this.chunks = rest.length ? [rest] : [];
+    this.bytes = rest.length;
+    if (this.bytes <= this.frameBytes * 2) this.proc.stdout!.resume();
+    return frame;
+  }
+
+  /** Frame nearest to `ms` (must not go backwards). */
+  async frameAt(ms: number): Promise<Uint8Array | null> {
+    const want = Math.max(0, Math.round(((ms - this.startMs) / 1000) * this.rate));
+    while (this.index < want) {
+      const f = await this.nextFrame();
+      if (!f) break; // past the end: hold the last frame
+      this.last = f;
+      this.index++;
+    }
+    return this.last;
+  }
+
+  canServe(ms: number) {
+    const idx = Math.round(((ms - this.startMs) / 1000) * this.rate);
+    return idx >= this.index && idx - this.index < this.rate * 3; // forward and not too far
+  }
+
+  close() {
+    this.proc.kill('SIGKILL');
+  }
+}
+
+interface Job {
+  id: string;
+  project: Project;
+  fps: number;
+  frames: number;
+  w: number;
+  h: number;
+  k: number;
+  outPath: string;
+  tmpOut: string;
+  dir: string;
+  enc: ChildProcess;
+  encErr: string;
+  encDone: Promise<number>;
+  readers: Map<string, FrameReader>;
+  images: Map<string, FrameLayer>;
+  failed: string | null;
+}
+
+const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
+
+// ---------- encoders ----------
+
+const HW: Record<string, { h264: string[]; hevc: string[] }> = {
+  darwin: { h264: ['h264_videotoolbox'], hevc: ['hevc_videotoolbox'] },
+  win32: { h264: ['h264_nvenc', 'h264_qsv', 'h264_amf', 'h264_mf'], hevc: ['hevc_nvenc', 'hevc_qsv', 'hevc_amf', 'hevc_mf'] },
+  linux: { h264: ['h264_nvenc', 'h264_qsv'], hevc: ['hevc_nvenc', 'hevc_qsv'] },
+};
+
+let encoderCache: Promise<EncoderInfo> | null = null;
+/** Encoders that actually work on this machine (a 1-frame test encode each), hardware first. */
+export function detectEncoders(): Promise<EncoderInfo> {
+  encoderCache ??= (async () => {
+    const works = async (enc: string) =>
+      (await run(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=256x256:d=0.2', '-pix_fmt', 'yuv420p', '-c:v', enc, '-f', 'null', '-']).catch(() => ({ code: -1 }))).code === 0;
+    const hw = HW[process.platform] ?? { h264: [], hevc: [] };
+    const out: EncoderInfo = { h264: [], hevc: [] };
+    for (const c of ['h264', 'hevc'] as const) {
+      for (const e of hw[c]) if (await works(e)) out[c].push(e);
+      const sw = c === 'h264' ? 'libx264' : 'libx265';
+      if (await works(sw)) out[c].push(sw);
+    }
+    return out;
+  })();
+  return encoderCache;
+}
+
+const isSoftware = (enc: string) => enc === 'libx264' || enc === 'libx265';
+
+function encoderArgs(enc: string, s: ExportSettings, w: number, h: number): string[] {
+  const crf = { low: 28, recommended: 21, high: 17 }[s.quality] + (enc === 'libx265' ? 4 : 0);
+  if (isSoftware(enc)) return ['-c:v', enc, '-preset', 'medium', '-crf', String(crf), ...(enc === 'libx265' ? ['-tag:v', 'hvc1'] : [])];
+  // hardware: target a bitrate by pixel rate
+  const mbps = ((w * h * s.fps) / (1920 * 1080 * 30)) * { low: 5, recommended: 10, high: 18 }[s.quality] * (s.codec === 'hevc' ? 0.7 : 1);
+  return ['-c:v', enc, '-b:v', `${Math.max(1, mbps).toFixed(1)}M`, ...(s.codec === 'hevc' ? ['-tag:v', 'hvc1'] : [])];
+}
+
+// ---------- jobs ----------
+
+export class Exporter {
+  private jobs = new Map<string, Job>();
+
+  async begin(args: { project: Project; outPath: string; settings: ExportSettings; workDir: string }) {
+    const { project, settings } = args;
+    const missing = project.assets.filter((a) => a.status === 'offline' && project.tracks.some((t) => t.clips.some((c) => c.assetId === a.id)));
+    if (missing.length) throw new Error(`Media offline: ${missing.map((a) => a.name).join(', ')}. Relink it before exporting.`);
+    const id = uid('exp');
+    const dir = path.join(args.workDir, id);
+    fs.mkdirSync(dir, { recursive: true });
+    const total = Math.max(100, projectDuration(project));
+    const { w, h } = exportSize(project.canvas, settings.height);
+    const frames = Math.max(1, Math.round((total / 1000) * settings.fps));
+
+    // 1. audio first, to a WAV
+    const wav = path.join(dir, 'audio.wav');
+    const ap = buildAudio(project, wav);
+    const ar = await run(FFMPEG(), ap.args);
+    if (ar.code !== 0) throw new Error(`Audio render failed: ${ar.stderr.trim().split('\n').slice(-2).join(' ')}`);
+
+    // 2. encoder fed with raw RGBA on stdin (rows arrive bottom-up from WebGL: vflip)
+    const encs = await detectEncoders();
+    const list = encs[settings.codec];
+    if (!list.length) throw new Error(`No ${settings.codec.toUpperCase()} encoder available`);
+    const enc = settings.hardware ? list[0] : list[list.length - 1];
+    const tmpOut = path.join(path.dirname(args.outPath), `.${path.basename(args.outPath, '.mp4')}.part.mp4`);
+    const proc = spawn(
+      FFMPEG(),
+      ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(settings.fps), '-i', 'pipe:0',
+        '-i', wav, '-map', '0:v', '-map', '1:a', '-vf', 'vflip,format=yuv420p', ...encoderArgs(enc, settings, w, h),
+        '-c:a', 'aac', '-b:a', '192k', '-t', (total / 1000).toFixed(3), '-movflags', '+faststart', tmpOut],
+      { windowsHide: true },
+    );
+    const job: Job = {
+      id, project, fps: settings.fps, frames, w, h, k: w / project.canvas.width, outPath: args.outPath, tmpOut, dir,
+      enc: proc, encErr: '', encDone: new Promise((r) => proc.on('close', (c) => r(c ?? -1))), readers: new Map(), images: new Map(), failed: null,
+    };
+    proc.stderr!.on('data', (d: Buffer) => (job.encErr = (job.encErr + d.toString()).slice(-4000)));
+    proc.stdin!.on('error', () => {});
+    void job.encDone.then((code) => {
+      if (code !== 0 && !job.failed) job.failed = job.encErr.trim().split('\n').slice(-3).join(' ') || `encoder exited with ${code}`;
+    });
+    this.jobs.set(id, job);
+    return { jobId: id, frames, width: w, height: h, encoder: enc };
+  }
+
+  private get(id: string): Job {
+    const j = this.jobs.get(id);
+    if (!j) throw new Error('Export was cancelled');
+    if (j.failed) throw new Error(/No space left/i.test(j.failed) ? 'Not enough disk space.' : j.failed);
+    return j;
+  }
+
+  /** Decode size for a layer: big enough for its largest on-screen size, never above the source. */
+  private decodeSize(job: Job, l: LayerDesc) {
+    const clip = findClip(job.project, l.clipId)?.clip;
+    const sw = l.srcW * l.crop.w;
+    const sh = l.srcH * l.crop.h;
+    const fit = Math.min(job.project.canvas.width / sw, job.project.canvas.height / sh);
+    const k = Math.min(1, fit * (clip ? maxScale(clip) : 1) * job.k);
+    return { w: even(l.srcW * k), h: even(l.srcH * k) };
+  }
+
+  async frame(id: string, n: number): Promise<Record<string, FrameLayer>> {
+    const job = this.get(id);
+    const t = (n * 1000) / job.fps;
+    const out: Record<string, FrameLayer> = {};
+    for (const l of frameLayers(describeFrame(job.project, t))) {
+      if (l.kind !== 'media' || !l.file) continue;
+      const a = job.project.assets.find((x) => x.id === l.assetId)!;
+      const key = sourceKey(l);
+      const size = this.decodeSize(job, l);
+      if (a.kind === 'image') {
+        let img = job.images.get(key);
+        if (!img) {
+          const r = await run(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-i', l.file, '-frames:v', '1', '-vf', `scale=${size.w}:${size.h}:flags=bicubic,format=rgba`, '-f', 'rawvideo', 'pipe:1']);
+          if (r.code !== 0 || r.stdout.length < size.w * size.h * 4) throw new Error(`Couldn't read ${a.name}`);
+          img = { w: size.w, h: size.h, data: new Uint8Array(r.stdout.subarray(0, size.w * size.h * 4)) };
+          job.images.set(key, img);
+        }
+        out[key] = img;
+        continue;
+      }
+      let reader = job.readers.get(key);
+      const ms = l.sourceMs ?? 0;
+      if (!reader || !reader.canServe(ms)) {
+        reader?.close();
+        const rate = Math.min(60, Math.max(1, Math.round(a.fps || 30)));
+        reader = new FrameReader(l.file, Math.max(0, ms - 1), rate, size.w, size.h);
+        job.readers.set(key, reader);
+      }
+      const data = await reader.frameAt(ms);
+      if (data) out[key] = { w: size.w, h: size.h, data };
+    }
+    // readers of clips that ended
+    if (n % 30 === 0) {
+      const live = new Set(Object.keys(out));
+      for (const [k, r] of job.readers) if (!live.has(k)) {
+        r.close();
+        job.readers.delete(k);
+      }
+    }
+    return out;
+  }
+
+  async write(id: string, rgba: Uint8Array) {
+    const job = this.get(id);
+    if (rgba.length !== job.w * job.h * 4) throw new Error('frame size mismatch');
+    const ok = job.enc.stdin!.write(Buffer.from(rgba.buffer, rgba.byteOffset, rgba.byteLength));
+    if (!ok) await new Promise<void>((r) => job.enc.stdin!.once('drain', () => r()));
+  }
+
+  async finish(id: string): Promise<string> {
+    const job = this.get(id);
+    job.enc.stdin!.end();
+    const code = await job.encDone;
+    this.cleanup(job);
+    if (code !== 0) {
+      fs.rmSync(job.tmpOut, { force: true });
+      throw new Error(job.failed ?? `encoder exited with ${code}`);
+    }
+    fs.renameSync(job.tmpOut, job.outPath);
+    return job.outPath;
+  }
+
+  cancel(id: string) {
+    const job = this.jobs.get(id);
+    if (!job) return;
+    job.failed = 'cancelled';
+    job.enc.kill('SIGKILL');
+    this.cleanup(job);
+    setTimeout(() => fs.rmSync(job.tmpOut, { force: true }), 300);
+  }
+
+  private cleanup(job: Job) {
+    for (const r of job.readers.values()) r.close();
+    this.jobs.delete(job.id);
+    fs.rmSync(job.dir, { recursive: true, force: true });
   }
 }

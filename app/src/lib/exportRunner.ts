@@ -1,0 +1,49 @@
+// Renders every frame with the same WebGL compositor as the preview and streams it to main.
+import { describeFrame, sourceKey } from '../../shared/frame';
+import type { ExportSettings, Project } from '../../shared/types';
+import { api } from './api';
+import { ensureFonts } from './fonts';
+import { Compositor } from './gl/compositor';
+
+export interface ExportHandle {
+  cancel(): void;
+}
+
+const clean = (e: unknown) => String((e as Error).message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+
+export async function runExport(
+  project: Project,
+  outPath: string,
+  settings: ExportSettings,
+  onProgress: (p: number, info: { encoder: string; fps: number }) => void,
+  handle: { cancelled: boolean },
+): Promise<{ outPath: string; encoder: string }> {
+  await ensureFonts();
+  const job = await api.exportBegin({ project, outPath, settings });
+  const canvas = document.createElement('canvas');
+  const comp = new Compositor(canvas);
+  try {
+    comp.setSize(job.width, job.height, project.canvas.width);
+    await comp.prepare(project);
+    const buf = new Uint8Array(job.width * job.height * 4);
+    const t0 = performance.now();
+    let next = api.exportFrame(job.jobId, 0);
+    for (let n = 0; n < job.frames; n++) {
+      if (handle.cancelled) throw new Error('cancelled');
+      const layers = await next;
+      if (n + 1 < job.frames) next = api.exportFrame(job.jobId, n + 1); // decode ahead while we render
+      const desc = describeFrame(project, (n * 1000) / settings.fps);
+      comp.render(desc, project, { media: (l) => layers[sourceKey(l)] ?? null }, false);
+      comp.readPixels(buf);
+      await api.exportWrite(job.jobId, buf);
+      if (n % 5 === 0) onProgress(n / job.frames, { encoder: job.encoder, fps: (n + 1) / ((performance.now() - t0) / 1000) });
+    }
+    const out = await api.exportFinish(job.jobId);
+    return { outPath: out, encoder: job.encoder };
+  } catch (e) {
+    await api.exportCancel(job.jobId).catch(() => {});
+    throw new Error(clean(e));
+  } finally {
+    comp.dispose();
+  }
+}

@@ -1,9 +1,12 @@
 // Pure timeline operations. Every edit is (project, args) => project.
 // Callers pass drafts from Immer or plain objects; functions never mutate inputs.
 
+import { durationForSpan, shiftKeyframes, sourceSpan, sourceTime, avgSpeed } from './anim';
 import {
   Clip,
   MediaAsset,
+  Speed,
+  Transition,
   Project,
   PROJECT_VERSION,
   TextStyle,
@@ -106,24 +109,39 @@ export function assetOf(p: Project, c: Clip): MediaAsset | undefined {
   return c.assetId ? p.assets.find((a) => a.id === c.assetId) : undefined;
 }
 
-/** Longest the clip may be given its source and in-point. */
+/** Longest the clip may be given its source, in-point and speed. */
 export function maxDuration(p: Project, c: Clip): number {
   const a = assetOf(p, c);
-  if (!a || a.kind === 'image' || c.kind === 'text') return Number.POSITIVE_INFINITY;
-  return Math.max(MIN_CLIP_MS, a.durationMs - c.inMs);
+  if (!a || a.kind === 'image' || c.kind !== 'media') return Number.POSITIVE_INFINITY;
+  return Math.max(MIN_CLIP_MS, (a.durationMs - c.inMs) / avgSpeed(c.speed));
+}
+
+export const MIN_TRANSITION_MS = 100;
+/** A transition can use at most half of either neighbouring clip. */
+export function maxTransition(a: Clip, b: Clip): number {
+  return Math.floor(Math.min(a.durationMs, b.durationMs) / 2);
 }
 
 function sortClips(t: Track) {
   t.clips.sort((a, b) => a.startMs - b.startMs);
 }
 
-/** Main track is magnetic: clips are packed contiguously from 0, in their current order. */
+/**
+ * Main track is magnetic: clips are packed contiguously from 0, in their current order.
+ * A transition overlaps the next clip onto the end of its clip.
+ */
 export function packMain(t: Track) {
   let at = 0;
-  for (const c of t.clips) {
+  t.clips.forEach((c, i) => {
+    const next = t.clips[i + 1];
+    if (c.transition) {
+      if (!next) delete c.transition;
+      else c.transition.durationMs = Math.max(MIN_TRANSITION_MS, Math.min(c.transition.durationMs, maxTransition(c, next)));
+      if (c.transition && c.transition.durationMs < MIN_TRANSITION_MS) delete c.transition;
+    }
     c.startMs = at;
-    at += c.durationMs;
-  }
+    at += c.durationMs - (c.transition?.durationMs ?? 0);
+  });
 }
 
 function overlaps(t: Track, startMs: number, durationMs: number, ignoreIds: Set<string>): boolean {
@@ -133,6 +151,7 @@ function overlaps(t: Track, startMs: number, durationMs: number, ignoreIds: Set<
 
 const kindForClip = (p: Project, c: Clip): TrackKind => {
   if (c.kind === 'text') return 'text';
+  if (c.kind === 'effect') return 'effect';
   if (c.audioOnly) return 'audio';
   const a = assetOf(p, c);
   return a?.kind === 'audio' ? 'audio' : 'video';
@@ -148,6 +167,10 @@ export function accepts(track: Track, p: Project, c: Clip): boolean {
 /** Insert a new track of `kind` in its band: video/text above main, audio below everything visual. */
 function insertTrack(p: Project, kind: TrackKind, nearIndex?: number): Track {
   const t = newTrack(kind);
+  if (kind === 'effect') {
+    p.tracks.push(t);
+    return t;
+  }
   if (kind === 'audio') {
     // audio tracks sit at the start (bottom of the stack, shown below main in the UI)
     const mainIdx = p.tracks.findIndex((x) => x.kind === 'main');
@@ -223,11 +246,25 @@ export function splitAt(project: Project, atMs: number, ids: string[]): { projec
         const right: Clip = clone(c);
         right.id = uid('clp');
         right.startMs = atMs;
-        right.inMs = c.inMs + (c.kind === 'media' ? leftDur : 0);
         right.durationMs = c.durationMs - leftDur;
+        if (c.kind === 'media') {
+          const mid = sourceTime(c, leftDur);
+          const end = sourceTime(c, c.durationMs);
+          right.inMs = mid;
+          if (c.speed?.curve) {
+            // each half keeps its exact source range at its own average speed
+            c.speed = { rate: (mid - c.inMs) / leftDur, keepPitch: c.speed.keepPitch };
+            right.speed = { rate: (end - mid) / right.durationMs, keepPitch: c.speed.keepPitch };
+          }
+        }
         right.fadeInMs = 0;
-        c.durationMs = leftDur;
         c.fadeOutMs = 0;
+        shiftKeyframes(right, -leftDur, right.durationMs);
+        shiftKeyframes(c, 0, leftDur);
+        c.durationMs = leftDur;
+        delete c.transition; // the out-transition belongs to the right half now
+        if (c.anim?.out) c.anim = { ...c.anim, out: undefined };
+        if (right.anim?.in) right.anim = { ...right.anim, in: undefined };
         if (c.linkId) {
           if (!newLinks.has(c.linkId)) newLinks.set(c.linkId, uid('lnk'));
           right.linkId = newLinks.get(c.linkId);
@@ -266,7 +303,6 @@ export function trimClip(project: Project, clipId: string, edge: 'start' | 'end'
   const hit = findClip(p, clipId);
   if (!hit || hit.track.locked) return project;
   const { track, clip: c, index } = hit;
-  const maxD = maxDuration(p, { ...c, inMs: 0 }); // full source length for media
   const isMedia = c.kind === 'media' && assetOf(p, c)?.kind !== 'image';
   if (edge === 'end') {
     let end = toMs;
@@ -275,8 +311,9 @@ export function trimClip(project: Project, clipId: string, edge: 'start' | 'end'
       if (nextClip) end = Math.min(end, nextClip.startMs);
     }
     let dur = Math.max(MIN_CLIP_MS, end - c.startMs);
-    if (isMedia) dur = Math.min(dur, maxD - c.inMs);
+    if (isMedia) dur = Math.min(dur, maxDuration(p, c));
     c.durationMs = Math.round(dur);
+    shiftKeyframes(c, 0, c.durationMs);
   } else {
     const end = clipEnd(c);
     let start = toMs;
@@ -286,15 +323,17 @@ export function trimClip(project: Project, clipId: string, edge: 'start' | 'end'
     }
     start = Math.min(start, end - MIN_CLIP_MS);
     let delta = start - c.startMs; // >0 shortens
-    if (isMedia) delta = Math.max(delta, -c.inMs);
+    const sp = avgSpeed(c.speed);
+    if (isMedia) delta = Math.max(delta, -c.inMs / sp);
     if (track.kind === 'main') {
-      if (isMedia) c.inMs = Math.round(c.inMs + delta);
+      if (isMedia) c.inMs = Math.round(c.inMs + delta * sp);
       c.durationMs = Math.round(c.durationMs - delta);
     } else {
       c.startMs = Math.round(c.startMs + delta);
-      if (isMedia) c.inMs = Math.round(c.inMs + delta);
+      if (isMedia) c.inMs = Math.round(c.inMs + delta * sp);
       c.durationMs = Math.round(end - c.startMs);
     }
+    shiftKeyframes(c, -Math.round(delta), c.durationMs);
   }
   c.fadeInMs = Math.min(c.fadeInMs, c.durationMs);
   c.fadeOutMs = Math.min(c.fadeOutMs, c.durationMs);
@@ -509,16 +548,64 @@ export function snap(ms: number, points: number[], thresholdMs: number): { ms: n
 }
 
 export function snapPoints(p: Project, playheadMs: number, excludeIds: Set<string>): number[] {
-  const pts = [0, playheadMs];
-  for (const t of p.tracks) for (const c of t.clips) if (!excludeIds.has(c.id)) pts.push(c.startMs, clipEnd(c));
+  const pts = [0, playheadMs, ...(p.markers ?? [])];
+  for (const t of p.tracks)
+    for (const c of t.clips) {
+      if (excludeIds.has(c.id)) continue;
+      pts.push(c.startMs, clipEnd(c));
+      pts.push(...beatTimes(p, c));
+    }
   return pts;
+}
+
+/** Detected beats of a clip's source, mapped onto the timeline. */
+export function beatTimes(p: Project, c: Clip): number[] {
+  const a = assetOf(p, c);
+  if (!a?.beats?.length || c.speed?.curve || c.reversed) return [];
+  const r = avgSpeed(c.speed);
+  const out: number[] = [];
+  for (const b of a.beats) {
+    const t = (b - c.inMs) / r;
+    if (t >= 0 && t <= c.durationMs) out.push(c.startMs + t);
+  }
+  return out;
+}
+
+/** Change speed, keeping the same source range (the clip gets shorter or longer; main ripples). */
+export function setSpeed(project: Project, clipId: string, speed: Speed | undefined): Project {
+  return updateClip(project, clipId, (c) => {
+    const span = sourceSpan(c);
+    const oldDur = c.durationMs;
+    if (!speed || (speed.rate === 1 && !speed.curve)) delete c.speed;
+    else c.speed = speed;
+    c.durationMs = Math.max(MIN_CLIP_MS, Math.round(durationForSpan(span, c.speed)));
+    // keyframes and fades scale with the clip
+    const k = c.durationMs / oldDur;
+    if (c.keyframes) for (const kfs of Object.values(c.keyframes)) kfs?.forEach((kf) => (kf.t = Math.round(kf.t * k)));
+    c.fadeInMs = Math.min(c.durationMs, Math.round(c.fadeInMs * k));
+    c.fadeOutMs = Math.min(c.durationMs, Math.round(c.fadeOutMs * k));
+  });
+}
+
+export function setTransition(project: Project, clipId: string, t: Transition | null): Project {
+  return updateClip(project, clipId, (c) => {
+    if (t) c.transition = t;
+    else delete c.transition;
+  });
+}
+
+/** The main-track clip after `clipId`, if any. */
+export function nextOnMain(p: Project, clipId: string): Clip | undefined {
+  const m = mainTrack(p);
+  const i = m.clips.findIndex((c) => c.id === clipId);
+  return i >= 0 ? m.clips[i + 1] : undefined;
 }
 
 /** Clips visible at time t, bottom to top. Audio tracks excluded. */
 export function visibleAt(p: Project, t: number): { track: Track; clip: Clip }[] {
   const out: { track: Track; clip: Clip }[] = [];
   for (const track of p.tracks) {
-    if (track.hidden || track.kind === 'audio') continue;
+    if (track.hidden || track.kind === 'audio' || track.kind === 'effect') continue;
     for (const clip of track.clips) if (t >= clip.startMs && t < clipEnd(clip)) out.push({ track, clip });
   }
   return out;
@@ -528,8 +615,10 @@ export function visibleAt(p: Project, t: number): { track: Track; clip: Clip }[]
 export function validateProject(raw: unknown): Project {
   const p = raw as Project;
   if (!p || typeof p !== 'object') throw new Error('Project file is empty or unreadable');
-  if (p.version !== PROJECT_VERSION) throw new Error(`Unsupported project version ${String(p.version)}`);
+  if (p.version !== 1 && p.version !== PROJECT_VERSION) throw new Error(`Unsupported project version ${String(p.version)}`);
   if (!p.canvas || !Array.isArray(p.tracks) || !Array.isArray(p.assets)) throw new Error('Project file is missing required fields');
   if (!p.tracks.some((t) => t.kind === 'main')) p.tracks.unshift(newTrack('main'));
-  return finalize(clone(p));
+  const out = finalize(clone(p));
+  out.version = PROJECT_VERSION; // v1 -> v2: every new field is optional
+  return out;
 }

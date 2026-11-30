@@ -74,6 +74,38 @@ export class ProjectStore {
     fs.closeSync(fd);
     if (fs.existsSync(f)) fs.copyFileSync(f, `${f}.bak`);
     fs.renameSync(tmp, f);
+    this.snapshot(p.id, f);
+  }
+
+  private lastSnap = new Map<string, number>();
+  /** Keep a version every 2 minutes of editing (last 30), for "restore earlier version". */
+  private snapshot(id: string, file: string) {
+    const now = Date.now();
+    if (now - (this.lastSnap.get(id) ?? 0) < 120_000) return;
+    this.lastSnap.set(id, now);
+    const dir = path.join(this.dir(id), 'versions');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.copyFileSync(file, path.join(dir, `${new Date(now).toISOString().replace(/[:.]/g, '-')}.json`));
+    const all = fs.readdirSync(dir).sort();
+    for (const old of all.slice(0, Math.max(0, all.length - 30))) fs.rmSync(path.join(dir, old), { force: true });
+  }
+
+  versions(id: string): { file: string; savedAt: string }[] {
+    const dir = path.join(this.dir(id), 'versions');
+    if (!fs.existsSync(dir)) return [];
+    return fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith('.json'))
+      .sort()
+      .reverse()
+      .map((file) => ({ file, savedAt: fs.statSync(path.join(dir, file)).mtime.toISOString() }));
+  }
+
+  restore(id: string, file: string): Project {
+    if (!/^[\w.-]+\.json$/.test(file)) throw new Error('bad version');
+    const p = validateProject(JSON.parse(fs.readFileSync(path.join(this.dir(id), 'versions', file), 'utf8')));
+    this.save(p);
+    return p;
   }
 
   rename(id: string, name: string) {

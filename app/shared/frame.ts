@@ -1,0 +1,153 @@
+// What to draw at time t: a pure description consumed by the WebGL compositor
+// (preview and export) and by the main process (which frames to decode for export).
+
+import { audioSilencedBySpeed, visualAt, sourceTime } from './anim';
+import { assetOf, clipEnd } from './timeline';
+import type { BlendMode, Chroma, Clip, ColorAdjust, Effect, MediaAsset, Mask, Project, Track, Transition } from './types';
+
+export interface LayerDesc {
+  clipId: string;
+  kind: 'media' | 'text';
+  localMs: number;
+  // media
+  assetId?: string;
+  file?: string; // file to read for this frame (original or a variant)
+  sourceMs?: number; // time in `file`
+  srcW: number;
+  srcH: number;
+  crop: { x: number; y: number; w: number; h: number }; // normalised source rect
+  // placement on the canvas (canvas px); text sizes are measured by the renderer
+  cx: number;
+  cy: number;
+  scale: number;
+  rotation: number;
+  flipH: boolean;
+  flipV: boolean;
+  opacity: number;
+  reveal: number;
+  blend: BlendMode;
+  color?: ColorAdjust;
+  filter?: { id: string; intensity: number };
+  lut?: { id: string; intensity: number };
+  mask?: Mask;
+  chroma?: Chroma;
+}
+
+export type FrameItem =
+  | { type: 'layer'; layer: LayerDesc }
+  | { type: 'transition'; a: LayerDesc; b: LayerDesc; transition: Transition; progress: number }
+  | { type: 'effect'; clipId: string; effect: Effect; localMs: number };
+
+export interface FrameDesc {
+  t: number;
+  background: string;
+  items: FrameItem[];
+}
+
+/** Which file holds the picture for a clip, and the time in it. */
+export function videoSource(a: MediaAsset, c: Clip, localMs: number): { file: string; ms: number; fallback: boolean } {
+  const fwd = sourceTime(c, localMs);
+  if (c.reversed) {
+    const rev = a.variants?.reversed;
+    if (rev) return { file: rev, ms: Math.max(0, a.durationMs - fwd), fallback: false };
+    return { file: a.path, ms: fwd, fallback: true };
+  }
+  if (c.stabilize && a.variants?.stabilized) return { file: a.variants.stabilized, ms: fwd, fallback: false };
+  return { file: a.path, ms: fwd, fallback: !!c.stabilize };
+}
+
+/** Which file holds the sound for a clip, and where its range starts (forward in that file). */
+export function audioSource(a: MediaAsset, c: Clip): { file: string; inMs: number } {
+  const span = sourceTime(c, c.durationMs) - c.inMs;
+  if (c.reversed && a.variants?.reversed) return { file: a.variants.reversed, inMs: Math.max(0, a.durationMs - c.inMs - span) };
+  if (c.denoise && a.variants?.denoised) return { file: a.variants.denoised, inMs: c.inMs };
+  return { file: a.path, inMs: c.inMs };
+}
+
+export const hasSound = (track: Track, c: Clip, a: MediaAsset | undefined) =>
+  !!a && a.hasAudio && a.kind !== 'image' && !track.muted && !audioSilencedBySpeed(c);
+
+function layerFor(p: Project, track: Track, c: Clip, t: number): LayerDesc | null {
+  const local = t - c.startMs;
+  const v = visualAt(c, local, p.canvas.width, p.canvas.height);
+  const base = {
+    clipId: c.id,
+    localMs: local,
+    cx: p.canvas.width / 2 + v.x,
+    cy: p.canvas.height / 2 + v.y,
+    scale: v.scale,
+    rotation: v.rotation,
+    flipH: c.transform.flipH,
+    flipV: c.transform.flipV,
+    opacity: v.opacity,
+    reveal: v.reveal,
+    blend: c.blend ?? 'normal',
+    color: c.color,
+    filter: c.filter,
+    lut: c.lut,
+    mask: c.mask,
+    chroma: c.chroma,
+  };
+  if (c.kind === 'text') return { ...base, kind: 'text', srcW: 0, srcH: 0, crop: { x: 0, y: 0, w: 1, h: 1 } };
+  const a = assetOf(p, c);
+  if (!a || !a.hasVideo || a.status === 'offline' || c.audioOnly || track.kind === 'audio') return null;
+  const src = a.kind === 'image' ? { file: a.path, ms: 0 } : videoSource(a, c, local);
+  const { l, t: ct, r, b } = c.crop;
+  return {
+    ...base,
+    kind: 'media',
+    assetId: a.id,
+    file: src.file,
+    sourceMs: src.ms,
+    srcW: a.width,
+    srcH: a.height,
+    crop: { x: l, y: ct, w: Math.max(0.01, 1 - l - r), h: Math.max(0.01, 1 - ct - b) },
+  };
+}
+
+export function describeFrame(p: Project, t: number): FrameDesc {
+  const items: FrameItem[] = [];
+  for (const track of p.tracks) {
+    if (track.hidden || track.kind === 'audio') continue;
+    if (track.kind === 'effect') {
+      for (const c of track.clips)
+        if (c.effect && t >= c.startMs && t < clipEnd(c)) items.push({ type: 'effect', clipId: c.id, effect: c.effect, localMs: t - c.startMs });
+      continue;
+    }
+    const clips = track.clips;
+    for (let i = 0; i < clips.length; i++) {
+      const c = clips[i];
+      if (t < c.startMs || t >= clipEnd(c)) continue;
+      // inside a transition window: the next main clip overlaps this one
+      if (track.kind === 'main' && c.transition) {
+        const next = clips[i + 1];
+        if (next && t >= next.startMs) {
+          const a = layerFor(p, track, c, t);
+          const b = layerFor(p, track, next, t);
+          if (a && b) items.push({ type: 'transition', a, b, transition: c.transition, progress: (t - next.startMs) / c.transition.durationMs });
+          else if (a || b) items.push({ type: 'layer', layer: (a ?? b)! });
+          i++; // `next` is consumed
+          continue;
+        }
+      }
+      // the right half of a transition was handled with its left neighbour
+      if (track.kind === 'main' && i > 0 && clips[i - 1].transition && t < clipEnd(clips[i - 1])) continue;
+      const l = layerFor(p, track, c, t);
+      if (l) items.push({ type: 'layer', layer: l });
+    }
+  }
+  return { t, background: p.canvas.background, items };
+}
+
+/** Every media layer in a frame (including both sides of transitions). */
+export function frameLayers(f: FrameDesc): LayerDesc[] {
+  const out: LayerDesc[] = [];
+  for (const it of f.items) {
+    if (it.type === 'layer') out.push(it.layer);
+    else if (it.type === 'transition') out.push(it.a, it.b);
+  }
+  return out;
+}
+
+/** A stable key for a decoded source: one reader per clip and file. */
+export const sourceKey = (l: LayerDesc) => `${l.clipId}|${l.file}`;

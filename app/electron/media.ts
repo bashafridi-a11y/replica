@@ -1,7 +1,7 @@
 import { spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { FILMSTRIP_TILE_W, MediaAsset, WAVEFORM_RATE } from '../shared/types';
+import { FILMSTRIP_TILE_W, MediaAsset, VariantKind, WAVEFORM_RATE } from '../shared/types';
 import { uid } from '../shared/timeline';
 import { FFMPEG, FFPROBE, run } from './ffmpeg';
 
@@ -13,6 +13,7 @@ const PLAYABLE_AUDIO_EXT = new Set(['.mp3', '.m4a', '.aac', '.wav', '.ogg', '.op
 export const MAX_PREVIEW_W = 1920;
 
 interface ProbeStream {
+  channels?: number;
   codec_type: string;
   codec_name: string;
   width?: number;
@@ -53,6 +54,7 @@ export async function probe(file: string): Promise<Omit<MediaAsset, 'id' | 'stat
     height,
     fps: de ? Math.round((nu / de) * 100) / 100 : 30,
     hasAudio: !!a && kind !== 'image',
+    channels: a?.channels,
     hasVideo: !!v,
     codec: (kind === 'audio' ? a?.codec_name : v?.codec_name) ?? 'unknown',
     sizeBytes: st.size,
@@ -182,3 +184,79 @@ export async function audioCodecOf(file: string): Promise<string | undefined> {
   const r = await run(FFPROBE(), ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name', '-of', 'csv=p=0', file]);
   return r.stdout.toString().trim() || undefined;
 }
+
+// ---------- derived media (variants) ----------
+
+let filterCache: Promise<string> | null = null;
+const hasFilter = async (name: string) => {
+  filterCache ??= run(FFMPEG(), ['-hide_banner', '-filters']).then((r) => r.stdout.toString());
+  return new RegExp(`\\s${name}\\s`).test(await filterCache);
+};
+
+const VARIANT_VIDEO = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-g', '15', '-pix_fmt', 'yuv420p'];
+
+async function ff(args: string[]) {
+  const r = await run(FFMPEG(), ['-hide_banner', '-y', '-loglevel', 'error', '-nostdin', ...args]);
+  if (r.code !== 0) throw new Error(r.stderr.trim().split('\n').slice(-2).join(' '));
+}
+
+/** Reverse in chunks sized to keep memory bounded (ffmpeg's reverse filter buffers the whole input). */
+async function makeReversed(a: MediaAsset, dir: string): Promise<string> {
+  const out = path.join(dir, `${a.id}.reversed.mp4`);
+  const tmp = path.join(dir, `${a.id}.rev`);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.mkdirSync(tmp, { recursive: true });
+  const secs = a.durationMs / 1000;
+  const frameBytes = Math.max(1, a.width * a.height * 1.5);
+  const segSec = Math.min(5, Math.max(0.5, 1.2e9 / frameBytes / Math.max(1, a.fps || 30)));
+  const n = Math.ceil(secs / segSec);
+  const parts: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const seg = path.join(tmp, `seg${String(i).padStart(5, '0')}.mp4`);
+    const vf = ['reverse', ...(a.width > 3840 ? ['scale=3840:-2'] : [])].join(',');
+    await ff(['-ss', (i * segSec).toFixed(3), '-t', segSec.toFixed(3), '-i', a.path, '-vf', vf,
+      ...(a.hasAudio ? ['-af', 'areverse', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : ['-an']), ...VARIANT_VIDEO, seg]);
+    parts.unshift(seg); // last segment first
+  }
+  const list = path.join(tmp, 'list.txt');
+  fs.writeFileSync(list, parts.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n'));
+  await ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', out]);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  return out;
+}
+
+async function makeStabilized(a: MediaAsset, dir: string): Promise<string> {
+  const out = path.join(dir, `${a.id}.stabilized.mp4`);
+  const audio = a.hasAudio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-an'];
+  if (await hasFilter('vidstabdetect')) {
+    const trf = path.join(dir, `${a.id}.trf`);
+    const trfEsc = trf.replace(/\\/g, '/').replace(/:/g, '\\:');
+    await ff(['-i', a.path, '-vf', `vidstabdetect=shakiness=6:accuracy=12:result='${trfEsc}'`, '-f', 'null', '-']);
+    const scale = a.width > 3840 ? ',scale=3840:-2' : '';
+    await ff(['-i', a.path, '-vf', `vidstabtransform=input='${trfEsc}':smoothing=18:zoom=4:interpol=bicubic${scale}`, ...audio, ...VARIANT_VIDEO, '-movflags', '+faststart', out]);
+    fs.rmSync(trf, { force: true });
+  } else {
+    await ff(['-i', a.path, '-vf', `deshake${a.width > 3840 ? ',scale=3840:-2' : ''}`, ...audio, ...VARIANT_VIDEO, '-movflags', '+faststart', out]);
+  }
+  return out;
+}
+
+async function makeDenoised(a: MediaAsset, dir: string): Promise<string> {
+  const out = path.join(dir, `${a.id}.denoised.m4a`);
+  await ff(['-i', a.path, '-vn', '-af', 'highpass=f=70,afftdn=nr=14:nf=-35:tn=1,lowpass=f=15000', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', out]);
+  return out;
+}
+
+export async function makeVariant(a: MediaAsset, kind: VariantKind, dir: string): Promise<string> {
+  fs.mkdirSync(dir, { recursive: true });
+  if (kind === 'reversed') return makeReversed(a, dir);
+  if (kind === 'stabilized') return makeStabilized(a, dir);
+  return makeDenoised(a, dir);
+}
+
+/** A still PNG of one frame, for freeze frames. */
+export async function grabFrame(file: string, ms: number, out: string) {
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  await ff(['-ss', (ms / 1000).toFixed(3), '-i', file, '-frames:v', '1', out]);
+}
+

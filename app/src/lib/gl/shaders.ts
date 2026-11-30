@@ -1,0 +1,291 @@
+// GLSL ES 3.00. All framebuffers hold premultiplied RGBA. Effect/transition/blend passes use
+// full-screen quads with uv = gl_FragCoord / size (v up, the FBO orientation).
+
+export const FULL_VS = `#version 300 es
+in vec2 aPos;
+void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
+`;
+
+/** Places a quad of size uSize (canvas px) centred at uCenter, rotated, into an output of uOut px. */
+export const LAYER_VS = `#version 300 es
+in vec2 aPos; // -0.5..0.5, y down
+uniform vec2 uCenter;
+uniform vec2 uSize;
+uniform float uRot;
+uniform vec2 uOut;
+uniform float uK; // output px per canvas px
+out vec2 vUV;
+void main() {
+  vUV = aPos + 0.5;
+  vec2 p = aPos * uSize;
+  float c = cos(uRot), s = sin(uRot);
+  p = vec2(p.x * c - p.y * s, p.x * s + p.y * c);
+  vec2 px = (uCenter + p) * uK;
+  vec2 clip = px / uOut * 2.0 - 1.0;
+  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0); // canvas y-down -> clip y-up
+}
+`;
+
+const COLOR_FNS = `
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+// a: exposure, contrast, saturation, temperature ; b: tint, highlights, shadows, (unused)
+vec3 adjust(vec3 c, vec4 a, vec4 b) {
+  c *= pow(2.0, a.x * 2.0);
+  c = (c - 0.5) * (1.0 + a.y) + 0.5;
+  float l = luma(c);
+  c = mix(vec3(l), c, 1.0 + a.z);
+  c += vec3(a.w, a.w * 0.2, -a.w) * 0.12;
+  c += vec3(-b.x * 0.04, b.x * 0.08, -b.x * 0.04);
+  l = luma(c);
+  c += b.y * 0.25 * smoothstep(0.5, 1.0, l);
+  c += b.z * 0.25 * (1.0 - smoothstep(0.0, 0.5, l));
+  return clamp(c, 0.0, 1.0);
+}
+`;
+
+export const LAYER_FS = `#version 300 es
+precision highp float;
+precision highp sampler3D;
+in vec2 vUV;
+uniform sampler2D uTex;
+uniform vec4 uCrop; // x, y, w, h in source uv (v down)
+uniform vec2 uFlip;
+uniform float uOpacity;
+uniform vec2 uTexel; // 1/source size
+uniform vec2 uBox; // box size in canvas px (for masks)
+// colour
+uniform int uHasAdjust;
+uniform vec4 uAdjA, uAdjB; // user adjust
+uniform float uVignette, uSharpen;
+uniform int uHasFilter;
+uniform vec4 uFiltA, uFiltB;
+uniform vec4 uFiltX; // mono, fade, (unused), intensity
+uniform vec3 uFiltTone;
+uniform int uHasLut;
+uniform sampler3D uLut;
+uniform float uLutSize, uLutAmt;
+// chroma key
+uniform int uHasChroma;
+uniform vec3 uKey;
+uniform vec3 uChromaP; // similarity, smoothness, spill
+// mask
+uniform int uMaskShape; // 0 none, 1 linear, 2 mirror, 3 circle, 4 rect
+uniform vec4 uMaskA; // x, y, w, h (fractions of box)
+uniform vec4 uMaskB; // rotation(rad), feather, roundness, invert
+out vec4 outColor;
+${COLOR_FNS}
+vec2 cbcr(vec3 c) { return vec2(-0.1146 * c.r - 0.3854 * c.g + 0.5 * c.b, 0.5 * c.r - 0.4542 * c.g - 0.0458 * c.b); }
+float maskAlpha() {
+  if (uMaskShape == 0) return 1.0;
+  vec2 q = (vUV - 0.5 - uMaskA.xy) * uBox;
+  float c = cos(-uMaskB.x), s = sin(-uMaskB.x);
+  q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+  float f = max(1.0, uMaskB.y * 0.5 * max(uBox.x, uBox.y) * 0.5);
+  float a = 1.0;
+  vec2 half_ = max(vec2(1.0), uMaskA.zw * uBox * 0.5);
+  if (uMaskShape == 1) a = 1.0 - smoothstep(-f, f, q.y);
+  else if (uMaskShape == 2) a = 1.0 - smoothstep(half_.y - f, half_.y + f, abs(q.y));
+  else if (uMaskShape == 3) { float d = length(q / half_); float fn = f / min(half_.x, half_.y); a = 1.0 - smoothstep(1.0 - fn, 1.0 + fn, d); }
+  else if (uMaskShape == 4) {
+    float r = uMaskB.z * min(half_.x, half_.y);
+    vec2 d = abs(q) - half_ + r;
+    float sdf = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
+    a = 1.0 - smoothstep(-f, f, sdf);
+  }
+  return uMaskB.w > 0.5 ? 1.0 - a : a;
+}
+void main() {
+  vec2 uv = vUV;
+  if (uFlip.x > 0.5) uv.x = 1.0 - uv.x;
+  if (uFlip.y > 0.5) uv.y = 1.0 - uv.y;
+  vec2 suv = uCrop.xy + uv * uCrop.zw;
+  vec4 tex = texture(uTex, suv);
+  vec3 col = tex.a > 0.0 ? tex.rgb / tex.a : vec3(0.0); // work unpremultiplied
+  float alpha = tex.a;
+  if (uSharpen > 0.0) {
+    vec3 n = texture(uTex, suv + vec2(uTexel.x, 0.0)).rgb + texture(uTex, suv - vec2(uTexel.x, 0.0)).rgb
+           + texture(uTex, suv + vec2(0.0, uTexel.y)).rgb + texture(uTex, suv - vec2(0.0, uTexel.y)).rgb;
+    col = clamp(col + uSharpen * (col * 4.0 - n) * 0.6, 0.0, 1.0);
+  }
+  if (uHasChroma == 1) {
+    float d = distance(cbcr(col), cbcr(uKey));
+    float k = smoothstep(uChromaP.x * 0.4, uChromaP.x * 0.4 + uChromaP.y * 0.3 + 0.001, d);
+    float l = luma(col);
+    float spill = uChromaP.z * (1.0 - smoothstep(uChromaP.x * 0.4, uChromaP.x * 0.4 + 0.25, d));
+    col = mix(col, vec3(l), spill);
+    alpha *= k;
+  }
+  if (uHasFilter == 1) {
+    vec3 f = col;
+    if (uFiltX.x > 0.5) f = vec3(luma(f));
+    f = adjust(f, uFiltA, uFiltB) * uFiltTone;
+    f = uFiltX.y * 0.6 + f * (1.0 - uFiltX.y * 0.6); // fade: lift the blacks
+    f = clamp(f, 0.0, 1.0);
+    col = mix(col, f, uFiltX.w);
+  }
+  if (uHasLut == 1) {
+    vec3 lc = clamp(col, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize;
+    col = mix(col, texture(uLut, lc).rgb, uLutAmt);
+  }
+  if (uHasAdjust == 1) col = adjust(col, uAdjA, uAdjB);
+  if (uVignette > 0.0) col *= 1.0 - uVignette * smoothstep(0.25, 0.75, distance(vUV, vec2(0.5)) * 1.1);
+  alpha *= maskAlpha() * uOpacity;
+  outColor = vec4(clamp(col, 0.0, 1.0) * alpha, alpha);
+}
+`;
+
+export const BLEND_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uBase;
+uniform sampler2D uLayer;
+uniform vec2 uSize;
+uniform int uMode;
+out vec4 outColor;
+vec3 blendOv(vec3 b, vec3 s) { return mix(2.0 * b * s, 1.0 - 2.0 * (1.0 - b) * (1.0 - s), step(0.5, b)); }
+vec3 blendSoft(vec3 b, vec3 s) { return mix(2.0 * b * s + b * b * (1.0 - 2.0 * s), sqrt(b) * (2.0 * s - 1.0) + 2.0 * b * (1.0 - s), step(0.5, s)); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  vec4 B = texture(uBase, uv);
+  vec4 L = texture(uLayer, uv);
+  vec3 b = B.a > 0.0 ? B.rgb / B.a : vec3(0.0);
+  vec3 s = L.a > 0.0 ? L.rgb / L.a : vec3(0.0);
+  vec3 m;
+  if (uMode == 1) m = b * s;
+  else if (uMode == 2) m = 1.0 - (1.0 - b) * (1.0 - s);
+  else if (uMode == 3) m = blendOv(b, s);
+  else if (uMode == 4) m = min(b, s);
+  else if (uMode == 5) m = max(b, s);
+  else if (uMode == 6) m = min(b + s, 1.0);
+  else if (uMode == 7) m = abs(b - s);
+  else if (uMode == 8) m = blendSoft(b, s);
+  else m = s;
+  // W3C compositing: blended colour where both exist, source-over alpha
+  vec3 mixed = (1.0 - B.a) * s + B.a * m;
+  vec3 rgb = L.a * mixed + (1.0 - L.a) * B.rgb;
+  outColor = vec4(rgb, L.a + B.a * (1.0 - L.a));
+}
+`;
+
+export const TRANS_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uA;
+uniform sampler2D uB;
+uniform vec2 uSize;
+uniform int uType;
+uniform float uP;
+out vec4 outColor;
+vec4 blur9(sampler2D t, vec2 uv, float r) {
+  vec4 acc = vec4(0.0);
+  float w = 0.0;
+  for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) {
+    float k = exp(-float(i * i + j * j) / 18.0);
+    acc += texture(t, uv + vec2(float(i), float(j)) * r / uSize) * k;
+    w += k;
+  }
+  return acc / w;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  float p = smoothstep(0.0, 1.0, uP);
+  vec4 A = texture(uA, uv), B = texture(uB, uv);
+  vec4 c;
+  if (uType == 0) c = mix(A, B, p);
+  else if (uType == 1 || uType == 2) {
+    vec4 mid = uType == 1 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(1.0);
+    c = p < 0.5 ? mix(A, mid, p * 2.0) : mix(mid, B, p * 2.0 - 1.0);
+  }
+  else if (uType == 3) c = uv.x > 1.0 - p ? B : A; // wipe left
+  else if (uType == 4) c = uv.x < p ? B : A; // wipe right
+  else if (uType == 5) c = uv.y < p ? B : A; // wipe up
+  else if (uType == 6) c = uv.y > 1.0 - p ? B : A; // wipe down
+  else if (uType == 7) c = uv.x > 1.0 - p ? texture(uB, vec2(uv.x - (1.0 - p), uv.y)) : A; // slide left
+  else if (uType == 8) c = uv.x < p ? texture(uB, vec2(uv.x + 1.0 - p, uv.y)) : A; // slide right
+  else if (uType == 9) c = uv.x < 1.0 - p ? texture(uA, vec2(uv.x + p, uv.y)) : texture(uB, vec2(uv.x - (1.0 - p), uv.y)); // push left
+  else if (uType == 10) c = uv.x > p ? texture(uA, vec2(uv.x - p, uv.y)) : texture(uB, vec2(uv.x + 1.0 - p, uv.y)); // push right
+  else if (uType == 11) { vec2 z = (uv - 0.5) / (1.0 + p) + 0.5; c = mix(texture(uA, z), B, smoothstep(0.3, 1.0, p)); } // zoom
+  else if (uType == 12) {
+    float asp = uSize.x / uSize.y;
+    float d = length((uv - 0.5) * vec2(asp, 1.0));
+    float R = p * length(vec2(asp, 1.0)) * 0.5;
+    c = mix(B, A, smoothstep(R - 0.01, R + 0.01, d));
+  }
+  else { float r = sin(p * 3.14159) * 10.0; c = mix(blur9(uA, uv, r), blur9(uB, uv, r), p); }
+  outColor = c;
+}
+`;
+
+export const EFFECT_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uSize;
+uniform int uType;
+uniform float uAmt;
+uniform float uTime; // seconds since the effect started
+out vec4 outColor;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec4 tex(vec2 uv) { return texture(uSrc, clamp(uv, 0.0, 1.0)); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / uSize;
+  vec4 c = tex(uv);
+  float a = uAmt;
+  if (uType == 0) { // blur
+    vec4 acc = vec4(0.0); float w = 0.0; float r = 1.0 + a * 4.0;
+    for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) { float k = exp(-float(i*i + j*j) / 18.0); acc += tex(uv + vec2(float(i), float(j)) * r / uSize) * k; w += k; }
+    c = acc / w;
+  } else if (uType == 1) { c.rgb *= 1.0 - a * smoothstep(0.3, 0.85, distance(uv, vec2(0.5)) * 1.2); }
+  else if (uType == 2) { c.rgb = mix(c.rgb, vec3(luma(c.rgb)), a); }
+  else if (uType == 3) { vec3 s = vec3(luma(c.rgb)) * vec3(1.07, 0.74, 0.43); c.rgb = mix(c.rgb, s * c.a, a); }
+  else if (uType == 4) { vec2 o = vec2(0.012 * a, 0.0); c = vec4(tex(uv + o).r, c.g, tex(uv - o).b, c.a); }
+  else if (uType == 5) { // glitch: blocky row offsets that change ~12 times a second
+    float tt = floor(uTime * 12.0);
+    float row = floor(uv.y * 24.0);
+    float on = step(0.75, hash(vec2(row, tt)));
+    float off = (hash(vec2(tt, row)) - 0.5) * 0.12 * a * on;
+    c = vec4(tex(uv + vec2(off + 0.01 * a * on, 0.0)).r, tex(uv + vec2(off, 0.0)).g, tex(uv + vec2(off - 0.01 * a * on, 0.0)).b, tex(uv + vec2(off, 0.0)).a);
+  } else if (uType == 6) { // shake
+    vec2 o = vec2(sin(uTime * 37.0) + sin(uTime * 23.0), cos(uTime * 31.0) + sin(uTime * 17.0)) * 0.008 * a;
+    c = tex((uv - 0.5) / 1.03 + 0.5 + o);
+  } else if (uType == 7) { // zoom pulse, 2 beats a second
+    float z = 1.0 + a * 0.08 * pow(abs(sin(uTime * 3.14159 * 2.0)), 4.0);
+    c = tex((uv - 0.5) / z + 0.5);
+  } else if (uType == 8) { // flash on the first 0.25s, then every second
+    float ph = fract(uTime);
+    float f = (1.0 - smoothstep(0.0, 0.25, ph)) * a;
+    c.rgb = mix(c.rgb, vec3(c.a), f);
+  } else if (uType == 9) { // grain
+    float n = hash(uv * uSize + floor(uTime * 24.0)) - 0.5;
+    c.rgb = clamp(c.rgb + n * 0.18 * a * c.a, 0.0, 1.0);
+  } else if (uType == 10) { // vhs
+    float line = 0.9 + 0.1 * sin(uv.y * uSize.y * 1.5);
+    vec2 o = vec2(0.004 * a + 0.003 * a * sin(uTime * 2.0 + uv.y * 30.0), 0.0);
+    c = vec4(tex(uv + o).r, c.g, tex(uv - o).b, c.a);
+    c.rgb *= mix(1.0, line, a);
+  } else if (uType == 11) { // mirror the left half
+    c = tex(vec2(uv.x < 0.5 ? uv.x : 1.0 - uv.x, uv.y));
+  } else if (uType == 12) { float px = max(1.0, a * 40.0); vec2 g = (floor(uv * uSize / px) + 0.5) * px / uSize; c = tex(g); }
+  else if (uType == 13) { c.rgb = mix(c.rgb, c.a - c.rgb, a); }
+  outColor = c;
+}
+`;
+
+export const BLIT_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uSize;
+uniform vec4 uBg; // background under everything (opaque)
+out vec4 outColor;
+void main() {
+  vec4 c = texture(uSrc, gl_FragCoord.xy / uSize);
+  outColor = vec4(c.rgb + uBg.rgb * (1.0 - c.a), 1.0);
+}
+`;
+
+/** Composite a premultiplied texture onto the bound framebuffer (with GL blending). */
+export const COPY_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;
+uniform vec2 uSize;
+out vec4 outColor;
+void main() { outColor = texture(uSrc, gl_FragCoord.xy / uSize); }
+`;

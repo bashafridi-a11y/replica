@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { placeMedia } from '../../shared/layout';
-import { assetOf, findClip, projectDuration, updateClip, visibleAt } from '../../shared/timeline';
-import type { Clip, Project } from '../../shared/types';
+import { applyProp, propAt } from '../../shared/anim';
+import { describeFrame, frameLayers, LayerDesc } from '../../shared/frame';
+import { findClip, projectDuration, updateClip } from '../../shared/timeline';
+import type { Project } from '../../shared/types';
 import * as A from '../lib/actions';
 import { Engine } from '../lib/engine';
 import { timecode } from '../lib/format';
@@ -9,19 +10,29 @@ import { useStore } from '../lib/store';
 import { measureText } from '../lib/text';
 import { IconPause, IconPlay } from './icons';
 
-/** Size of a visual clip on the canvas before rotation, in canvas px. */
-function clipBox(p: Project, c: Clip): { w: number; h: number; cx: number; cy: number; rot: number } | null {
-  if (c.kind === 'text' && c.text) {
+/** On-canvas box of a drawn layer (canvas px, before rotation), matching the compositor. */
+function layerBox(p: Project, l: LayerDesc): { w: number; h: number; cx: number; cy: number; rot: number } | null {
+  if (l.kind === 'text') {
+    const c = findClip(p, l.clipId)?.clip;
+    if (!c?.text) return null;
     const m = measureText(c.text);
-    return { w: m.w * c.transform.scale, h: m.h * c.transform.scale, cx: p.canvas.width / 2 + c.transform.x, cy: p.canvas.height / 2 + c.transform.y, rot: c.transform.rotation };
+    return { w: m.w * l.scale, h: m.h * l.scale, cx: l.cx, cy: l.cy, rot: l.rotation };
   }
-  const a = assetOf(p, c);
-  if (!a || !a.hasVideo) return null;
-  const pl = placeMedia(p.canvas, a.width, a.height, c);
-  return { w: pl.w, h: pl.h, cx: pl.cx, cy: pl.cy, rot: pl.rotation };
+  const sw = l.srcW * l.crop.w;
+  const sh = l.srcH * l.crop.h;
+  if (!sw || !sh) return null;
+  const fit = Math.min(p.canvas.width / sw, p.canvas.height / sh);
+  return { w: sw * fit * l.scale, h: sh * fit * l.scale, cx: l.cx, cy: l.cy, rot: l.rotation };
 }
 
-function hit(box: NonNullable<ReturnType<typeof clipBox>>, x: number, y: number) {
+const layersAt = (p: Project, t: number) => frameLayers(describeFrame(p, t));
+const localTime = (clipId: string) => {
+  const s = useStore.getState();
+  const c = findClip(s.project!, clipId)?.clip;
+  return c ? s.playheadMs - c.startMs : 0;
+};
+
+function hit(box: NonNullable<ReturnType<typeof layerBox>>, x: number, y: number) {
   const a = (-box.rot * Math.PI) / 180;
   const dx = x - box.cx;
   const dy = y - box.cy;
@@ -34,6 +45,7 @@ export function Preview() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<Engine>();
+  const sizeRef = useRef({ w: 2, h: 2 });
   const [size, setSize] = useState({ w: 0, h: 0, left: 0, top: 0 });
   const canvas = useStore((s) => s.project!.canvas);
   const playing = useStore((s) => s.playing);
@@ -49,11 +61,10 @@ export function Preview() {
       const w = Math.max(1, Math.floor(canvas.width * k));
       const h = Math.max(1, Math.floor(canvas.height * k));
       setSize({ w, h, left: (stage.clientWidth - w) / 2, top: (stage.clientHeight - h) / 2 });
-      const c = canvasRef.current!;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      c.width = Math.min(canvas.width, Math.round(w * dpr));
-      c.height = Math.round((c.width * canvas.height) / canvas.width);
-      engineRef.current?.invalidate();
+      const pw = Math.min(canvas.width, Math.round(w * dpr));
+      sizeRef.current = { w: pw, h: Math.round((pw * canvas.height) / canvas.width) };
+      engineRef.current?.setSize(sizeRef.current.w, sizeRef.current.h, canvas.width);
     };
     const ro = new ResizeObserver(fit);
     ro.observe(stage);
@@ -63,8 +74,16 @@ export function Preview() {
 
   // render loop + playback clock
   useEffect(() => {
-    const engine = new Engine(canvasRef.current!);
+    let engine: Engine;
+    try {
+      engine = new Engine(canvasRef.current!);
+    } catch (e) {
+      useStore.getState().toast((e as Error).message, 'error');
+      return;
+    }
     engineRef.current = engine;
+    (window as unknown as { __previewPixel: (fx: number, fy: number) => number[] }).__previewPixel = (fx, fy) => engine.gl.pixelAt(fx, fy);
+    engine.setSize(sizeRef.current.w, sizeRef.current.h, useStore.getState().project!.canvas.width);
     let raf = 0;
     let clock: { t0: number; wall0: number; last: number } | null = null;
     const loop = () => {
@@ -110,19 +129,22 @@ export function Preview() {
     const s = useStore.getState();
     const p = s.project!;
     const pt = toCanvas(e);
-    const under = visibleAt(p, s.playheadMs).reverse().find(({ track, clip }) => {
-      if (track.locked) return false;
-      const b = clipBox(p, clip);
+    const locked = new Set(p.tracks.filter((t) => t.locked).flatMap((t) => t.clips.map((c) => c.id)));
+    const under = layersAt(p, s.playheadMs).reverse().find((l) => {
+      if (locked.has(l.clipId)) return false;
+      const b = layerBox(p, l);
       return b && hit(b, pt.x, pt.y);
     });
-    s.select(under ? [under.clip.id] : []);
-    if (under) startMove(e, under.clip.id);
+    s.select(under ? [under.clipId] : []);
+    if (under) startMove(e, under.clipId);
   };
 
   const startMove = (e: React.PointerEvent, clipId: string) => {
     e.stopPropagation();
     const s = useStore.getState();
-    const start = findClip(s.project!, clipId)!.clip.transform;
+    const c0 = findClip(s.project!, clipId)!.clip;
+    const local = localTime(clipId);
+    const start = { x: propAt(c0, 'x', local), y: propAt(c0, 'y', local) };
     const x0 = e.clientX;
     const y0 = e.clientY;
     s.begin();
@@ -136,8 +158,8 @@ export function Preview() {
       if (h) y = 0;
       setGuides({ v, h });
       useStore.getState().live((p) => updateClip(p, clipId, (c) => {
-        c.transform.x = Math.round(x);
-        c.transform.y = Math.round(y);
+        applyProp(c, 'x', Math.round(x), local);
+        applyProp(c, 'y', Math.round(y), local);
       }));
     };
     const up = () => {
@@ -153,7 +175,8 @@ export function Preview() {
   const startScale = (e: React.PointerEvent, clipId: string, cx: number, cy: number) => {
     e.stopPropagation();
     const s = useStore.getState();
-    const start = findClip(s.project!, clipId)!.clip.transform.scale;
+    const local = localTime(clipId);
+    const start = propAt(findClip(s.project!, clipId)!.clip, 'scale', local);
     const p0 = toCanvas(e);
     const d0 = Math.hypot(p0.x - cx, p0.y - cy) || 1;
     s.begin();
@@ -161,7 +184,7 @@ export function Preview() {
       const pt = toCanvas(ev);
       const k = Math.hypot(pt.x - cx, pt.y - cy) / d0;
       useStore.getState().live((p) => updateClip(p, clipId, (c) => {
-        c.transform.scale = Math.max(0.02, Math.min(20, Math.round(start * k * 1000) / 1000));
+        applyProp(c, 'scale', Math.max(0.02, Math.min(20, Math.round(start * k * 1000) / 1000)), local);
       }));
     };
     const up = () => {
@@ -175,6 +198,7 @@ export function Preview() {
 
   const startRotate = (e: React.PointerEvent, clipId: string, cx: number, cy: number) => {
     e.stopPropagation();
+    const local = localTime(clipId);
     useStore.getState().begin();
     const move = (ev: PointerEvent) => {
       const pt = toCanvas(ev);
@@ -184,7 +208,7 @@ export function Preview() {
       const nearest = Math.round(deg / 90) * 90;
       if (Math.abs(deg - nearest) < 4) deg = nearest;
       useStore.getState().live((p) => updateClip(p, clipId, (c) => {
-        c.transform.rotation = Math.round(deg * 10) / 10;
+        applyProp(c, 'rotation', Math.round(deg * 10) / 10, local);
       }));
     };
     const up = () => {
@@ -223,10 +247,10 @@ function Handles(props: {
   const playing = useStore((s) => s.playing);
   if (!sel || playing) return null;
   const hitC = findClip(project, sel);
-  if (!hitC || hitC.track.kind === 'audio' || hitC.track.locked || hitC.track.hidden) return null;
+  if (!hitC || hitC.track.kind === 'audio' || hitC.track.kind === 'effect' || hitC.track.locked || hitC.track.hidden) return null;
   const { clip } = hitC;
-  if (playhead < clip.startMs || playhead >= clip.startMs + clip.durationMs) return null;
-  const b = clipBox(project, clip);
+  const layer = layersAt(project, playhead).find((l) => l.clipId === clip.id);
+  const b = layer && layerBox(project, layer);
   if (!b) return null;
   const { ds } = props;
   const w = b.w * ds;

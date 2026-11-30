@@ -1,224 +1,244 @@
-// Preview compositor. Draws the project at time t onto a canvas using pooled media elements.
-// Geometry comes from shared/layout so preview and export agree.
+// Preview engine: keeps pooled media elements in sync with the playhead and asks the
+// WebGL compositor to draw describeFrame(project, t). Picture and sound are separate
+// elements so speed, pitch, reverse and denoise variants all work the same way.
 
-import { gainAt, placeMedia } from '../../shared/layout';
+import { propAt, speedAt, avgSpeed } from '../../shared/anim';
+import { audioSource, describeFrame, frameLayers, hasSound, LayerDesc, sourceKey } from '../../shared/frame';
+import { gainAt } from '../../shared/layout';
 import { assetOf, clipEnd } from '../../shared/timeline';
-import type { Clip, MediaAsset, Project, Track } from '../../shared/types';
-import { previewSrc } from './api';
-import { drawText } from './text';
+import type { MediaAsset, Project } from '../../shared/types';
+import { mediaUrl } from './api';
+import { Compositor, MediaSource } from './gl/compositor';
 
 const PRELOAD_MS = 2000;
-const DRIFT_S = 0.12;
+const clampRate = (r: number) => Math.min(16, Math.max(0.0625, r));
 
-interface Slot {
-  el: HTMLVideoElement | HTMLImageElement | HTMLAudioElement;
-  src: string;
+/** Preview plays the proxy of an original file when there is one; variants are already H.264. */
+const previewFile = (a: MediaAsset, file: string) => mediaUrl(file === a.path ? (a.proxyPath ?? a.path) : file);
+
+interface MediaSlot {
+  el: HTMLVideoElement | HTMLImageElement;
+  url: string;
+  pendingSeek?: number;
+}
+interface AudioSlot {
+  el: HTMLAudioElement;
+  url: string;
   gain?: GainNode;
   pendingSeek?: number;
 }
 
 export class Engine {
-  private slots = new Map<string, Slot>(); // key: clipId + usage
-  private ctx: CanvasRenderingContext2D;
-  private audio: AudioContext | null = null;
+  readonly gl: Compositor;
+  private video = new Map<string, MediaSlot>();
+  private audio = new Map<string, AudioSlot>();
+  private ac: AudioContext | null = null;
   private needsDraw = true;
   private last = { project: null as Project | null, t: -1, w: 0, h: 0 };
 
-  constructor(private canvas: HTMLCanvasElement) {
-    this.ctx = canvas.getContext('2d')!;
+  constructor(canvas: HTMLCanvasElement) {
+    this.gl = new Compositor(canvas);
+    this.gl.onLutLoaded = () => this.invalidate();
   }
 
   invalidate() {
     this.needsDraw = true;
   }
 
-  private audioCtx() {
-    if (!this.audio) this.audio = new AudioContext({ latencyHint: 'interactive' });
-    if (this.audio.state === 'suspended') void this.audio.resume();
-    return this.audio;
+  setSize(w: number, h: number, canvasW: number) {
+    this.gl.setSize(w, h, canvasW);
+    this.invalidate();
   }
 
-  private slot(key: string, a: MediaAsset, kind: 'video' | 'image' | 'audio'): Slot {
-    const src = previewSrc(a);
-    let s = this.slots.get(key);
-    if (s && s.src !== src) {
-      this.drop(key);
-      s = undefined;
-    }
-    if (s) return s;
-    let el: Slot['el'];
-    if (kind === 'image') {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => this.invalidate();
-      img.src = src;
-      el = img;
+  private audioCtx() {
+    this.ac ??= new AudioContext({ latencyHint: 'interactive' });
+    if (this.ac.state === 'suspended') void this.ac.resume();
+    return this.ac;
+  }
+
+  private seek(slot: { el: HTMLMediaElement; pendingSeek?: number }, t: number) {
+    if (slot.el.seeking) slot.pendingSeek = t;
+    else slot.el.currentTime = t;
+  }
+
+  private mediaSlot(key: string, url: string, image: boolean): MediaSlot {
+    let s = this.video.get(key);
+    if (s && s.url === url) return s;
+    if (s) this.dropVideo(key);
+    let el: HTMLVideoElement | HTMLImageElement;
+    if (image) {
+      el = new Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () => this.invalidate();
+      el.src = url;
     } else {
-      const m = kind === 'video' ? document.createElement('video') : document.createElement('audio');
-      m.crossOrigin = 'anonymous';
-      m.preload = 'auto';
-      if (m instanceof HTMLVideoElement) m.playsInline = true;
-      m.src = src;
-      m.addEventListener('seeked', () => {
-        const slot = this.slots.get(key);
+      const v = document.createElement('video');
+      v.crossOrigin = 'anonymous';
+      v.muted = true;
+      v.preload = 'auto';
+      v.playsInline = true;
+      v.src = url;
+      v.addEventListener('loadeddata', () => this.invalidate());
+      v.addEventListener('seeked', () => {
+        const slot = this.video.get(key);
         if (slot?.pendingSeek !== undefined) {
           const t = slot.pendingSeek;
           slot.pendingSeek = undefined;
-          if (Math.abs(m.currentTime - t) > 0.01) m.currentTime = t;
+          if (Math.abs(v.currentTime - t) > 0.01) v.currentTime = t;
         }
         this.invalidate();
       });
-      m.addEventListener('loadeddata', () => this.invalidate());
-      el = m;
+      el = v;
     }
-    s = { el, src };
-    this.slots.set(key, s);
+    s = { el, url };
+    this.video.set(key, s);
     return s;
   }
 
-  private ensureGain(s: Slot): GainNode | undefined {
-    if (s.gain || s.el instanceof HTMLImageElement) return s.gain;
-    const ac = this.audioCtx();
-    const node = ac.createMediaElementSource(s.el);
-    s.gain = ac.createGain();
-    node.connect(s.gain).connect(ac.destination);
-    return s.gain;
-  }
-
-  private drop(key: string) {
-    const s = this.slots.get(key);
+  private dropVideo(key: string) {
+    const s = this.video.get(key);
     if (!s) return;
-    if (!(s.el instanceof HTMLImageElement)) {
+    if (s.el instanceof HTMLVideoElement) {
       s.el.pause();
       s.el.removeAttribute('src');
       s.el.load();
     }
+    this.video.delete(key);
+  }
+
+  private audioSlot(key: string, url: string): AudioSlot {
+    let s = this.audio.get(key);
+    if (s && s.url === url) return s;
+    if (s) this.dropAudio(key);
+    const el = document.createElement('audio');
+    el.crossOrigin = 'anonymous';
+    el.preload = 'auto';
+    el.src = url;
+    el.addEventListener('seeked', () => {
+      const slot = this.audio.get(key);
+      if (slot?.pendingSeek !== undefined) {
+        const t = slot.pendingSeek;
+        slot.pendingSeek = undefined;
+        el.currentTime = t;
+      }
+    });
+    s = { el, url };
+    this.audio.set(key, s);
+    return s;
+  }
+
+  private dropAudio(key: string) {
+    const s = this.audio.get(key);
+    if (!s) return;
+    s.el.pause();
+    s.el.removeAttribute('src');
+    s.el.load();
     s.gain?.disconnect();
-    this.slots.delete(key);
+    this.audio.delete(key);
   }
 
-  private seek(s: Slot, t: number) {
-    const m = s.el as HTMLMediaElement;
-    if (m.seeking) s.pendingSeek = t;
-    else m.currentTime = t;
-  }
-
-  /** Sync one media element to timeline time `t`. */
-  private sync(s: Slot, clip: Clip, t: number, playing: boolean, fps: number, gain: number) {
-    const m = s.el as HTMLMediaElement;
-    const inside = t >= clip.startMs && t < clipEnd(clip);
-    const local = Math.max(0, (Math.min(Math.max(t, clip.startMs), clipEnd(clip)) - clip.startMs + clip.inMs) / 1000);
-    if (s.gain) s.gain.gain.value = gain;
-    if (playing && inside) {
-      if (m.paused) {
-        this.ensureGain(s);
-        if (s.gain) s.gain.gain.value = gain;
-        m.currentTime = local;
-        void m.play().catch(() => {});
-      } else if (Math.abs(m.currentTime - local) > DRIFT_S) this.seek(s, local);
+  /** Sync a video element to a layer. */
+  private syncVideo(s: MediaSlot, l: LayerDesc, rate: number, playing: boolean, fps: number) {
+    const v = s.el as HTMLVideoElement;
+    const target = (l.sourceMs ?? 0) / 1000;
+    if (playing) {
+      const r = clampRate(rate);
+      if (Math.abs(v.playbackRate - r) > 0.01) v.playbackRate = r;
+      if (v.paused) {
+        v.currentTime = target;
+        void v.play().catch(() => {});
+      } else if (Math.abs(v.currentTime - target) > 0.15 * Math.max(1, rate)) this.seek(s as { el: HTMLMediaElement }, target);
     } else {
-      if (!m.paused) m.pause();
-      if (Math.abs(m.currentTime - local) > 0.5 / fps && Math.abs((s.pendingSeek ?? -1) - local) > 0.001) this.seek(s, local);
+      if (!v.paused) v.pause();
+      if (Math.abs(v.currentTime - target) > 0.5 / fps && Math.abs((s.pendingSeek ?? -1) - target) > 0.001) this.seek(s as { el: HTMLMediaElement; pendingSeek?: number }, target);
     }
   }
 
-  /** Called every animation frame. */
   frame(p: Project, t: number, playing: boolean) {
-    const { canvas } = p;
-    const want = new Set<string>();
-    const visuals: { track: Track; clip: Clip; slot?: Slot; asset?: MediaAsset }[] = [];
+    const fps = p.canvas.fps;
+    const desc = describeFrame(p, t);
+    const active = frameLayers(desc);
+    const wantVideo = new Set<string>();
+    const sources = new Map<string, MediaSource | null>();
+    const clipsById = new Map(p.tracks.flatMap((tr) => tr.clips.map((c) => [c.id, c] as const)));
 
+    const handle = (l: LayerDesc, isActive: boolean) => {
+      if (l.kind !== 'media' || !l.file) return;
+      const a = p.assets.find((x) => x.id === l.assetId);
+      const c = clipsById.get(l.clipId);
+      if (!a || !c) return;
+      const key = sourceKey(l);
+      wantVideo.add(key);
+      const s = this.mediaSlot(key, previewFile(a, l.file), a.kind === 'image');
+      if (a.kind !== 'image') this.syncVideo(s, l, speedAt(c, l.localMs), playing && isActive, fps);
+      if (isActive) {
+        const ready = s.el instanceof HTMLImageElement ? s.el.complete && s.el.naturalWidth > 0 : (s.el as HTMLVideoElement).readyState >= 2;
+        sources.set(key, ready ? s.el : null);
+      }
+    };
+    for (const l of active) handle(l, true);
+    // warm up clips that start soon
+    for (const ahead of [700, PRELOAD_MS]) for (const l of frameLayers(describeFrame(p, t + ahead))) if (!wantVideo.has(sourceKey(l))) handle({ ...l }, false);
+    for (const key of [...this.video.keys()]) if (!wantVideo.has(key)) this.dropVideo(key);
+
+    // sound
+    const wantAudio = new Set<string>();
     for (const track of p.tracks) {
-      for (const clip of track.clips) {
-        const near = t >= clip.startMs - PRELOAD_MS && t < clipEnd(clip);
-        const inside = t >= clip.startMs && t < clipEnd(clip);
-        if (clip.kind === 'text') {
-          if (inside && !track.hidden && track.kind !== 'audio') visuals.push({ track, clip });
-          continue;
+      if (track.kind === 'text' || track.kind === 'effect') continue;
+      for (const c of track.clips) {
+        if (c.kind !== 'media' || t < c.startMs - PRELOAD_MS || t >= clipEnd(c)) continue;
+        const a = assetOf(p, c);
+        if (!a || a.status === 'offline' || !hasSound(track, c, a)) continue;
+        const src = audioSource(a, c);
+        const key = `${c.id}|${src.file}`;
+        wantAudio.add(key);
+        const s = this.audioSlot(key, previewFile(a, src.file));
+        const inside = t >= c.startMs;
+        const local = Math.max(0, t - c.startMs);
+        const r = avgSpeed(c.speed);
+        const target = (src.inMs + local * r) / 1000;
+        const gain = inside ? Math.max(0, propAt(c, 'volume', local)) * gainAt({ ...c, volume: 1 }, local) : 0;
+        if (s.gain) s.gain.gain.value = gain;
+        const el = s.el;
+        if (playing && inside) {
+          if (!s.gain) {
+            const ac = this.audioCtx();
+            s.gain = ac.createGain();
+            ac.createMediaElementSource(el).connect(s.gain).connect(ac.destination);
+            s.gain.gain.value = gain;
+          }
+          el.preservesPitch = c.speed?.keepPitch !== false;
+          const pr = clampRate(r);
+          if (Math.abs(el.playbackRate - pr) > 0.01) el.playbackRate = pr;
+          if (el.paused) {
+            el.currentTime = target;
+            void el.play().catch(() => {});
+          } else if (Math.abs(el.currentTime - target) > 0.15 * Math.max(1, r)) this.seek(s, target);
+        } else {
+          if (!el.paused) el.pause();
+          if (Math.abs(el.currentTime - target) > 0.05 && Math.abs((s.pendingSeek ?? -1) - target) > 0.001) this.seek(s, target);
         }
-        if (!near) continue;
-        const a = assetOf(p, clip);
-        if (!a || a.status === 'offline') continue;
-        const audioUse = track.kind === 'audio' || clip.audioOnly || a.kind === 'audio';
-        if (a.kind === 'image') {
-          const key = `${clip.id}:img`;
-          want.add(key);
-          const s = this.slot(key, a, 'image');
-          if (inside && !track.hidden) visuals.push({ track, clip, slot: s, asset: a });
-          continue;
-        }
-        if (audioUse) {
-          if (!a.hasAudio) continue;
-          const key = `${clip.id}:aud`;
-          want.add(key);
-          const s = this.slot(key, a, 'audio');
-          const g = track.muted ? 0 : gainAt(clip, t - clip.startMs);
-          this.sync(s, clip, t, playing, canvas.fps, g);
-          continue;
-        }
-        const key = `${clip.id}:vid`;
-        want.add(key);
-        const s = this.slot(key, a, 'video');
-        const g = track.muted || !a.hasAudio ? 0 : gainAt(clip, t - clip.startMs);
-        this.sync(s, clip, t, playing, canvas.fps, g);
-        if (inside && !track.hidden) visuals.push({ track, clip, slot: s, asset: a });
       }
     }
-    for (const key of [...this.slots.keys()]) if (!want.has(key)) this.drop(key);
+    for (const key of [...this.audio.keys()]) if (!wantAudio.has(key)) this.dropAudio(key);
 
-    // draw only when something changed, or continuously while playing
-    const dw = this.canvas.width;
-    const dh = this.canvas.height;
-    if (!playing && !this.needsDraw && this.last.project === p && this.last.t === t && this.last.w === dw && this.last.h === dh) return;
+    // draw when something changed, or continuously while playing
+    const size = { w: this.gl.canvas.width, h: this.gl.canvas.height };
+    if (!playing && !this.needsDraw && this.last.project === p && this.last.t === t && this.last.w === size.w && this.last.h === size.h) return;
     this.needsDraw = false;
-    this.last = { project: p, t, w: dw, h: dh };
-
-    const ctx = this.ctx;
-    const k = dw / canvas.width;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = canvas.background;
-    ctx.fillRect(0, 0, dw, dh);
-    ctx.setTransform(k, 0, 0, k, 0, 0);
-    ctx.imageSmoothingQuality = 'high';
-    for (const v of visuals) {
-      if (v.clip.kind === 'text') {
-        drawText(ctx, v.clip, canvas);
-        continue;
-      }
-      const a = v.asset!;
-      const el = v.slot!.el;
-      let ew: number, eh: number;
-      if (el instanceof HTMLImageElement) {
-        if (!el.complete || !el.naturalWidth) continue;
-        ew = el.naturalWidth;
-        eh = el.naturalHeight;
-      } else {
-        const vid = el as HTMLVideoElement;
-        if (vid.readyState < 2) continue;
-        ew = vid.videoWidth;
-        eh = vid.videoHeight;
-      }
-      const srcW = a.width || ew;
-      const srcH = a.height || eh;
-      const pl = placeMedia(canvas, srcW, srcH, v.clip);
-      const fx = ew / srcW; // proxies are smaller than the source
-      const fy = eh / srcH;
-      ctx.save();
-      ctx.globalAlpha = v.clip.opacity;
-      ctx.translate(pl.cx, pl.cy);
-      ctx.rotate((pl.rotation * Math.PI) / 180);
-      ctx.scale(pl.flipH ? -1 : 1, pl.flipV ? -1 : 1);
-      ctx.drawImage(el as HTMLVideoElement | HTMLImageElement, pl.sx * fx, pl.sy * fy, pl.sw * fx, pl.sh * fy, -pl.w / 2, -pl.h / 2, pl.w, pl.h);
-      ctx.restore();
-    }
+    this.last = { project: p, t, ...size };
+    this.gl.render(desc, p, { media: (l) => sources.get(sourceKey(l)) ?? null });
   }
 
   pauseAll() {
-    for (const s of this.slots.values()) if (!(s.el instanceof HTMLImageElement)) s.el.pause();
+    for (const s of this.video.values()) if (s.el instanceof HTMLVideoElement) s.el.pause();
+    for (const s of this.audio.values()) s.el.pause();
   }
 
   dispose() {
-    for (const key of [...this.slots.keys()]) this.drop(key);
-    void this.audio?.close();
+    for (const k of [...this.video.keys()]) this.dropVideo(k);
+    for (const k of [...this.audio.keys()]) this.dropAudio(k);
+    void this.ac?.close();
+    this.gl.dispose();
   }
 }

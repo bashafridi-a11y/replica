@@ -1,6 +1,6 @@
 // Canonical project schema. Persisted as JSON, versioned.
 
-export const PROJECT_VERSION = 1;
+export const PROJECT_VERSION = 2;
 
 export type AssetKind = 'video' | 'image' | 'audio';
 export type AssetStatus = 'ok' | 'offline' | 'processing';
@@ -16,19 +16,26 @@ export interface MediaAsset {
   fps: number;
   hasAudio: boolean;
   hasVideo: boolean;
+  channels?: number;
   codec: string;
   sizeBytes: number;
   proxyPath?: string;
   filmstripPath?: string; // sprite: one tile per second
   filmstripTiles?: number;
-  waveformPath?: string; // JSON array of peaks 0..1 at WAVEFORM_RATE per second
+  waveformPath?: string; // JSON array of peaks 0..255 at WAVEFORM_RATE per second
   status: AssetStatus;
+  /** Derived files made by ffmpeg jobs. Preview and export both read them, so they always agree. */
+  variants?: Partial<Record<VariantKind, string>>;
+  pendingVariants?: VariantKind[];
+  beats?: number[]; // source ms of detected beats
 }
+
+export type VariantKind = 'reversed' | 'stabilized' | 'denoised';
 
 export const WAVEFORM_RATE = 100;
 export const FILMSTRIP_TILE_W = 160;
 
-export type TrackKind = 'main' | 'video' | 'audio' | 'text';
+export type TrackKind = 'main' | 'video' | 'audio' | 'text' | 'effect';
 
 export interface Transform {
   x: number; // centre offset from canvas centre, in canvas px
@@ -60,7 +67,7 @@ export interface TextStyle {
   background: string | null;
 }
 
-export type ClipKind = 'media' | 'text';
+export type ClipKind = 'media' | 'text' | 'effect';
 
 export interface Clip {
   id: string;
@@ -78,6 +85,99 @@ export interface Clip {
   crop: Crop;
   opacity: number; // 0..1
   text?: TextStyle;
+
+  // phase 2 (all optional)
+  keyframes?: Partial<Record<KeyProp, Keyframe[]>>;
+  speed?: Speed;
+  reversed?: boolean;
+  stabilize?: boolean;
+  denoise?: boolean;
+  transition?: Transition; // between this clip and the next one on the main track
+  anim?: { in?: Anim; out?: Anim; combo?: Anim };
+  color?: ColorAdjust;
+  filter?: { id: string; intensity: number }; // a look from FILTERS
+  lut?: { id: string; intensity: number }; // project.luts
+  blend?: BlendMode;
+  mask?: Mask;
+  chroma?: Chroma;
+  effect?: Effect; // effect clips on effect tracks
+}
+
+export type Easing = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'hold';
+export type KeyProp = 'x' | 'y' | 'scale' | 'rotation' | 'opacity' | 'volume';
+export interface Keyframe {
+  t: number; // ms from the clip's start on the timeline
+  v: number;
+  ease: Easing; // easing of the segment that starts at this keyframe
+}
+
+export interface Speed {
+  rate: number; // 0.1..100
+  curve?: { name: string; points: { x: number; y: number }[] }; // y multiplies rate over normalised clip time
+  keepPitch: boolean;
+}
+
+export type TransitionType =
+  | 'dissolve' | 'fadeBlack' | 'fadeWhite' | 'wipeLeft' | 'wipeRight' | 'wipeUp' | 'wipeDown'
+  | 'slideLeft' | 'slideRight' | 'pushLeft' | 'pushRight' | 'zoomIn' | 'circle' | 'blur';
+export interface Transition {
+  type: TransitionType;
+  durationMs: number;
+}
+
+export type AnimType =
+  | 'fade' | 'slideLeft' | 'slideRight' | 'slideUp' | 'slideDown' | 'zoomIn' | 'zoomOut' | 'spin' | 'pop' | 'typewriter'
+  | 'pulse' | 'swing' | 'float';
+export interface Anim {
+  type: AnimType;
+  durationMs: number;
+}
+
+export interface ColorAdjust {
+  exposure: number; // -1..1 stops/2
+  contrast: number; // -1..1
+  saturation: number; // -1..1
+  temperature: number; // -1..1
+  tint: number; // -1..1
+  highlights: number; // -1..1
+  shadows: number; // -1..1
+  vignette: number; // 0..1
+  sharpen: number; // 0..1
+}
+
+export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'add' | 'difference' | 'softLight';
+
+export interface Mask {
+  shape: 'linear' | 'mirror' | 'circle' | 'rect';
+  x: number; // centre, in fractions of the clip box (-0.5..0.5)
+  y: number;
+  w: number; // size in fractions of the clip box
+  h: number;
+  rotation: number; // degrees
+  feather: number; // 0..1
+  roundness: number; // rect corners 0..1
+  invert: boolean;
+}
+
+export interface Chroma {
+  color: string; // #rrggbb
+  similarity: number; // 0..1
+  smoothness: number; // 0..1
+  spill: number; // 0..1
+}
+
+export type EffectType =
+  | 'blur' | 'vignette' | 'blackWhite' | 'sepia' | 'rgbSplit' | 'glitch' | 'shake' | 'zoomPulse'
+  | 'flash' | 'grain' | 'vhs' | 'mirror' | 'pixelate' | 'invert';
+export interface Effect {
+  type: EffectType;
+  intensity: number; // 0..1
+}
+
+export interface Lut {
+  id: string;
+  name: string;
+  path: string; // copied into the project cache
 }
 
 export interface Track {
@@ -105,6 +205,8 @@ export interface Project {
   canvas: Canvas;
   assets: MediaAsset[];
   tracks: Track[]; // index 0 is drawn at the bottom
+  luts?: Lut[];
+  markers?: number[]; // timeline ms
 }
 
 export interface ProjectSummary {
@@ -118,23 +220,32 @@ export interface ProjectSummary {
 }
 
 export interface ExportSettings {
-  height: 480 | 720 | 1080;
+  height: 480 | 720 | 1080 | 1440 | 2160;
   fps: 24 | 25 | 30 | 50 | 60;
   quality: 'low' | 'recommended' | 'high';
+  codec: 'h264' | 'hevc';
+  hardware: boolean; // use a hardware encoder when one works, else fall back to software
 }
 
-export interface TextLayer {
-  clipId: string;
-  png: string; // base64 PNG at canvas size
+export interface Settings {
+  hardwareEncoding: boolean;
+  proxies: 'auto' | 'off';
+  defaultFps: number;
 }
 
-export interface ExportProgress {
-  jobId: string;
-  status: 'running' | 'done' | 'error' | 'cancelled';
-  progress: number; // 0..1
-  outPath?: string;
-  error?: string;
+export interface EncoderInfo {
+  h264: string[]; // working encoder names, best first; software last
+  hevc: string[];
 }
+
+/** One decoded layer handed from main to the renderer during export. */
+export interface FrameLayer {
+  w: number;
+  h: number;
+  data: Uint8Array; // RGBA, top row first
+}
+
+
 
 export const ASPECTS: { label: string; w: number; h: number }[] = [
   { label: '16:9', w: 1920, h: 1080 },
@@ -151,16 +262,28 @@ export interface Api {
   saveProject(p: Project): Promise<void>;
   deleteProject(id: string): Promise<void>;
   renameProject(id: string, name: string): Promise<void>;
+  listVersions(id: string): Promise<{ file: string; savedAt: string }[]>;
+  restoreVersion(id: string, file: string): Promise<Project>;
   pickMedia(): Promise<string[]>;
   importMedia(projectId: string, paths: string[]): Promise<MediaAsset[]>;
   relinkMedia(projectId: string, asset: MediaAsset, path: string): Promise<MediaAsset>;
   checkMedia(p: Project): Promise<string[]>;
   pickRelink(): Promise<string | null>;
+  requestVariant(projectId: string, asset: MediaAsset, kind: VariantKind): Promise<void>;
+  freezeFrame(projectId: string, asset: MediaAsset, sourceMs: number, reversed: boolean): Promise<MediaAsset>;
+  pickLut(projectId: string): Promise<Lut | null>;
   pickExport(defaultName: string): Promise<string | null>;
-  startExport(args: { project: Project; outPath: string; settings: ExportSettings; textLayers: TextLayer[] }): Promise<string>;
-  cancelExport(jobId: string): Promise<void>;
+  exportBegin(args: { project: Project; outPath: string; settings: ExportSettings }): Promise<{ jobId: string; frames: number; width: number; height: number; encoder: string }>;
+  exportFrame(jobId: string, n: number): Promise<Record<string, FrameLayer>>;
+  exportWrite(jobId: string, rgba: Uint8Array): Promise<void>;
+  exportFinish(jobId: string): Promise<string>;
+  exportCancel(jobId: string): Promise<void>;
+  encoders(): Promise<EncoderInfo>;
+  getSettings(): Promise<Settings>;
+  setSettings(s: Settings): Promise<void>;
+  cacheInfo(): Promise<{ bytes: number; dir: string }>;
+  clearCache(): Promise<void>;
   reveal(path: string): Promise<void>;
   pathForFile(file: File): string;
   onMediaUpdated(cb: (projectId: string, a: MediaAsset) => void): () => void;
-  onExportProgress(cb: (p: ExportProgress) => void): () => void;
 }

@@ -38,12 +38,8 @@ async function mockSave(app: ElectronApplication, file: string) {
 }
 
 /** RGB at the centre of the preview canvas. */
-const previewPixel = (page: Page) =>
-  page.evaluate(() => {
-    const c = document.querySelector('[data-testid="preview-canvas"]') as HTMLCanvasElement;
-    const d = c.getContext('2d')!.getImageData(Math.floor(c.width / 2), Math.floor(c.height / 2), 1, 1).data;
-    return [d[0], d[1], d[2]];
-  });
+const previewPixel = (page: Page, fx = 0.5, fy = 0.5) =>
+  page.evaluate(([x, y]) => (window as unknown as { __previewPixel: (fx: number, fy: number) => number[] }).__previewPixel(x, y).slice(0, 3), [fx, fy]);
 
 test.beforeAll(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-e2e-'));
