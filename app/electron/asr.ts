@@ -1,0 +1,180 @@
+// Speech to text for captions. Engines run as separate processes:
+//  - whisper.cpp (`whisper-cli`), multilingual, models downloaded on first use
+//  - pocketsphinx (`pocketsphinx`), English only, model shipped with the binary
+//  - fixture (tests only): REELWRIGHT_ASR_FIXTURE points at recorded engine output
+import { ChildProcess, spawn } from 'child_process';
+import { app, net } from 'electron';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { buildAudio } from '../shared/audio';
+import { buildLines, parsePocketsphinx, parseWhisperJson, Word } from '../shared/captions';
+import type { CaptionEngineInfo, CaptionLine, Project } from '../shared/types';
+import { FFMPEG, run } from './ffmpeg';
+
+const exe = (n: string) => (process.platform === 'win32' ? `${n}.exe` : n);
+const resources = () => (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath ?? '';
+const modelsDir = () => path.join(app.getPath('userData'), 'models');
+
+export const WHISPER_MODELS: { id: string; file: string; name: string; mb: number; detail: string }[] = [
+  { id: 'whisper-base', file: 'ggml-base.bin', name: 'Accurate (Whisper base)', mb: 142, detail: '99 languages, good for most videos' },
+  { id: 'whisper-small', file: 'ggml-small.bin', name: 'Most accurate (Whisper small)', mb: 466, detail: '99 languages, slower, best with accents and noise' },
+  { id: 'whisper-tiny', file: 'ggml-tiny.bin', name: 'Fast (Whisper tiny)', mb: 75, detail: '99 languages, quickest, less accurate' },
+];
+const modelUrl = (file: string) => `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${file}`;
+
+function findBin(envName: string, name: string): string | null {
+  const env = process.env[envName];
+  if (env) return fs.existsSync(env) ? env : null;
+  const bundled = path.join(resources(), 'bin', exe(name));
+  if (fs.existsSync(bundled)) return bundled;
+  for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
+    const p = path.join(dir, exe(name));
+    if (dir && fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+const whisperBin = () => findBin('WHISPER_CLI', 'whisper-cli');
+const sphinxBin = () => findBin('POCKETSPHINX', 'pocketsphinx');
+const sphinxModel = () => process.env.POCKETSPHINX_MODEL || path.join(resources(), 'models', 'pocketsphinx', 'en-us');
+
+export function engines(): CaptionEngineInfo[] {
+  const wb = whisperBin();
+  const out: CaptionEngineInfo[] = WHISPER_MODELS.map((m) => {
+    const model = path.join(modelsDir(), m.file);
+    const hasModel = fs.existsSync(model);
+    return {
+      id: m.id, name: m.name, detail: m.detail, languages: 'many',
+      ready: !!wb && hasModel,
+      needs: !wb ? 'The Whisper engine is not installed in this build.' : hasModel ? undefined : `Downloads a ${m.mb} MB model once.`,
+      downloadMB: hasModel ? undefined : m.mb,
+    };
+  });
+  const sb = sphinxBin();
+  const sm = sphinxModel();
+  out.push({
+    id: 'basic', name: 'Basic (built in, English)', detail: 'Works offline straight away. Less accurate than Whisper.', languages: 'en',
+    ready: !!sb && fs.existsSync(sm), needs: sb ? (fs.existsSync(sm) ? undefined : 'Its English model is missing.') : 'The basic engine is not installed in this build.',
+  });
+  if (process.env.REELWRIGHT_ASR_FIXTURE) out.unshift({ id: 'fixture', name: 'Test engine (recorded output)', detail: 'Development only', languages: 'many', ready: true });
+  return out;
+}
+
+/** Download a Whisper model over HTTPS; checks the ggml header and size before keeping it. */
+export async function downloadModel(id: string, onProgress: (p: number) => void): Promise<void> {
+  const m = WHISPER_MODELS.find((x) => x.id === id);
+  if (!m) throw new Error('Unknown model');
+  fs.mkdirSync(modelsDir(), { recursive: true });
+  const dest = path.join(modelsDir(), m.file);
+  const part = `${dest}.part`;
+  const res = await net.fetch(modelUrl(m.file));
+  if (!res.ok || !res.body) throw new Error(`Download failed (${res.status}). Check your internet connection.`);
+  const total = Number(res.headers.get('content-length')) || m.mb * 1048576;
+  const outFile = fs.createWriteStream(part);
+  let got = 0;
+  const reader = res.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    got += value.length;
+    if (!outFile.write(value)) await new Promise((r) => outFile.once('drain', r));
+    onProgress(Math.min(0.999, got / total));
+  }
+  await new Promise<void>((r, j) => outFile.end((e?: Error | null) => (e ? j(e) : r())));
+  const head = Buffer.alloc(4);
+  const fd = fs.openSync(part, 'r');
+  fs.readSync(fd, head, 0, 4, 0);
+  fs.closeSync(fd);
+  // ggml files start with the magic 0x67676d6c ("lmgg" little-endian)
+  if (head.readUInt32LE(0) !== 0x67676d6c || got < m.mb * 1048576 * 0.9) {
+    fs.rmSync(part, { force: true });
+    throw new Error('The downloaded model is not valid. Try again.');
+  }
+  fs.renameSync(part, dest);
+  onProgress(1);
+}
+
+let current: ChildProcess | null = null;
+export function cancel() {
+  current?.kill('SIGKILL');
+  current = null;
+}
+
+function runTracked(bin: string, args: string[], onStderr?: (s: string) => void): Promise<{ code: number; stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const p = spawn(bin, args, { windowsHide: true });
+    current = p;
+    let out = '';
+    let err = '';
+    p.stdout!.on('data', (d: Buffer) => (out += d.toString()));
+    p.stderr!.on('data', (d: Buffer) => {
+      const s = d.toString();
+      err = (err + s).slice(-8000);
+      onStderr?.(s);
+    });
+    p.on('error', reject);
+    p.on('close', (code) => {
+      if (current === p) current = null;
+      resolve({ code: code ?? -1, stdout: out, stderr: err });
+    });
+  });
+}
+
+/** Render the voice audio of the timeline to 16 kHz mono (music tracks left out unless asked). */
+async function voiceWav(project: Project, includeMusic: boolean, dir: string): Promise<string> {
+  const p: Project = includeMusic ? project : { ...project, tracks: project.tracks.map((t) => (t.kind === 'audio' ? { ...t, muted: true } : t)) };
+  const mix = path.join(dir, 'mix.wav');
+  const plan = buildAudio(p, mix);
+  if (plan.clips === 0) throw new Error(includeMusic ? 'There is no sound on the timeline.' : 'There is no voice on the video tracks. Turn on "include music tracks" if the voice is on an audio track.');
+  const r = await run(FFMPEG(), plan.args);
+  if (r.code !== 0) throw new Error('Could not prepare the audio');
+  const wav = path.join(dir, 'voice16k.wav');
+  const r2 = await run(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', mix, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav]);
+  if (r2.code !== 0) throw new Error('Could not prepare the audio');
+  return wav;
+}
+
+export async function transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean }, onProgress: (p: number) => void): Promise<CaptionLine[]> {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-asr-'));
+  try {
+    let words: Word[];
+    if (args.engine === 'fixture') {
+      const fx = process.env.REELWRIGHT_ASR_FIXTURE!;
+      await voiceWav(args.project, args.includeMusic, dir); // still exercise the audio path
+      const raw = fs.readFileSync(fx, 'utf8');
+      words = fx.endsWith('.jsonl') || raw.trim().startsWith('{"b"') ? parsePocketsphinx(raw) : parseWhisperJson(JSON.parse(raw));
+    } else if (args.engine === 'basic') {
+      const bin = sphinxBin();
+      if (!bin) throw new Error('The basic engine is not installed in this build.');
+      const wav = await voiceWav(args.project, args.includeMusic, dir);
+      const m = sphinxModel();
+      onProgress(0.1);
+      const r = await runTracked(bin, ['-hmm', m, '-lm', `${m}.lm.bin`, '-dict', path.join(path.dirname(m), 'cmudict-en-us.dict'), 'single', wav]);
+      if (r.code !== 0) throw new Error(`Recognition failed: ${r.stderr.trim().split('\n').pop()}`);
+      words = parsePocketsphinx(r.stdout);
+    } else {
+      const m = WHISPER_MODELS.find((x) => x.id === args.engine);
+      const bin = whisperBin();
+      if (!m || !bin) throw new Error('The Whisper engine is not installed in this build.');
+      const model = path.join(modelsDir(), m.file);
+      if (!fs.existsSync(model)) throw new Error('Download the model first.');
+      const wav = await voiceWav(args.project, args.includeMusic, dir);
+      const outBase = path.join(dir, 'out');
+      const r = await runTracked(
+        bin,
+        ['-m', model, '-f', wav, '-l', args.language || 'auto', '-ojf', '-of', outBase, '-pp', '-t', String(Math.max(1, Math.min(8, os.cpus().length - 1)))],
+        (s) => {
+          const mm = [...s.matchAll(/progress\s*=\s*(\d+)%/g)].pop();
+          if (mm) onProgress(Number(mm[1]) / 100);
+        },
+      );
+      if (r.code !== 0 || !fs.existsSync(`${outBase}.json`)) throw new Error(`Recognition failed: ${r.stderr.trim().split('\n').pop()}`);
+      words = parseWhisperJson(JSON.parse(fs.readFileSync(`${outBase}.json`, 'utf8')));
+    }
+    onProgress(1);
+    return buildLines(words);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}

@@ -20,7 +20,7 @@ export function measureText(s: TextStyle): { w: number; h: number; lines: string
  * Rasterise a text style centred on a transparent canvas, `k` output px per canvas px.
  * `reveal` (0..1) shows that fraction of characters, keeping the full layout (typewriter).
  */
-export function rasterText(s: TextStyle, reveal: number, k: number, target?: HTMLCanvasElement): HTMLCanvasElement {
+export function rasterText(s: TextStyle, reveal: number, k: number, target?: HTMLCanvasElement, activeWord = -1): HTMLCanvasElement {
   const m = measureText(s);
   const c = target ?? document.createElement('canvas');
   c.width = Math.max(2, Math.ceil(m.w * k) + 4);
@@ -45,6 +45,7 @@ export function rasterText(s: TextStyle, reveal: number, k: number, target?: HTM
   }
   const total = m.lines.reduce((n, l) => n + l.length, 0);
   let budget = reveal >= 1 ? Number.POSITIVE_INFINITY : Math.floor(reveal * total);
+  let wordBase = 0;
   m.lines.forEach((full, i) => {
     if (budget <= 0) return;
     const line = full.slice(0, budget);
@@ -73,6 +74,28 @@ export function rasterText(s: TextStyle, reveal: number, k: number, target?: HTM
     ctx.fillStyle = s.color;
     ctx.fillText(line, x, y);
     ctx.shadowColor = 'transparent';
+    // caption highlight: repaint the word being spoken in the highlight colour
+    if (s.highlight && activeWord >= 0) {
+      const words = line.split(/(\s+)/);
+      let idx = wordBase;
+      let prefix = '';
+      const lineW = ctx.measureText(line).width;
+      const left = s.align === 'center' ? x - lineW / 2 : s.align === 'right' ? x - lineW : x;
+      for (const part of words) {
+        if (part.trim()) {
+          if (idx === activeWord) {
+            ctx.textAlign = 'left';
+            const wx = left + ctx.measureText(prefix).width;
+            if (s.strokeWidth > 0) ctx.strokeText(part, wx, y);
+            ctx.fillStyle = s.highlight;
+            ctx.fillText(part, wx, y);
+          }
+          idx++;
+        }
+        prefix += part;
+      }
+    }
+    wordBase += line.split(/\s+/).filter(Boolean).length;
     ctx.textAlign = s.align;
   });
   ctx.restore();

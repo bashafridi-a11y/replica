@@ -4,3 +4,4 @@ dist-electron
 test-results
 playwright-report
 tests/.out
+public/mediapipe

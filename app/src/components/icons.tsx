@@ -50,3 +50,5 @@ export const IconSparkle = I(<><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-
 export const IconFilter = I(<><circle cx="9" cy="10" r="5" /><circle cx="15" cy="10" r="5" /><circle cx="12" cy="15" r="5" /></>);
 export const IconSnow = I(<><path d="M12 2v20M4 6l16 12M20 6 4 18" /></>);
 export const IconMarker = I(<><path d="M6 3h12v12l-6 5-6-5z" /></>);
+export const IconCaptions = I(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 11h4M13 11h4M7 15h7" /></>);
+export const IconSticker = I(<><path d="M5 3h10l6 6v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /><path d="M15 3v6h6" /><circle cx="9" cy="12" r="1" /><path d="M8 16c2 2 5 2 7 0" /></>);

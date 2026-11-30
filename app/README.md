@@ -13,6 +13,12 @@ A desktop video editor.
   - auto-ducking, beat detection and markers
   - 4K / 60 fps / HEVC export with hardware encoders
   - version history, and a settings screen
+- **Phase 3:** AI and templates.
+  - auto-captions (Whisper or a basic offline engine), with a caption editor, 6 styles, spoken-word highlight and SRT import/export
+  - voice-overs from the computer's own voices
+  - background removal and auto reframe (MediaPipe)
+  - templates, both built-in and saved from your own edits
+  - stickers, GIF and audio-only export, and platform presets
 The plan is in `../replica/` (`recon.md`, `architecture.md`, `features.csv`).
 
 ## Run it
@@ -52,6 +58,9 @@ That runs the end-to-end tests, which drive the real Electron app (on macOS or W
 | `shared/frame.ts` | `describeFrame()`: what to draw at time t, used by both preview and export |
 | `shared/audio.ts` | builds the ffmpeg audio mix (speed, volume keyframes, fades) |
 | `shared/looks.ts` | filters, effects, transitions, blend modes, .cube parser |
+| `shared/captions.ts` | engine output parsing, caption lines, SRT, caption styles |
+| `shared/templates.ts` | built-in templates, applying a template, saving a project as one |
+| `electron/asr.ts`, `tts.ts`, `matte.ts` | speech to text, text to speech, background-removal mattes |
 | `src/lib/gl/` | the WebGL2 compositor and its shaders, the one renderer for preview and export |
 | `electron/` | main process: project storage (atomic saves and version history), media jobs (probe, filmstrip, waveform, proxy, reverse/stabilise/denoise), `media://` range server, frame exporter |
 | `src/` | React UI: home, editor, preview engine (`lib/engine.ts`), timeline, inspector, export runner |
@@ -59,6 +68,10 @@ That runs the end-to-end tests, which drive the real Electron app (on macOS or W
 ## Keyboard
 
 Space plays or pauses. S or Ctrl+B splits. Delete removes. Ctrl+Z undoes and Ctrl+Shift+Z redoes. Ctrl+C, X, V and D copy, cut, paste and duplicate. ←/→ steps a frame (add Shift for a second). Home and End jump to the start and end. N toggles snapping. Ctrl +/− zooms the timeline, as does Ctrl+wheel. Ctrl+E opens export. M adds or removes a marker.
+
+## Speech engines
+
+Captions need `whisper-cli` (whisper.cpp) or `pocketsphinx` next to the app (`resources/bin`) or on your PATH. You can also point at them with `WHISPER_CLI`, `POCKETSPHINX` and `POCKETSPHINX_MODEL`. Whisper models download from inside the app the first time you use them.
 
 ## Before selling it
 

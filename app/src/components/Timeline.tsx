@@ -409,7 +409,7 @@ function Ghost({ drag, project, rows, pxPerMs }: { drag: NonNullable<DragState>;
 function TrackHeader({ row }: { row: Row }) {
   const t = row.track;
   const toggle = (k: 'locked' | 'muted' | 'hidden') => useStore.getState().commit((p) => ({ ...p, tracks: p.tracks.map((x) => (x.id === t.id ? { ...x, [k]: !x[k] } : x)) }));
-  const label = t.kind === 'main' ? 'Main' : t.kind === 'video' ? 'Overlay' : t.kind === 'text' ? 'Text' : t.kind === 'effect' ? 'Effects' : 'Audio';
+  const label = t.kind === 'main' ? 'Main' : t.kind === 'video' ? 'Overlay' : t.captions ? 'Captions' : t.kind === 'text' ? 'Text' : t.kind === 'effect' ? 'Effects' : 'Audio';
   return (
     <div className="track-head" style={{ position: 'absolute', top: row.top, height: row.h, left: 0, right: 0, margin: 0 }}>
       <span className="label">{label}</span>

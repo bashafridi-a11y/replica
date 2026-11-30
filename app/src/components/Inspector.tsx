@@ -1,9 +1,11 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { animLabel, applyProp, COMBO_ANIMS, IN_ANIMS, keyframeNear, propAt, SPEED_CURVES, toggleKeyframe } from '../../shared/anim';
 import { BLEND_MODES, EFFECTS, FILTERS, NEUTRAL, TRANSITIONS } from '../../shared/looks';
 import { assetOf, findClip, maxTransition, nextOnMain, setSpeed, updateClip } from '../../shared/timeline';
 import { AnimType, ASPECTS, BlendMode, Clip, ColorAdjust, KeyProp, Mask, Project, Speed, TextStyle } from '../../shared/types';
 import * as A from '../lib/actions';
+import { api } from '../lib/api';
+import { makeMatte } from '../lib/segment';
 import { FONTS } from '../lib/fonts';
 import { ratioLabel, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -212,7 +214,11 @@ function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKi
         ))}
       </div>
 
+      {active === 'text' && clip.text && p.tracks.find((tr) => tr.clips.some((c) => c.id === clip.id))?.captions && (
+        <div className="insp-section note">This line is part of the captions. Change the style of every line from the Captions panel on the left.</div>
+      )}
       {active === 'text' && clip.text && <TextSection text={clip.text} commit={commit} edit={edit} />}
+      {active === 'text' && clip.text && <VoiceOverSection clipId={clip.id} />}
 
       {active === 'video' && hasVisual && (
         <>
@@ -245,6 +251,7 @@ function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKi
           )}
           <MaskSection clip={clip} commit={commit} edit={edit} />
           {!isText && <ChromaSection clip={clip} commit={commit} edit={edit} />}
+          {isVideo && asset && <RemoveBgSection p={p} clip={clip} />}
           {isVideo && (
             <Section title="Stabilize">
               <label className="check"><input type="checkbox" checked={!!clip.stabilize} onChange={(e) => A.setVariantFlag('stabilized', e.target.checked)} data-testid="stabilize" /> Smooth out shaky footage</label>
@@ -559,6 +566,96 @@ function TextSection({ text, commit, edit }: { text: TextStyle; commit: Commit; 
         <label>Shadow</label>
         <input type="checkbox" checked={text.shadow} onChange={(e) => set({ shadow: e.target.checked })} aria-label="Shadow" />
       </div>
+    </Section>
+  );
+}
+
+let voiceCache: Promise<{ id: string; name: string; lang: string }[]> | null = null;
+
+function VoiceOverSection({ clipId }: { clipId: string }) {
+  const [voices, setVoices] = useState<{ id: string; name: string; lang: string }[] | null>(null);
+  const [voice, setVoice] = useState('');
+  const [rate, setRate] = useState(1);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    voiceCache ??= api.ttsVoices().catch(() => []);
+    void voiceCache.then((v) => {
+      setVoices(v);
+      setVoice((cur) => cur || (v.find((x) => /^en/i.test(x.lang)) ?? v[0])?.id || '');
+    });
+  }, []);
+  return (
+    <Section title="Voice-over">
+      {voices && voices.length === 0 ? (
+        <div className="note">No voices found on this computer.</div>
+      ) : (
+        <>
+          <div className="field wide">
+            <label>Voice</label>
+            <select value={voice} onChange={(e) => setVoice(e.target.value)} data-testid="tts-voice">
+              {voices?.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label>Speed</label>
+            <input type="range" min={50} max={200} value={rate * 100} onChange={(e) => setRate(Number(e.target.value) / 100)} />
+            <span className="note">{rate.toFixed(2)}x</span>
+          </div>
+          <button className="btn" disabled={busy || !voices} onClick={async () => { setBusy(true); await A.makeVoiceOver(clipId, voice, rate); setBusy(false); }} data-testid="tts-make">
+            {busy ? 'Speaking…' : 'Read this text aloud'}
+          </button>
+          <div className="note">Uses your computer's built-in voices.</div>
+        </>
+      )}
+    </Section>
+  );
+}
+
+function RemoveBgSection({ p, clip }: { p: Project; clip: Clip }) {
+  const asset = assetOf(p, clip)!;
+  const [job, setJob] = useState<{ p: number } | null>(null);
+  const cancelRef = useRef(false);
+  const [err, setErr] = useState<string | null>(null);
+  const has = !!asset.variants?.matte;
+  const coverNeeded = Math.abs(asset.width / asset.height - p.canvas.width / p.canvas.height) > 0.05;
+  const toggle = async (on: boolean) => {
+    setErr(null);
+    if (!on) return useStore.getState().commit((pp) => updateClip(pp, clip.id, (c) => { delete c.removeBg; }));
+    if (!has) {
+      cancelRef.current = false;
+      setJob({ p: 0 });
+      try {
+        const next = await makeMatte(p.id, asset, (x) => setJob({ p: x }), () => cancelRef.current);
+        useStore.getState().patchAsset(next);
+      } catch (e) {
+        setJob(null);
+        if ((e as Error).message !== 'cancelled') setErr(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+        return;
+      }
+      setJob(null);
+    }
+    useStore.getState().commit((pp) => updateClip(pp, clip.id, (c) => { c.removeBg = true; }));
+  };
+  return (
+    <Section title="Remove background">
+      <label className="check">
+        <input type="checkbox" checked={!!clip.removeBg} disabled={!!job} onChange={(e) => void toggle(e.target.checked)} data-testid="remove-bg" />
+        Cut out the person
+      </label>
+      {job && (
+        <>
+          <div className="progress"><div style={{ width: `${Math.round(job.p * 100)}%` }} /></div>
+          <div className="note">Finding the person in every frame… {Math.round(job.p * 100)}%</div>
+          <button className="btn" onClick={() => (cancelRef.current = true)}>Cancel</button>
+        </>
+      )}
+      {clip.removeBg && clip.stabilize && <div className="note">Background removal is paused while Stabilize is on.</div>}
+      {err && <div className="error-box">{err}</div>}
+      {coverNeeded && (
+        <button className="btn" style={{ marginTop: 8 }} onClick={() => void A.autoReframe(clip.id)} data-testid="auto-reframe" title="Fill the frame and follow the person">
+          Auto reframe for {p.canvas.width > p.canvas.height ? 'landscape' : p.canvas.width === p.canvas.height ? 'square' : 'vertical'}
+        </button>
+      )}
     </Section>
   );
 }

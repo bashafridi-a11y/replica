@@ -11,11 +11,11 @@ import { describeFrame, frameLayers, LayerDesc, sourceKey } from '../shared/fram
 import { exportSize } from '../shared/layout';
 import { findClip, projectDuration, uid } from '../shared/timeline';
 import type { EncoderInfo, ExportSettings, FrameLayer, Project } from '../shared/types';
-import { FFMPEG, run } from './ffmpeg';
+import { FFMPEG, FFPROBE, run } from './ffmpeg';
 import { decodeMatrix } from './media';
 
 /** Sequential decoder of one file from a start time, at a fixed rate and size. */
-class FrameReader {
+export class FrameReader {
   private proc: ChildProcess;
   private chunks: Buffer[] = [];
   private bytes = 0;
@@ -106,6 +106,19 @@ interface Job {
 
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
+const sizeCache = new Map<string, { w: number; h: number; fps: number }>();
+async function videoSize(file: string) {
+  let s = sizeCache.get(file);
+  if (!s) {
+    const r = await run(FFPROBE(), ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height,r_frame_rate', '-of', 'csv=p=0', file]);
+    const [w, h, fr] = r.stdout.toString().trim().split(',');
+    const [a, b] = fr.split('/').map(Number);
+    s = { w: Number(w), h: Number(h), fps: Math.max(1, Math.round(a / (b || 1))) };
+    sizeCache.set(file, s);
+  }
+  return s;
+}
+
 // ---------- encoders ----------
 
 const HW: Record<string, { h264: string[]; hevc: string[] }> = {
@@ -164,12 +177,44 @@ export class Exporter {
     const ar = await run(FFMPEG(), ap.args);
     if (ar.code !== 0) throw new Error(`Audio render failed: ${ar.stderr.trim().split('\n').slice(-2).join(' ')}`);
 
+    const fmt = settings.format ?? 'mp4';
+    const ext = path.extname(args.outPath) || (fmt === 'gif' ? '.gif' : fmt === 'audio' ? '.m4a' : '.mp4');
+    const tmpOutFor = path.join(path.dirname(args.outPath), `.${path.basename(args.outPath, ext)}.part${ext}`);
+    if (fmt === 'audio') {
+      // audio only: no frames to render, just encode the mix
+      const proc = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', wav, '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', tmpOutFor], { windowsHide: true });
+      const job: Job = {
+        id, project, fps: settings.fps, frames: 0, w, h, k: 1, outPath: args.outPath, tmpOut: tmpOutFor, dir, enc: proc, encErr: '',
+        encDone: new Promise((r) => proc.on('close', (c) => r(c ?? -1))), readers: new Map(), images: new Map(), failed: null,
+      };
+      proc.stderr!.on('data', (d: Buffer) => (job.encErr = (job.encErr + d.toString()).slice(-4000)));
+      this.jobs.set(id, job);
+      return { jobId: id, frames: 0, width: 0, height: 0, encoder: 'aac' };
+    }
+    if (fmt === 'gif') {
+      const gfps = Math.min(settings.fps, 15);
+      const proc = spawn(
+        FFMPEG(),
+        ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(settings.fps), '-i', 'pipe:0',
+          '-vf', `vflip,fps=${gfps},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`, '-loop', '0', tmpOutFor],
+        { windowsHide: true },
+      );
+      const job: Job = {
+        id, project, fps: settings.fps, frames, w, h, k: w / project.canvas.width, outPath: args.outPath, tmpOut: tmpOutFor, dir, enc: proc, encErr: '',
+        encDone: new Promise((r) => proc.on('close', (c) => r(c ?? -1))), readers: new Map(), images: new Map(), failed: null,
+      };
+      proc.stderr!.on('data', (d: Buffer) => (job.encErr = (job.encErr + d.toString()).slice(-4000)));
+      proc.stdin!.on('error', () => {});
+      this.jobs.set(id, job);
+      return { jobId: id, frames, width: w, height: h, encoder: 'gif' };
+    }
+
     // 2. encoder fed with raw RGBA on stdin (rows arrive bottom-up from WebGL: vflip)
     const encs = await detectEncoders();
     const list = encs[settings.codec];
     if (!list.length) throw new Error(`No ${settings.codec.toUpperCase()} encoder available`);
     const enc = settings.hardware ? list[0] : list[list.length - 1];
-    const tmpOut = path.join(path.dirname(args.outPath), `.${path.basename(args.outPath, '.mp4')}.part.mp4`);
+    const tmpOut = tmpOutFor;
     const proc = spawn(
       FFMPEG(),
       ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(settings.fps), '-i', 'pipe:0',
@@ -237,6 +282,18 @@ export class Exporter {
       }
       const data = await reader.frameAt(ms);
       if (data) out[key] = { w: size.w, h: size.h, data };
+      if (l.matte) {
+        const mkey = `matte|${l.clipId}|${l.matte.file}`;
+        let mr = job.readers.get(mkey);
+        if (!mr || !mr.canServe(l.matte.ms)) {
+          mr?.close();
+          const dims = await videoSize(l.matte.file);
+          mr = new FrameReader(l.matte.file, Math.max(0, l.matte.ms - 1), dims.fps, dims.w, dims.h);
+          job.readers.set(mkey, mr);
+        }
+        const md = await mr.frameAt(l.matte.ms);
+        if (md) out[mkey] = { w: mr.w, h: mr.h, data: md };
+      }
     }
     // readers of clips that ended
     if (n % 30 === 0) {

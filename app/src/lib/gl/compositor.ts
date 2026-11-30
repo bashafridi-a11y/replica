@@ -16,7 +16,9 @@ export type MediaSource = TexImageSource | RawFrame;
 const isRaw = (s: MediaSource): s is RawFrame => (s as RawFrame).data instanceof Uint8Array && typeof (s as RawFrame).w === 'number';
 export interface Sources {
   media(l: LayerDesc): MediaSource | null;
+  matte?(l: LayerDesc): MediaSource | null;
 }
+export const matteKey = (l: LayerDesc) => `matte|${l.clipId}|${l.matte?.file}`;
 
 const BLEND_IDX: Record<BlendMode, number> = { normal: 0, multiply: 1, screen: 2, overlay: 3, darken: 4, lighten: 5, add: 6, difference: 7, softLight: 8 };
 const TRANS_IDX: Record<TransitionType, number> = {
@@ -80,8 +82,11 @@ export class Compositor {
     this.dummyLut = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_3D, this.dummyLut);
     gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA, 1, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+    this.blank = this.newTex(0, 0);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
   }
   private dummyLut: WebGLTexture;
+  private blank: WebGLTexture;
 
   private program(vs: string, fs: string): Prog {
     const gl = this.gl;
@@ -175,9 +180,9 @@ export class Compositor {
 
   // ---------- sources ----------
 
-  private uploadMedia(l: LayerDesc, src: MediaSource | null): Tex | null {
+  private uploadMedia(l: LayerDesc, src: MediaSource | null, keyOverride?: string): Tex | null {
     const gl = this.gl;
-    const key = sourceKey(l);
+    const key = keyOverride ?? sourceKey(l);
     let t = this.media.get(key);
     if (!src) return t ?? null; // not ready: keep showing the last frame of this source
     if (!t) {
@@ -209,10 +214,10 @@ export class Compositor {
     const shown = l.reveal >= 1 ? chars : Math.floor(l.reveal * chars);
     // rasterise near the displayed size, bucketed so animated scale doesn't re-raster every frame
     const rk = Math.min(4, Math.max(0.25, this.k * 2 ** Math.ceil(Math.log2(Math.max(0.05, l.scale)))));
-    const key = `${JSON.stringify(style)}|${shown}|${rk}`;
+    const key = `${JSON.stringify(style)}|${shown}|${rk}|${l.activeWord ?? -1}`;
     let t = this.texts.get(key);
     if (!t) {
-      const c = rasterText(style, l.reveal, rk, this.textCanvas);
+      const c = rasterText(style, l.reveal, rk, this.textCanvas, l.activeWord ?? -1);
       const gl = this.gl;
       const tex = this.newTex(0, 0);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -325,6 +330,9 @@ export class Compositor {
       gl.uniform3f(u('uKey'), r, g, b);
       gl.uniform3f(u('uChromaP'), l.chroma.similarity, l.chroma.smoothness, l.chroma.spill);
     }
+    const matte = l.matte && sources.matte ? this.uploadMedia(l, sources.matte(l), matteKey(l)) : null;
+    gl.uniform1i(u('uHasMatte'), matte ? 1 : 0);
+    this.bindTex(2, matte ? matte.tex : this.blank, u('uMatte'));
     const m = l.mask;
     gl.uniform1i(u('uMaskShape'), m ? MASK_IDX[m.shape] : 0);
     if (m) {

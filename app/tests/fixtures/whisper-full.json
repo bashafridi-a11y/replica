@@ -1,0 +1,37 @@
+{
+  "systeminfo": "AVX = 1 | NEON = 0",
+  "model": { "type": "base", "multilingual": true },
+  "params": { "model": "models/ggml-base.bin", "language": "en", "translate": false },
+  "result": { "language": "en" },
+  "transcription": [
+    {
+      "timestamps": { "from": "00:00:00,000", "to": "00:00:02,400" },
+      "offsets": { "from": 0, "to": 2400 },
+      "text": " Hello world, this is a test.",
+      "tokens": [
+        { "text": "[_BEG_]", "timestamps": { "from": "00:00:00,000", "to": "00:00:00,000" }, "offsets": { "from": 0, "to": 0 }, "id": 50364, "p": 0.98, "t_dtw": -1 },
+        { "text": " Hello", "timestamps": { "from": "00:00:00,300", "to": "00:00:00,700" }, "offsets": { "from": 300, "to": 700 }, "id": 2425, "p": 0.97, "t_dtw": -1 },
+        { "text": " world", "timestamps": { "from": "00:00:00,700", "to": "00:00:01,100" }, "offsets": { "from": 700, "to": 1100 }, "id": 1002, "p": 0.95, "t_dtw": -1 },
+        { "text": ",", "timestamps": { "from": "00:00:01,100", "to": "00:00:01,150" }, "offsets": { "from": 1100, "to": 1150 }, "id": 11, "p": 0.9, "t_dtw": -1 },
+        { "text": " this", "timestamps": { "from": "00:00:01,300", "to": "00:00:01,500" }, "offsets": { "from": 1300, "to": 1500 }, "id": 341, "p": 0.99, "t_dtw": -1 },
+        { "text": " is", "timestamps": { "from": "00:00:01,500", "to": "00:00:01,650" }, "offsets": { "from": 1500, "to": 1650 }, "id": 307, "p": 0.99, "t_dtw": -1 },
+        { "text": " a", "timestamps": { "from": "00:00:01,650", "to": "00:00:01,750" }, "offsets": { "from": 1650, "to": 1750 }, "id": 257, "p": 0.99, "t_dtw": -1 },
+        { "text": " te", "timestamps": { "from": "00:00:01,750", "to": "00:00:01,950" }, "offsets": { "from": 1750, "to": 1950 }, "id": 535, "p": 0.9, "t_dtw": -1 },
+        { "text": "st", "timestamps": { "from": "00:00:01,950", "to": "00:00:02,200" }, "offsets": { "from": 1950, "to": 2200 }, "id": 372, "p": 0.9, "t_dtw": -1 },
+        { "text": ".", "timestamps": { "from": "00:00:02,200", "to": "00:00:02,300" }, "offsets": { "from": 2200, "to": 2300 }, "id": 13, "p": 0.97, "t_dtw": -1 },
+        { "text": "[_TT_120]", "timestamps": { "from": "00:00:02,400", "to": "00:00:02,400" }, "offsets": { "from": 2400, "to": 2400 }, "id": 50484, "p": 0.5, "t_dtw": -1 }
+      ]
+    },
+    {
+      "timestamps": { "from": "00:00:03,500", "to": "00:00:05,000" },
+      "offsets": { "from": 3500, "to": 5000 },
+      "text": " Captions work offline.",
+      "tokens": [
+        { "text": " Captions", "timestamps": { "from": "00:00:03,500", "to": "00:00:04,000" }, "offsets": { "from": 3500, "to": 4000 }, "id": 1, "p": 0.9, "t_dtw": -1 },
+        { "text": " work", "timestamps": { "from": "00:00:04,000", "to": "00:00:04,300" }, "offsets": { "from": 4000, "to": 4300 }, "id": 2, "p": 0.9, "t_dtw": -1 },
+        { "text": " offline", "timestamps": { "from": "00:00:04,300", "to": "00:00:04,900" }, "offsets": { "from": 4300, "to": 4900 }, "id": 3, "p": 0.9, "t_dtw": -1 },
+        { "text": ".", "timestamps": { "from": "00:00:04,900", "to": "00:00:05,000" }, "offsets": { "from": 4900, "to": 5000 }, "id": 13, "p": 0.9, "t_dtw": -1 }
+      ]
+    }
+  ]
+}

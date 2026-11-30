@@ -11,6 +11,17 @@ const MBPS: Record<number, number> = { 480: 2, 720: 4.5, 1080: 9, 1440: 16, 2160
 const Q = { low: 0.6, recommended: 1, high: 1.7 };
 const isSoftware = (e: string) => e === 'libx264' || e === 'libx265';
 
+/** One-click settings for where the video is going. Aspect ratio comes from the project. */
+const PRESETS: { id: string; name: string; aspect: 'vertical' | 'landscape' | 'square' | 'portrait' | 'any'; s: Partial<ExportSettings> }[] = [
+  { id: 'tiktok', name: 'TikTok / Reels / Shorts', aspect: 'vertical', s: { format: 'mp4', height: 1080, fps: 30, codec: 'h264', quality: 'high' } },
+  { id: 'youtube', name: 'YouTube 1080p', aspect: 'landscape', s: { format: 'mp4', height: 1080, fps: 30, codec: 'h264', quality: 'high' } },
+  { id: 'youtube4k', name: 'YouTube 4K', aspect: 'landscape', s: { format: 'mp4', height: 2160, fps: 30, codec: 'h264', quality: 'high' } },
+  { id: 'insta', name: 'Instagram post', aspect: 'portrait', s: { format: 'mp4', height: 1080, fps: 30, codec: 'h264', quality: 'recommended' } },
+  { id: 'gif', name: 'GIF for chat', aspect: 'any', s: { format: 'gif', height: 480, fps: 30 } },
+  { id: 'podcast', name: 'Audio only', aspect: 'any', s: { format: 'audio' } },
+];
+const aspectOf = (w: number, h: number) => (Math.abs(w - h) < 2 ? 'square' : w > h ? 'landscape' : w / h > 0.7 ? 'portrait' : 'vertical');
+
 type State = { kind: 'idle' } | { kind: 'running'; progress: number; encoder: string; fps: number } | { kind: 'done'; outPath: string; encoder: string } | { kind: 'error'; msg: string };
 
 export function ExportDialog({ onClose }: { onClose: () => void }) {
@@ -22,7 +33,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     quality: 'recommended',
     codec: 'h264',
     hardware: true,
+    format: 'mp4',
   });
+  const [preset, setPreset] = useState('');
   const [state, setState] = useState<State>({ kind: 'idle' });
   const handle = useRef({ cancelled: false });
 
@@ -41,7 +54,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const hevcOk = (encoders?.hevc.length ?? 1) > 0;
 
   const start = async () => {
-    const outPath = await api.pickExport(project.name);
+    const fmt = settings.format ?? 'mp4';
+    const outPath = await api.pickExport(project.name, fmt === 'gif' ? 'gif' : fmt === 'audio' ? 'm4a' : 'mp4');
     if (!outPath) return;
     handle.current = { cancelled: false };
     const go = async (s: ExportSettings): Promise<void> => {
@@ -90,9 +104,29 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
           </>
         ) : (
           <>
+            <div className="row">
+              <label>Made for</label>
+              <select value={preset} disabled={running} data-testid="export-preset" onChange={(e) => {
+                setPreset(e.target.value);
+                const pr = PRESETS.find((x) => x.id === e.target.value);
+                if (pr) setSettings({ ...settings, ...pr.s, hardware: settings.hardware });
+              }}>
+                <option value="">Custom</option>
+                {PRESETS.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select>
+              {(() => {
+                const pr = PRESETS.find((x) => x.id === preset);
+                const a = aspectOf(project.canvas.width, project.canvas.height);
+                return pr && pr.aspect !== 'any' && pr.aspect !== a ? <div className="note" style={{ color: 'var(--warning)' }}>This project is {a}; {pr.name} expects {pr.aspect}. Change the canvas in Project settings to fit.</div> : null;
+              })()}
+            </div>
+            <div className="row"><label>Format</label>{seg('format', ['mp4', 'gif', 'audio'] as const, (f) => (f === 'mp4' ? 'MP4 video' : f === 'gif' ? 'GIF' : 'Audio only'))}</div>
+            {settings.format !== 'audio' && <>
             <div className="row"><label>Resolution</label>{seg('height', [480, 720, 1080, 1440, 2160] as const, (h) => (h === 2160 ? '4K' : h === 1440 ? '2K' : `${h}p`))}</div>
             <div className="row"><label>Frame rate</label>{seg('fps', [24, 25, 30, 50, 60] as const, String)}</div>
             <div className="row"><label>Quality</label>{seg('quality', ['low', 'recommended', 'high'] as const, (q) => q[0].toUpperCase() + q.slice(1))}</div>
+            </>}
+            {(settings.format ?? 'mp4') === 'mp4' && <>
             <div className="row"><label>Codec</label>{seg('codec', ['h264', 'hevc'] as const, (c) => (c === 'h264' ? 'H.264' : 'HEVC (H.265)'), (c) => c === 'hevc' && !hevcOk)}</div>
             <div className="row">
               <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -100,7 +134,10 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
                 Hardware encoding {encoders ? (hw.length ? `(${hw[0]})` : '(none found, will use software)') : ''}
               </label>
             </div>
-            <div className="note">MP4 · {out.w}×{out.h} · about {estMB < 1 ? '<1' : Math.round(estMB)} MB · no watermark</div>
+            </>}
+            <div className="note">
+              {settings.format === 'audio' ? 'AAC audio (.m4a) of the whole mix' : settings.format === 'gif' ? `GIF · ${out.w}×${out.h} · up to 15 fps, loops` : `MP4 · ${out.w}×${out.h} · about ${estMB < 1 ? '<1' : Math.round(estMB)} MB`} · no watermark
+            </div>
             {offline.length > 0 && <div className="error-box" style={{ marginTop: 12 }}>Missing media: {offline.map((a) => a.name).join(', ')}. Relink it from the Media panel to export.</div>}
             {pendingVariants.length > 0 && <div className="note" style={{ marginTop: 8 }}>Still processing reverse/stabilise/denoise for {pendingVariants.map((a) => a.name).join(', ')}…</div>}
             {dur === 0 && <div className="note" style={{ marginTop: 8 }}>Add something to the timeline first.</div>}

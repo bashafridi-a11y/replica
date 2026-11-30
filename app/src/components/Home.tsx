@@ -5,12 +5,14 @@ import { ratioLabel, relDate, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
 import { IconEdit, IconFolder, IconPlus, IconRotate, IconTrash } from './icons';
 import { SettingsDialog } from './SettingsDialog';
+import { TemplatesView } from './Templates';
 
 export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [settings, setSettings] = useState(false);
   const [versions, setVersions] = useState<ProjectSummary | null>(null);
+  const [view, setView] = useState<'projects' | 'templates'>('projects');
   const toast = useStore((s) => s.toast);
 
   const refresh = () => api.listProjects().then(setProjects).catch((e) => toast(String(e), 'error'));
@@ -36,10 +38,18 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
     <div className="home">
       <aside className="home-side">
         <div className="brand"><span className="brand-mark" />Reelwright</div>
-        <div className="side-item active"><IconFolder /> Projects</div>
+        <button className={`side-item ${view === 'projects' ? 'active' : ''}`} style={{ border: 'none', cursor: 'pointer', textAlign: 'left', background: view === 'projects' ? undefined : 'none' }} onClick={() => setView('projects')}><IconFolder /> Projects</button>
+        <button className={`side-item ${view === 'templates' ? 'active' : ''}`} style={{ border: 'none', cursor: 'pointer', textAlign: 'left', background: view === 'templates' ? undefined : 'none' }} onClick={() => setView('templates')} data-testid="nav-templates">▦ Templates</button>
         <button className="side-item" style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', marginTop: 'auto' }} onClick={() => setSettings(true)} data-testid="settings">⚙ Settings</button>
       </aside>
       <main className="home-main">
+        {view === 'templates' ? (
+          <>
+            <div className="hero"><h1>Templates</h1></div>
+            <TemplatesView onOpen={onOpen} />
+          </>
+        ) : (
+        <>
         <div className="hero">
           <h1>Projects</h1>
           <button className="btn primary lg" onClick={() => setCreating(true)} data-testid="new-project">
@@ -90,6 +100,8 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
               </div>
             ))}
           </div>
+        )}
+        </>
         )}
       </main>
       {creating && <NewProjectDialog onClose={() => setCreating(false)} onCreated={(id) => onOpen(id)} />}

@@ -121,9 +121,35 @@ Known limits:
 - Stabilise and reverse can't be combined on one clip.
 - Export decode is software ffmpeg.
 
-## Later
+## Phase 3 (built): captions, voice, cut-outs, templates
 
-- Phase 3: auto captions with whisper.cpp in a worker, an editable caption list, SRT export, background removal, TTS, templates.
+- **Captions.**
+  - `electron/asr.ts` runs a speech engine as a separate process on a 16 kHz mix of the voice tracks (music tracks are optional).
+  - **whisper.cpp** (`whisper-cli --output-json-full`) has tiny, base and small models in 99 languages. The model is downloaded once from the official whisper.cpp repository and checked for the ggml header and expected size.
+  - **pocketsphinx** (`pocketsphinx single`, English) is the offline fallback, and ships with its model.
+  - `shared/captions.ts` turns word timings into lines: breaks at sentence ends, pauses over 600 ms, 32 characters or 3.5 s. Lines never overlap.
+  - Captions live on a text track marked `captions`, with per-word timings, so the "highlight spoken word" style lights the current word in preview and export alike (`LayerDesc.activeWord`).
+  - SRT import and export.
+- **Text to speech** uses the operating system's own voices: macOS `say`, Windows System.Speech, Linux espeak-ng. Nothing to license. The text is passed through environment variables, never spliced into a script.
+- **Background removal.**
+  - The MediaPipe selfie segmenter (WebAssembly, Apache-2.0, a 250 KB model bundled in `resources/models`) runs in the renderer.
+  - Main streams decoded frames to it and encodes the returned masks into a `matte` variant video.
+  - Preview and export both multiply the layer alpha by the matte, so they match. Measured: the same pixel is identical in preview and export.
+- **Auto reframe** samples frames, finds the person's centre and writes `x` keyframes on a cover-scaled clip. It reuses the keyframe system, so playback and export need no extra code.
+- **Templates.**
+  - Four original built-in templates, plus "Save as template".
+  - Picture clips become `slot:N` placeholders; stickers, voice-overs and music are copied into the template.
+  - A split-screen slot fills its region by computing a cover crop.
+- **Extras:** 12 original SVG stickers, GIF export (palette generation, up to 15 fps), audio-only AAC export, and export presets per platform.
+- **Security:** production loads from a custom `app://bundle` protocol instead of `file://`. The CSP only adds `'wasm-unsafe-eval'` for WebAssembly, so no general eval is allowed.
+
+Not verified in the build container:
+- **The two speech engines were never run.** Compiling third-party code was not permitted there. Their output parsers are tested against recorded output in each engine's documented format, and the end-to-end test drives the full captions flow with a recorded-output engine (`REELWRIGHT_ASR_FIXTURE`).
+- **Background removal on real people.** The test footage has no person in it, so only the pipeline and parity are proven.
+
+Packaging must ship `whisper-cli`, `pocketsphinx` and its model in `resources/bin` and `resources/models`. CI should build them per platform.
+
+## Later
 - Accounts and payments for a Pro tier: Stripe Checkout plus a license key checked offline.
 - Cloud sync.
 

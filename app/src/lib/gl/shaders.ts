@@ -68,6 +68,9 @@ uniform float uLutSize, uLutAmt;
 uniform int uHasChroma;
 uniform vec3 uKey;
 uniform vec3 uChromaP; // similarity, smoothness, spill
+// background removal
+uniform int uHasMatte;
+uniform sampler2D uMatte;
 // mask
 uniform int uMaskShape; // 0 none, 1 linear, 2 mirror, 3 circle, 4 rect
 uniform vec4 uMaskA; // x, y, w, h (fractions of box)
@@ -129,6 +132,7 @@ void main() {
   }
   if (uHasAdjust == 1) col = adjust(col, uAdjA, uAdjB);
   if (uVignette > 0.0) col *= 1.0 - uVignette * smoothstep(0.25, 0.75, distance(vUV, vec2(0.5)) * 1.1);
+  if (uHasMatte == 1) alpha *= smoothstep(0.1, 0.9, texture(uMatte, suv).r);
   alpha *= maskAlpha() * uOpacity;
   outColor = vec4(clamp(col, 0.0, 1.0) * alpha, alpha);
 }

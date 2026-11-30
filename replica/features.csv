@@ -34,10 +34,10 @@ Keyframes on transform opacity and volume with easing,animation,should,yes,yes,F
 In/out/combo animations for clips and text,animation,should,yes,yes,S06
 Text animation presets,text,should,yes,yes,S08 own presets
 Text style presets,text,should,yes,yes,S08 own presets ; 8 original presets in the Text panel
-Auto captions from speech (on-device),captions,should,yes,no,S09 Whisper-class model
-Editable caption list with timing,captions,should,yes,no,S09
-Caption style presets and bulk styling,captions,should,yes,no,S09
-Export captions as SRT,captions,should,yes,no,
+Auto captions from speech (on-device),captions,should,yes,partial,"S09 Whisper-class model ; whisper.cpp (downloads model) + pocketsphinx engines integrated, parsers unit-tested on recorded output; engines not run end-to-end in the build container (compiling them was not permitted there)"
+Editable caption list with timing,captions,should,yes,yes,"S09 ; edit text, jump to line, split, merge, delete"
+Caption style presets and bulk styling,captions,should,yes,yes,"S09 ; 6 original presets, bulk size/position, spoken-word highlight"
+Export captions as SRT,captions,should,yes,yes,plus SRT import
 Speed normal (0.1x-100x),speed,should,yes,yes,S06
 Speed curves with presets,speed,should,yes,yes,S10
 Reverse and freeze frame,speed,should,yes,yes,F07
@@ -55,16 +55,16 @@ Beat marks on music,audio,should,yes,yes,F03
 Hardware-accelerated decode/encode with software fallback,export,should,yes,partial,F09 edge ; hw encode (videotoolbox/nvenc/qsv/amf/mf) detected by test-encode with automatic software fallback; preview decode is hardware via Chromium; export decode is software ffmpeg
 Crash recovery,projects,should,yes,yes,"F10 edge ; atomic saves + .bak fallback done, no autosave-history UI yet ; atomic saves + .bak + version history every 2 min with restore"
 Settings: cache location and clear proxy toggle hw accel,settings,should,yes,yes,"S13 ; hw encoding, proxies, default fps, cache size + clear (location fixed to app data)"
-Remove background (AI segmentation),ai,could,yes,no,S11 own model
-Text to speech,ai,could,yes,no,licensed TTS API
-Auto reframe to another aspect ratio,ai,could,yes,no,
+Remove background (AI segmentation),ai,could,yes,yes,S11 own model ; MediaPipe selfie segmenter (Apache-2.0) makes a matte variant; preview/export parity tested; quality on real people not tested in container
+Text to speech,ai,could,yes,yes,licensed TTS API ; computer's built-in voices: say / Windows SAPI / espeak-ng
+Auto reframe to another aspect ratio,ai,could,yes,yes,cover-scale + x keyframes following the person (segmentation centroid)
 Camera / object tracking,video,could,yes,no,source 12
 Picture-in-picture presets,video,could,yes,no,F05
-Stickers library,library,could,yes,no,own or open-licensed set
-Templates system with replaceable slots,templates,could,yes,no,S16 F11
+Stickers library,library,could,yes,yes,own or open-licensed set ; 12 original SVG stickers
+Templates system with replaceable slots,templates,could,yes,yes,S16 F11 ; 4 original built-in templates + save your own; split-screen regions
 Adjustment layer track,effects,could,yes,partial,effect track applies to everything below; no colour-adjust-only layer yet
-Export GIF and audio-only,export,could,yes,no,S12
-Export presets per platform (TikTok Reels Shorts YouTube),export,could,yes,no,
+Export GIF and audio-only,export,could,yes,yes,S12
+Export presets per platform (TikTok Reels Shorts YouTube),export,could,yes,yes,with aspect mismatch warning
 Shortcut presets (Premiere / Final Cut-style),settings,could,yes,no,S15
 Account sign-in and subscription,account,could,yes,no,S14 needed only to sell Pro
 Cloud project sync,account,could,yes,no,S14

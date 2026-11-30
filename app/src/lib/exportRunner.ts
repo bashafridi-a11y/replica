@@ -3,7 +3,7 @@ import { describeFrame, sourceKey } from '../../shared/frame';
 import type { ExportSettings, Project } from '../../shared/types';
 import { api } from './api';
 import { ensureFonts } from './fonts';
-import { Compositor } from './gl/compositor';
+import { Compositor, matteKey } from './gl/compositor';
 
 export interface ExportHandle {
   cancel(): void;
@@ -20,6 +20,11 @@ export async function runExport(
 ): Promise<{ outPath: string; encoder: string }> {
   await ensureFonts();
   const job = await api.exportBegin({ project, outPath, settings });
+  if (job.frames === 0) {
+    // audio only
+    onProgress(0.5, { encoder: job.encoder, fps: 0 });
+    return { outPath: await api.exportFinish(job.jobId), encoder: job.encoder };
+  }
   const canvas = document.createElement('canvas');
   const comp = new Compositor(canvas);
   try {
@@ -33,7 +38,7 @@ export async function runExport(
       const layers = await next;
       if (n + 1 < job.frames) next = api.exportFrame(job.jobId, n + 1); // decode ahead while we render
       const desc = describeFrame(project, (n * 1000) / settings.fps);
-      comp.render(desc, project, { media: (l) => layers[sourceKey(l)] ?? null }, false);
+      comp.render(desc, project, { media: (l) => layers[sourceKey(l)] ?? null, matte: (l) => layers[matteKey(l)] ?? null }, false);
       comp.readPixels(buf);
       await api.exportWrite(job.jobId, buf);
       if (n % 5 === 0) onProgress(n / job.frames, { encoder: job.encoder, fps: (n + 1) / ((performance.now() - t0) / 1000) });

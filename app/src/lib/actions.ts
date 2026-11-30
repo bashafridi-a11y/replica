@@ -1,4 +1,8 @@
 import { sourceTime } from '../../shared/anim';
+import { CAPTION_STYLES, captionStyle, lineToClip, parseSrt, toSrt, wordsFor } from '../../shared/captions';
+import { finalize, newTrack } from '../../shared/timeline';
+import type { CaptionLine } from '../../shared/types';
+import { subjectCenter } from './segment';
 import { assetOf, setTransition as setTransitionOp, updateClip, visibleAt } from '../../shared/timeline';
 import type { Clip, EffectType, Keyframe, TransitionType, VariantKind } from '../../shared/types';
 import { loadPeaks } from './peaks';
@@ -353,4 +357,188 @@ export async function importLut() {
   } catch (e) {
     S().toast((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
   }
+}
+
+// ---------- phase 3 ----------
+
+export const captionTrack = (p: Project) => p.tracks.find((t) => t.captions);
+
+/** Replace the caption track with these lines, all in one style. */
+export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: number) {
+  const p = P();
+  const preset = CAPTION_STYLES.find((s) => s.id === styleId) ?? CAPTION_STYLES[0];
+  const style = { ...captionStyle(preset.id) };
+  const y = (yFrac ?? preset.y) * p.canvas.height;
+  const clips = lines.map((l) => {
+    const c = lineToClip(l, style);
+    c.transform.y = Math.round(y);
+    return c;
+  });
+  S().commit((pp) => {
+    const tracks = pp.tracks.filter((t) => !t.captions);
+    const track = { ...newTrack('text'), captions: true, clips };
+    return finalize({ ...pp, tracks: [...tracks, track] });
+  });
+}
+
+function editCaptions(fn: (c: Clip) => void, coalesce?: string) {
+  S().commit((p) => {
+    const t = captionTrack(p);
+    if (!t) return p;
+    let out = p;
+    for (const c of t.clips) out = updateClip(out, c.id, fn);
+    return out;
+  }, undefined, coalesce);
+}
+
+export function applyCaptionStyle(styleId: string) {
+  const preset = CAPTION_STYLES.find((s) => s.id === styleId) ?? CAPTION_STYLES[0];
+  const st = captionStyle(preset.id);
+  const h = P().canvas.height;
+  editCaptions((c) => {
+    c.text = { ...st, content: c.text?.content ?? '' };
+    c.transform.y = Math.round(preset.y * h);
+  });
+}
+
+export function setCaptionY(frac: number) {
+  const h = P().canvas.height;
+  editCaptions((c) => { c.transform.y = Math.round(frac * h); }, 'caption-y');
+}
+
+export function setCaptionPatch(patch: Partial<TextStyle>) {
+  editCaptions((c) => { c.text = { ...c.text!, ...patch }; }, `caption-${Object.keys(patch).join()}`);
+}
+
+export function mergeCaptionWithNext(clipId: string) {
+  S().commit((p) => {
+    const t = captionTrack(p);
+    if (!t) return p;
+    const i = t.clips.findIndex((c) => c.id === clipId);
+    const a = t.clips[i];
+    const b = t.clips[i + 1];
+    if (!a || !b) return p;
+    const end = b.startMs + b.durationMs;
+    const wa = wordsFor(a);
+    const wb = wordsFor(b).map((w) => ({ ...w, t0: w.t0 + (b.startMs - a.startMs), t1: w.t1 + (b.startMs - a.startMs) }));
+    const merged = updateClip(p, a.id, (c) => {
+      c.durationMs = end - c.startMs;
+      c.text!.content = `${a.text!.content} ${b.text!.content}`.trim();
+      c.caption = { words: [...wa, ...wb] };
+    });
+    return deleteClips(merged, [b.id]);
+  });
+}
+
+/** Split a caption line in two at the word nearest its middle. */
+export function splitCaption(clipId: string) {
+  S().commit((p) => {
+    const hit = findClip(p, clipId);
+    if (!hit) return p;
+    const c = hit.clip;
+    const w = wordsFor(c);
+    if (w.length < 2) return p;
+    const k = Math.ceil(w.length / 2);
+    const cut = w[k].t0;
+    const right = baseClip({ kind: 'text', startMs: c.startMs + cut, durationMs: c.durationMs - cut, text: { ...c.text!, content: w.slice(k).map((x) => x.text).join(' ') }, transform: { ...c.transform } });
+    right.caption = { words: w.slice(k).map((x) => ({ ...x, t0: x.t0 - cut, t1: x.t1 - cut })) };
+    let out = updateClip(p, c.id, (cc) => {
+      cc.durationMs = cut;
+      cc.text!.content = w.slice(0, k).map((x) => x.text).join(' ');
+      cc.caption = { words: w.slice(0, k) };
+    });
+    out = structuredClone(out);
+    out.tracks.find((t) => t.id === hit.track.id)!.clips.push(right);
+    return finalize(out);
+  });
+}
+
+export async function exportSrt() {
+  const t = captionTrack(P());
+  if (!t?.clips.length) return S().toast('There are no captions to export');
+  const file = await api.saveText(P().name, 'srt', toSrt(t.clips));
+  if (file) S().toast(`Saved ${file}`, 'success');
+}
+
+export async function importSrt(styleId = 'classic') {
+  const text = await api.pickSrt();
+  if (!text) return;
+  try {
+    const lines = parseSrt(text).map((l) => ({ ...l, words: [] }));
+    setCaptionTrack(lines, styleId);
+    S().toast(`Imported ${lines.length} captions`, 'success');
+  } catch (e) {
+    S().toast((e as Error).message, 'error');
+  }
+}
+
+/** Speak a text clip with the computer's voice and put the audio under it. */
+export async function makeVoiceOver(clipId: string, voice: string, rate: number) {
+  const hit = findClip(P(), clipId);
+  if (!hit?.clip.text?.content.trim()) return S().toast('Type some text first');
+  try {
+    const a = await api.ttsSpeak({ projectId: P().id, text: hit.clip.text.content, voice, rate });
+    const clip = clipFromAsset(a);
+    S().commit((p) => placeClips(addAssets(p, [a]), [clip], hit.clip.startMs), [clip.id]);
+    S().toast('Voice-over added on an audio track', 'success');
+  } catch (e) {
+    S().toast((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
+  }
+}
+
+/** Point the canvas at the person: cover-scale the clip and keyframe its x to follow them. */
+export async function autoReframe(clipId: string) {
+  const p = P();
+  const hit = findClip(p, clipId);
+  const a = hit && assetOf(p, hit.clip);
+  if (!hit || !a || a.kind !== 'video') return S().toast('Select a video clip to reframe');
+  const c = hit.clip;
+  const fit = Math.min(p.canvas.width / a.width, p.canvas.height / a.height);
+  const cover = Math.max(p.canvas.width / a.width, p.canvas.height / a.height);
+  const scale = cover / fit;
+  const boxW = a.width * fit * scale;
+  const slack = Math.max(0, (boxW - p.canvas.width) / 2);
+  if (slack < 1) return S().toast('This clip already fills the frame sideways; nothing to reframe');
+  const step = Math.max(400, Math.min(1000, c.durationMs / 12));
+  const times: number[] = [];
+  for (let t = 0; t <= c.durationMs; t += step) times.push(t);
+  const frames = await api.sampleFrames(a, times.map((t) => sourceTime(c, t)), 256);
+  const xs: (number | null)[] = [];
+  for (const f of frames) xs.push((await subjectCenter(f))?.x ?? null);
+  const found = xs.filter((x): x is number => x !== null);
+  if (!found.length) return S().toast('No person found in this clip; it stays centred', 'info');
+  // fill gaps with the nearest detection, then smooth
+  const filled = xs.map((x, i) => x ?? found[Math.min(found.length - 1, Math.round((i / xs.length) * found.length))]);
+  const smooth = filled.map((_, i) => {
+    const w = filled.slice(Math.max(0, i - 1), i + 2);
+    return w.reduce((s, v) => s + v, 0) / w.length;
+  });
+  const kfs = smooth.map((fx, i) => ({ t: Math.round(times[i]), v: Math.round(Math.max(-slack, Math.min(slack, -(fx - 0.5) * boxW))), ease: 'easeInOut' as const }));
+  S().commit((pp) => updateClip(pp, c.id, (cc) => {
+    cc.transform.scale = scale;
+    cc.keyframes = { ...(cc.keyframes ?? {}), x: kfs };
+    delete cc.keyframes.scale;
+  }));
+  S().toast(`Reframed: follows the person across ${kfs.length} keyframes`, 'success');
+}
+
+/** Rasterise an SVG sticker to PNG and drop it on an overlay track at the playhead. */
+export async function addSticker(svg: string, name: string) {
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  c.getContext('2d')!.drawImage(img, 0, 0, 512, 512);
+  const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
+  const a = await api.saveImage(P().id, name, new Uint8Array(await blob.arrayBuffer()));
+  const clip = { ...clipFromAsset(a), durationMs: 3000 };
+  clip.transform.scale = 0.3;
+  S().commit((p) => placeClips(addAssets(p, [a]), [clip], S().playheadMs), [clip.id]);
+}
+
+export async function saveAsTemplate(name: string) {
+  await api.saveTemplate(P(), name);
+  S().toast(`Saved template "${name}"`, 'success');
 }

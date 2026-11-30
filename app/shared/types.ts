@@ -18,6 +18,7 @@ export interface MediaAsset {
   hasVideo: boolean;
   channels?: number;
   colorSpace?: string; // ffprobe color_space of the video stream ('unknown' when untagged)
+  generated?: 'sticker' | 'voice' | 'freeze'; // made by the app, not the user's own media
   codec: string;
   sizeBytes: number;
   proxyPath?: string;
@@ -31,7 +32,7 @@ export interface MediaAsset {
   beats?: number[]; // source ms of detected beats
 }
 
-export type VariantKind = 'reversed' | 'stabilized' | 'denoised';
+export type VariantKind = 'reversed' | 'stabilized' | 'denoised' | 'matte';
 
 export const WAVEFORM_RATE = 100;
 export const FILMSTRIP_TILE_W = 160;
@@ -66,6 +67,7 @@ export interface TextStyle {
   strokeWidth: number;
   shadow: boolean;
   background: string | null;
+  highlight?: string | null; // captions: colour of the word being spoken
 }
 
 export type ClipKind = 'media' | 'text' | 'effect';
@@ -102,6 +104,16 @@ export interface Clip {
   mask?: Mask;
   chroma?: Chroma;
   effect?: Effect; // effect clips on effect tracks
+
+  // phase 3
+  caption?: { words: CaptionWord[] }; // a caption line: word timings relative to the clip start
+  removeBg?: boolean; // uses the 'matte' variant as alpha
+}
+
+export interface CaptionWord {
+  t0: number;
+  t1: number;
+  text: string;
 }
 
 export type Easing = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'hold';
@@ -188,6 +200,7 @@ export interface Track {
   muted: boolean;
   hidden: boolean;
   clips: Clip[];
+  captions?: boolean; // a text track holding generated/imported captions
 }
 
 export interface Canvas {
@@ -226,6 +239,7 @@ export interface ExportSettings {
   quality: 'low' | 'recommended' | 'high';
   codec: 'h264' | 'hevc';
   hardware: boolean; // use a hardware encoder when one works, else fall back to software
+  format?: 'mp4' | 'gif' | 'audio'; // default mp4
 }
 
 export interface Settings {
@@ -273,7 +287,7 @@ export interface Api {
   requestVariant(projectId: string, asset: MediaAsset, kind: VariantKind): Promise<void>;
   freezeFrame(projectId: string, asset: MediaAsset, sourceMs: number, reversed: boolean): Promise<MediaAsset>;
   pickLut(projectId: string): Promise<Lut | null>;
-  pickExport(defaultName: string): Promise<string | null>;
+  pickExport(defaultName: string, ext?: string): Promise<string | null>;
   exportBegin(args: { project: Project; outPath: string; settings: ExportSettings }): Promise<{ jobId: string; frames: number; width: number; height: number; encoder: string }>;
   exportFrame(jobId: string, n: number): Promise<Record<string, FrameLayer>>;
   exportWrite(jobId: string, rgba: Uint8Array): Promise<void>;
@@ -284,7 +298,55 @@ export interface Api {
   setSettings(s: Settings): Promise<void>;
   cacheInfo(): Promise<{ bytes: number; dir: string }>;
   clearCache(): Promise<void>;
+  captionEngines(): Promise<CaptionEngineInfo[]>;
+  downloadModel(id: string): Promise<void>;
+  transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean }): Promise<CaptionLine[]>;
+  cancelTranscribe(): Promise<void>;
+  pickSrt(): Promise<string | null>;
+  saveText(defaultName: string, ext: string, text: string): Promise<string | null>;
+  ttsVoices(): Promise<{ id: string; name: string; lang: string }[]>;
+  ttsSpeak(args: { projectId: string; text: string; voice: string; rate: number }): Promise<MediaAsset>;
+  segmenterModel(): Promise<Uint8Array>;
+  matteBegin(projectId: string, asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
+  matteFrame(jobId: string, n: number): Promise<FrameLayer | null>;
+  matteWrite(jobId: string, gray: Uint8Array): Promise<void>;
+  matteFinish(jobId: string, projectId: string, assetId: string): Promise<MediaAsset>;
+  matteCancel(jobId: string, projectId: string, assetId: string): Promise<void>;
+  sampleFrames(asset: MediaAsset, times: number[], width: number): Promise<FrameLayer[]>;
+  listTemplates(): Promise<TemplateInfo[]>;
+  saveTemplate(project: Project, name: string): Promise<void>;
+  deleteTemplate(id: string): Promise<void>;
+  saveImage(projectId: string, name: string, png: Uint8Array): Promise<MediaAsset>;
+  onProgress(cb: (channel: string, p: number, info?: string) => void): () => void;
   reveal(path: string): Promise<void>;
   pathForFile(file: File): string;
   onMediaUpdated(cb: (projectId: string, a: MediaAsset) => void): () => void;
+}
+
+export interface CaptionEngineInfo {
+  id: string; // 'whisper-tiny', 'whisper-base', 'whisper-small', 'basic'
+  name: string;
+  detail: string;
+  languages: 'many' | 'en';
+  ready: boolean; // binary and model present
+  needs?: string; // what is missing, in plain words
+  downloadMB?: number; // model download size when not ready
+}
+
+export interface TemplateInfo {
+  id: string;
+  name: string;
+  description: string;
+  builtIn: boolean;
+  width: number;
+  height: number;
+  slots: { kind: 'video' | 'image'; durationMs: number; label: string; region?: { x: number; y: number; w: number; h: number } }[];
+  project: Project; // media clips reference assets with ids "slot:0", "slot:1", …
+}
+
+export interface CaptionLine {
+  start: number; // timeline ms
+  end: number;
+  text: string;
+  words: { start: number; end: number; text: string }[];
 }

@@ -8,7 +8,7 @@ import { gainAt } from '../../shared/layout';
 import { assetOf, clipEnd } from '../../shared/timeline';
 import type { MediaAsset, Project } from '../../shared/types';
 import { mediaUrl } from './api';
-import { Compositor, MediaSource } from './gl/compositor';
+import { Compositor, matteKey, MediaSource } from './gl/compositor';
 
 const PRELOAD_MS = 2000;
 const clampRate = (r: number) => Math.min(16, Math.max(0.0625, r));
@@ -160,6 +160,7 @@ export class Engine {
     const active = frameLayers(desc);
     const wantVideo = new Set<string>();
     const sources = new Map<string, MediaSource | null>();
+    const mattes = new Map<string, MediaSource | null>();
     const clipsById = new Map(p.tracks.flatMap((tr) => tr.clips.map((c) => [c.id, c] as const)));
 
     const handle = (l: LayerDesc, isActive: boolean) => {
@@ -177,6 +178,19 @@ export class Engine {
         sources.set(key, ready ? s.el : null);
         const settled = s.el instanceof HTMLImageElement ? ready : ready && !v.seeking && s.pendingSeek === undefined;
         if (!settled) complete = false;
+      }
+      if (l.matte) {
+        // background removal: the matte video plays in lockstep with the picture
+        const mk = matteKey(l);
+        wantVideo.add(mk);
+        const ms = this.mediaSlot(mk, mediaUrl(l.matte.file), false);
+        this.syncVideo(ms, { ...l, sourceMs: l.matte.ms }, speedAt(c, l.localMs), playing && isActive, fps);
+        if (isActive) {
+          const mv = ms.el as HTMLVideoElement;
+          const ready = mv.readyState >= 2;
+          mattes.set(mk, ready ? mv : null);
+          if (!ready || mv.seeking || ms.pendingSeek !== undefined) complete = false;
+        }
       }
     };
     let complete = true;
@@ -232,7 +246,7 @@ export class Engine {
     if (!playing && !this.needsDraw && this.last.project === p && this.last.t === t && this.last.w === size.w && this.last.h === size.h) return;
     this.needsDraw = false;
     this.last = { project: p, t, ...size };
-    this.gl.render(desc, p, { media: (l) => sources.get(sourceKey(l)) ?? null });
+    this.gl.render(desc, p, { media: (l) => sources.get(sourceKey(l)) ?? null, matte: (l) => mattes.get(matteKey(l)) ?? null });
     this.complete = complete && !playing;
   }
 

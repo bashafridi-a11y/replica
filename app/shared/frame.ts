@@ -2,6 +2,7 @@
 // (preview and export) and by the main process (which frames to decode for export).
 
 import { audioSilencedBySpeed, visualAt, sourceTime } from './anim';
+import { activeWord } from './captions';
 import { assetOf, clipEnd } from './timeline';
 import type { BlendMode, Chroma, Clip, ColorAdjust, Effect, MediaAsset, Mask, Project, Track, Transition } from './types';
 
@@ -31,6 +32,8 @@ export interface LayerDesc {
   lut?: { id: string; intensity: number };
   mask?: Mask;
   chroma?: Chroma;
+  matte?: { file: string; ms: number }; // background removal: alpha from a matte video
+  activeWord?: number; // captions with a highlight colour
 }
 
 export type FrameItem =
@@ -88,13 +91,19 @@ function layerFor(p: Project, track: Track, c: Clip, t: number): LayerDesc | nul
     mask: c.mask,
     chroma: c.chroma,
   };
-  if (c.kind === 'text') return { ...base, kind: 'text', srcW: 0, srcH: 0, crop: { x: 0, y: 0, w: 1, h: 1 } };
+  if (c.kind === 'text') {
+    const hl = c.caption && c.text?.highlight ? activeWord(c, local) : undefined;
+    return { ...base, kind: 'text', srcW: 0, srcH: 0, crop: { x: 0, y: 0, w: 1, h: 1 }, ...(hl !== undefined ? { activeWord: hl } : {}) };
+  }
   const a = assetOf(p, c);
   if (!a || !a.hasVideo || a.status === 'offline' || c.audioOnly || track.kind === 'audio') return null;
   const src = a.kind === 'image' ? { file: a.path, ms: 0 } : videoSource(a, c, local);
   const { l, t: ct, r, b } = c.crop;
+  // the matte is made from the original frames, so it can't follow a stabilised copy
+  const matte = c.removeBg && a.variants?.matte && !c.stabilize && a.kind === 'video' ? { file: a.variants.matte, ms: sourceTime(c, local) } : undefined;
   return {
     ...base,
+    ...(matte ? { matte } : {}),
     kind: 'media',
     assetId: a.id,
     file: src.file,

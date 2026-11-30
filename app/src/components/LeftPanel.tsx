@@ -7,7 +7,9 @@ import { shortDuration } from '../lib/format';
 import { drawPeaks, loadPeaks, tileHeight } from '../lib/peaks';
 import { useStore } from '../lib/store';
 import { EFFECTS, FILTERS, TRANSITIONS } from '../../shared/looks';
-import { IconAudio, IconFilter, IconImage, IconMedia, IconPlus, IconSparkle, IconText, IconTransition, IconWarn } from './icons';
+import { IconAudio, IconCaptions, IconFilter, IconImage, IconMedia, IconPlus, IconSparkle, IconSticker, IconText, IconTransition, IconWarn } from './icons';
+import { CaptionsPanel } from './CaptionsPanel';
+import { StickersTab } from './Stickers';
 
 export const DRAG_ASSET = 'application/x-rw-asset';
 export const DRAG_TEXT = 'application/x-rw-text';
@@ -24,7 +26,7 @@ export const TEXT_PRESETS: { label: string; style: Partial<TextStyle> }[] = [
   { label: 'Mono', style: { content: 'code_mode', fontFamily: 'JetBrains Mono', fontSize: 80, bold: true, color: '#3ccf91', background: '#0e0f12' } },
 ];
 
-type Tab = 'media' | 'audio' | 'text' | 'transitions' | 'effects' | 'filters';
+type Tab = 'media' | 'audio' | 'text' | 'captions' | 'stickers' | 'transitions' | 'effects' | 'filters';
 
 export function LeftPanel() {
   const [tab, setTab] = useState<Tab>('media');
@@ -34,6 +36,8 @@ export function LeftPanel() {
         <button className={`tab ${tab === 'media' ? 'on' : ''}`} onClick={() => setTab('media')} role="tab" data-testid="tab-media"><IconMedia />Media</button>
         <button className={`tab ${tab === 'audio' ? 'on' : ''}`} onClick={() => setTab('audio')} role="tab" data-testid="tab-audio"><IconAudio />Audio</button>
         <button className={`tab ${tab === 'text' ? 'on' : ''}`} onClick={() => setTab('text')} role="tab" data-testid="tab-text"><IconText />Text</button>
+        <button className={`tab ${tab === 'captions' ? 'on' : ''}`} onClick={() => setTab('captions')} role="tab" data-testid="tab-captions"><IconCaptions />Captions</button>
+        <button className={`tab ${tab === 'stickers' ? 'on' : ''}`} onClick={() => setTab('stickers')} role="tab" data-testid="tab-stickers"><IconSticker />Stickers</button>
         <button className={`tab ${tab === 'transitions' ? 'on' : ''}`} onClick={() => setTab('transitions')} role="tab" data-testid="tab-transitions"><IconTransition />Transitions</button>
         <button className={`tab ${tab === 'effects' ? 'on' : ''}`} onClick={() => setTab('effects')} role="tab" data-testid="tab-effects"><IconSparkle />Effects</button>
         <button className={`tab ${tab === 'filters' ? 'on' : ''}`} onClick={() => setTab('filters')} role="tab" data-testid="tab-filters"><IconFilter />Filters</button>
@@ -42,6 +46,8 @@ export function LeftPanel() {
         {tab === 'media' && <MediaTab />}
         {tab === 'audio' && <AudioTab />}
         {tab === 'text' && <TextTab />}
+        {tab === 'captions' && <CaptionsPanel />}
+        {tab === 'stickers' && <StickersTab />}
         {tab === 'transitions' && <TransitionsTab />}
         {tab === 'effects' && <EffectsTab />}
         {tab === 'filters' && <FiltersTab />}

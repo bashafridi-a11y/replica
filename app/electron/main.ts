@@ -8,9 +8,18 @@ import { ExportSettings, Lut, MediaAsset, Project, Settings, VariantKind } from 
 import { detectEncoders, Exporter } from './exporter';
 import { audioCodecOf, grabFrame, importOne, makeFilmstrip, makeProxy, makeVariant, makeWaveform, needsProxy, probe, Queue } from './media';
 import { ProjectStore } from './projects';
+import * as asr from './asr';
+import * as tts from './tts';
+import { MatteJobs } from './matte';
+import { decodeMatrix } from './media';
+import { FFMPEG, run } from './ffmpeg';
+import { BUILT_IN_TEMPLATES, projectToTemplate } from '../shared/templates';
+import type { TemplateInfo } from '../shared/types';
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
+  // the app itself is served from app://bundle (not file://), so fetch and WebAssembly work in production
+  { scheme: 'app', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
 const DATA = process.env.REELWRIGHT_DATA || path.join(app.getPath('userData'), 'projects');
@@ -20,6 +29,20 @@ const queue = new Queue(2); // light jobs: filmstrips, waveforms, proxies
 const heavy = new Queue(1); // variants: reverse, stabilise, denoise
 let win: BrowserWindow | null = null;
 const exporter = new Exporter();
+const mattes = new MatteJobs();
+const TEMPLATES_DIR = path.join(path.dirname(DATA), 'templates');
+const DIST = path.join(__dirname, '..', '..', 'dist');
+const RESOURCES = [path.join((process as NodeJS.Process & { resourcesPath?: string }).resourcesPath ?? '', 'models'), path.join(__dirname, '..', '..', 'resources', 'models')];
+const progress = (channel: string, p: number, info?: string) => win?.webContents.send('progress', channel, p, info);
+
+function serveApp(req: Request): Response {
+  const url = new URL(req.url);
+  const rel = decodeURIComponent(url.pathname).replace(/^\/+/, '') || 'index.html';
+  const file = path.resolve(DIST, rel);
+  if (!file.startsWith(path.resolve(DIST) + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return new Response('not found', { status: 404 });
+  const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.woff': 'font/woff', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+  return new Response(Readable.toWeb(fs.createReadStream(file)) as ReadableStream, { headers: { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream' } });
+}
 
 const DEFAULT_SETTINGS: Settings = { hardwareEncoding: true, proxies: 'auto', defaultFps: 30 };
 function getSettings(): Settings {
@@ -143,7 +166,11 @@ function requestVariant(projectId: string, asset: MediaAsset, kind: VariantKind)
 function revalidate(p: Project) {
   for (const a of p.assets) {
     const missing = (f?: string) => !!f && !fs.existsSync(f);
-    const lost = { filmstrip: missing(a.filmstripPath), waveform: missing(a.waveformPath), proxy: missing(a.proxyPath) };
+    const lost = {
+      filmstrip: missing(a.filmstripPath) || (a.hasVideo && !a.filmstripPath),
+      waveform: missing(a.waveformPath) || (a.hasAudio && !a.waveformPath),
+      proxy: missing(a.proxyPath),
+    };
     if (lost.filmstrip) delete a.filmstripPath;
     if (lost.waveform) delete a.waveformPath;
     if (lost.proxy) delete a.proxyPath;
@@ -240,7 +267,7 @@ function registerIpc() {
     const out = path.join(store.cache(projectId), 'freeze', `${uid('frz')}.png`);
     await grabFrame(file, Math.min(ms, Math.max(0, live.durationMs - 40)), out);
     const meta = await probe(out);
-    const a: MediaAsset = { ...meta, name: `Freeze · ${asset.name}`, id: uid('ast'), status: 'processing' };
+    const a: MediaAsset = { ...meta, generated: 'freeze', name: `Freeze · ${asset.name}`, id: uid('ast'), status: 'processing' };
     allowAsset(a);
     processAsset(projectId, a);
     return a;
@@ -257,10 +284,11 @@ function registerIpc() {
     return { id, name: path.basename(src, path.extname(src)), path: dest };
   });
 
-  handle('export:pick', async (name: string) => {
+  handle('export:pick', async (name: string, ext: string = 'mp4') => {
+    const label = ext === 'gif' ? 'GIF animation' : ext === 'm4a' ? 'Audio (AAC)' : 'MP4 video';
     const r = await dialog.showSaveDialog(win!, {
-      defaultPath: path.join(app.getPath('videos'), `${name.replace(/[\\/:*?"<>|]/g, '_') || 'video'}.mp4`),
-      filters: [{ name: 'MP4 video', extensions: ['mp4'] }],
+      defaultPath: path.join(app.getPath(ext === 'm4a' ? 'music' : 'videos'), `${name.replace(/[\\/:*?"<>|]/g, '_') || 'video'}.${ext}`),
+      filters: [{ name: label, extensions: [ext] }],
     });
     return r.canceled ? null : r.filePath;
   });
@@ -287,6 +315,118 @@ function registerIpc() {
     }
   });
   handle('shell:reveal', (f: string) => shell.showItemInFolder(f));
+
+  // ---------- phase 3 ----------
+  handle('captions:engines', () => asr.engines());
+  handle('captions:download', (id: string) => asr.downloadModel(id, (p) => progress('model', p, id)));
+  handle('captions:transcribe', (a: { project: Project; engine: string; language: string; includeMusic: boolean }) => asr.transcribe(a, (p) => progress('captions', p)));
+  handle('captions:cancel', () => asr.cancel());
+  handle('captions:pickSrt', async () => {
+    const r = await dialog.showOpenDialog(win!, { properties: ['openFile'], filters: [{ name: 'Subtitles', extensions: ['srt'] }] });
+    return r.canceled || !r.filePaths[0] ? null : fs.readFileSync(r.filePaths[0], 'utf8');
+  });
+  handle('file:saveText', async (name: string, ext: string, text: string) => {
+    const r = await dialog.showSaveDialog(win!, { defaultPath: path.join(app.getPath('documents'), `${name.replace(/[\\/:*?"<>|]/g, '_')}.${ext}`), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+    if (r.canceled || !r.filePath) return null;
+    fs.writeFileSync(r.filePath, text);
+    return r.filePath;
+  });
+
+  handle('tts:voices', () => tts.voices());
+  handle('tts:speak', async (a: { projectId: string; text: string; voice: string; rate: number }) => {
+    const out = path.join(store.cache(a.projectId), 'tts', `${uid('tts')}.wav`);
+    await tts.speak(a.text, a.voice, a.rate, out);
+    const meta = await probe(out);
+    const words = a.text.trim().split(/\s+/).slice(0, 4).join(' ');
+    const asset: MediaAsset = { ...meta, generated: 'voice', name: `Voice · ${words}${a.text.trim().split(/\s+/).length > 4 ? '…' : ''}`, id: uid('ast'), status: 'processing' };
+    allowAsset(asset);
+    processAsset(a.projectId, asset);
+    return asset;
+  });
+
+  handle('seg:model', () => {
+    for (const dir of RESOURCES) {
+      const f = path.join(dir, 'selfie_segmenter.tflite');
+      if (fs.existsSync(f)) return new Uint8Array(fs.readFileSync(f));
+    }
+    throw new Error('The background removal model is missing from this build');
+  });
+  handle('matte:begin', (projectId: string, asset: MediaAsset) => {
+    const live = assets.get(asset.id)?.asset ?? asset;
+    const r = mattes.begin(live, path.join(store.cache(projectId), 'variants'));
+    mergeAsset(projectId, asset.id, (a) => ({ ...a, pendingVariants: [...new Set([...(a.pendingVariants ?? []), 'matte' as VariantKind])] }));
+    return r;
+  });
+  handle('matte:frame', (id: string, n: number) => mattes.frame(id, n));
+  handle('matte:write', (id: string, gray: Uint8Array) => mattes.write(id, gray));
+  handle('matte:finish', async (id: string, projectId: string, assetId: string) => {
+    try {
+      const file = await mattes.finish(id);
+      mergeAsset(projectId, assetId, (a) => ({ ...a, variants: { ...(a.variants ?? {}), matte: file }, pendingVariants: (a.pendingVariants ?? []).filter((k) => k !== 'matte') }));
+    } catch (e) {
+      mergeAsset(projectId, assetId, (a) => ({ ...a, pendingVariants: (a.pendingVariants ?? []).filter((k) => k !== 'matte') }));
+      throw e;
+    }
+    return assets.get(assetId)!.asset;
+  });
+  handle('matte:cancel', (id: string, projectId: string, assetId: string) => {
+    mattes.cancel(id);
+    mergeAsset(projectId, assetId, (a) => ({ ...a, pendingVariants: (a.pendingVariants ?? []).filter((k) => k !== 'matte') }));
+  });
+  handle('frames:sample', async (asset: MediaAsset, times: number[], width: number) => {
+    const w = Math.max(2, Math.round(width / 2) * 2);
+    const h = Math.max(2, Math.round((w * asset.height) / asset.width / 2) * 2);
+    const out = [];
+    for (const t of times) {
+      const r = await run(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-ss', (t / 1000).toFixed(3), '-i', asset.path, '-frames:v', '1', '-vf', `scale=${w}:${h}:in_color_matrix=${decodeMatrix(asset)},format=rgba`, '-f', 'rawvideo', 'pipe:1']);
+      if (r.code === 0 && r.stdout.length >= w * h * 4) out.push({ w, h, data: new Uint8Array(r.stdout.subarray(0, w * h * 4)) });
+    }
+    return out;
+  });
+
+  handle('templates:list', (): TemplateInfo[] => {
+    const user: TemplateInfo[] = [];
+    if (fs.existsSync(TEMPLATES_DIR))
+      for (const f of fs.readdirSync(TEMPLATES_DIR).filter((x) => x.endsWith('.json')))
+        try {
+          user.push(JSON.parse(fs.readFileSync(path.join(TEMPLATES_DIR, f), 'utf8')));
+        } catch {
+          /* skip broken files */
+        }
+    for (const t of user) for (const a of t.project.assets) allowAsset(a);
+    return [...user, ...BUILT_IN_TEMPLATES];
+  });
+  handle('templates:save', (p: Project, name: string) => {
+    const t = projectToTemplate(p, name.trim() || p.name);
+    fs.mkdirSync(TEMPLATES_DIR, { recursive: true });
+    // the template keeps its own copy of every file it still uses (stickers, music, voice-overs)
+    const own = path.join(TEMPLATES_DIR, t.id);
+    fs.mkdirSync(own, { recursive: true });
+    t.project.assets = t.project.assets.map((a) => {
+      if (!fs.existsSync(a.path)) return a;
+      const dest = path.join(own, `${a.id}${path.extname(a.path)}`);
+      fs.copyFileSync(a.path, dest);
+      return { ...a, path: dest, proxyPath: undefined, filmstripPath: undefined, waveformPath: undefined, variants: {}, pendingVariants: [] };
+    });
+    fs.writeFileSync(path.join(TEMPLATES_DIR, `${t.id}.json`), JSON.stringify(t));
+    for (const a of t.project.assets) allowAsset(a);
+  });
+  handle('templates:delete', (id: string) => {
+    if (/^[\w-]+$/.test(id)) {
+      fs.rmSync(path.join(TEMPLATES_DIR, `${id}.json`), { force: true });
+      fs.rmSync(path.join(TEMPLATES_DIR, id), { recursive: true, force: true });
+    }
+  });
+  handle('image:save', async (projectId: string, name: string, png: Uint8Array) => {
+    const out = path.join(store.cache(projectId), 'images', `${uid('img')}.png`);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, png);
+    const meta = await probe(out);
+    const asset: MediaAsset = { ...meta, generated: 'sticker', name, id: uid('ast'), status: 'processing' };
+    allowAsset(asset);
+    processAsset(projectId, asset);
+    return asset;
+  });
 }
 
 function macMenu() {
@@ -313,6 +453,7 @@ function macMenu() {
 
 app.whenReady().then(() => {
   protocol.handle('media', serveMedia);
+  protocol.handle('app', serveApp);
   registerIpc();
   Menu.setApplicationMenu(process.platform === 'darwin' ? macMenu() : null);
   win = new BrowserWindow({
@@ -333,10 +474,10 @@ app.whenReady().then(() => {
   win.once('ready-to-show', () => win?.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('http://localhost:5173') && !url.startsWith('file://')) e.preventDefault();
+    if (!url.startsWith('http://localhost:5173') && !url.startsWith('app://bundle/')) e.preventDefault();
   });
   if (process.env.VITE_DEV) win.loadURL('http://localhost:5173');
-  else win.loadFile(path.join(__dirname, '..', '..', 'dist', 'index.html'));
+  else win.loadURL('app://bundle/index.html');
 });
 
 app.on('window-all-closed', () => app.quit());

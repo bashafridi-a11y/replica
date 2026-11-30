@@ -37,6 +37,7 @@ export function Editor() {
   const canRedo = useStore((s) => s.future.length > 0);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [exporting, setExporting] = useState(false);
+  const [savingTpl, setSavingTpl] = useState(false);
   const [tlH, setTlH] = useState(300);
   const saveTimer = useRef<number>();
 
@@ -166,6 +167,7 @@ export function Editor() {
           />
           <span className="saved" data-testid="save-state">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}</span>
         </div>
+        <button className="btn ghost" onClick={() => setSavingTpl(true)} title="Save this edit as a reusable template" data-testid="save-template">Save as template</button>
         <button className="btn primary" onClick={() => setExporting(true)} data-testid="export"><IconExport /> Export</button>
       </header>
       <div className="workspace">
@@ -176,6 +178,31 @@ export function Editor() {
       <div className="splitter" onPointerDown={onSplitter} />
       <Timeline />
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {savingTpl && <SaveTemplateDialog onClose={() => setSavingTpl(false)} />}
+    </div>
+  );
+}
+
+function SaveTemplateDialog({ onClose }: { onClose: () => void }) {
+  const [name, setName] = useState(`${useStore.getState().project!.name} template`);
+  const save = async () => {
+    await A.saveAsTemplate(name.trim() || 'My template');
+    onClose();
+  };
+  return (
+    <div className="scrim" onMouseDown={onClose}>
+      <div className="modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Save as template">
+        <h2>Save as template</h2>
+        <div className="row">
+          <label htmlFor="tpl-name">Name</label>
+          <input id="tpl-name" type="text" value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+          <div className="note">Your photos and videos become empty slots; text, effects, transitions and timing are kept.</div>
+        </div>
+        <div className="actions">
+          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn primary" onClick={save} data-testid="save-template-confirm">Save</button>
+        </div>
+      </div>
     </div>
   );
 }

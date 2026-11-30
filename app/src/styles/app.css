@@ -277,3 +277,18 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .clip .badges span { background: rgba(0, 0, 0, 0.45); border-radius: 3px; padding: 0 4px; }
 .marker { position: absolute; bottom: 0; width: 10px; height: 10px; margin-left: -5px; background: var(--snap); clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%); z-index: 5; }
 .stage.picking, .stage.picking canvas { cursor: crosshair; }
+/* phase 3 */
+.captions .row-block { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.captions .lbl { color: var(--text-dim); font-size: var(--text-sm); }
+.cap-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.cap-row { display: grid; grid-template-columns: 52px 1fr auto; gap: 6px; align-items: center; padding: 4px; border-radius: var(--radius); background: var(--panel-2); border: 1px solid var(--border); }
+.cap-row.on { border-color: var(--accent); }
+.cap-row input { min-width: 0; padding: 3px 6px; font-size: var(--text-sm); }
+.cap-time { background: none; border: none; color: var(--text-faint); font-family: var(--font-mono); font-size: 11px; cursor: pointer; padding: 0; text-align: left; }
+.cap-time:hover { color: var(--accent); }
+.cap-actions { display: flex; }
+.cap-actions .icon-btn { width: 22px; height: 22px; font-size: 13px; }
+.tpl-card { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.tpl-card:hover { border-color: var(--accent); }
+.tpl-frame { margin: 0 auto; border-radius: 6px; background: linear-gradient(135deg, #24203a, #1a2533); border: 1px solid var(--border-strong); display: flex; flex-wrap: wrap; gap: 3px; padding: 6px; align-content: center; justify-content: center; }
+.tpl-slot { background: var(--accent-soft); border: 1px dashed var(--accent); border-radius: 3px; font-size: 9px; color: var(--text-dim); display: flex; align-items: center; justify-content: center; padding: 2px 4px; }
