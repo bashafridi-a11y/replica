@@ -118,4 +118,10 @@ describe('accents and scripts survive', () => {
     expect(w[0].start).toBeCloseTo(1000);
     expect(w[2].end).toBeCloseTo(3000);
   });
+  it('real pocketsphinx 5 output (from CI): markers and pronunciation variants dropped, timings kept', () => {
+    const w = parsePocketsphinx(fx('pocketsphinx-v5-ci.jsonl'));
+    expect(w.map((x) => x.text)).toEqual(["we'll", 'see', 'that', 'on', 'the', 'top']);
+    expect(w[0].start).toBeCloseTo(390);
+    expect(w[5].end).toBeCloseTo(2010);
+  });
 });
