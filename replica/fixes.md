@@ -1,4 +1,4 @@
-# What CapCut users hate, and what Reelwright does about it
+# What CapCut users hate, and what Keepframe does about it
 
 Date: 2026-11-30
 
@@ -24,7 +24,7 @@ Leads are cited below as **L#**, which matches the numbering in the pasted summa
 
 ## 2. What is missing (asked for by name)
 
-| # | feature | evidence | Reelwright today |
+| # | feature | evidence | Keepframe today |
 | --- | --- | --- | --- |
 | 1 | **Edit by transcript**: delete words to cut the video (free in CapCut per L12) | L12 | **missing** |
 | 2 | **Loudness normalisation** to a platform target in one click | L3 | missing (we have denoise and ducking only) |
@@ -73,7 +73,7 @@ Pricing complaints and cancellation pain go to `/replica-launch`.
 | 3 | Preview quality | Done: full, half or quarter. A separate low-memory mode wasn't built. |
 | 4 | Edit by transcript | Done, plus "select filler words" and "remove pauses". |
 | 5 | Loudness normalisation | Done. Social −14 LUFS and podcast −16; the end-to-end test measured within 1.5 LU. |
-| 6 | Project packages | Done. A `.reelpack` file is a plain tar, opens on import, and refuses unexpected file names. |
+| 6 | Project packages | Done. A `.keepframe` file is a plain tar, opens on import, and refuses unexpected file names. |
 | 7 | Captions in every script | Done. Also fixed a real bug: Whisper tokens that split one character turned accents into "�". |
 | 8 | Windows on ARM build | Moved to `/replica-deploy`. |
 | 9 | Long-timeline sync test | Passed. A 30-minute export (30 clips, one at 1.5× and one at 0.75×) had all 360 flashes matched to their beeps. Typical offset was 0.1 ms at the start, 25%, 50%, 75% and the end; the worst was 31.9 ms, under one 24 fps frame (41.7 ms). The worst case is expected on the speed-changed clips, where a flash can land between two frames. Run it with `LONG=1` (about 32 minutes here). |
@@ -81,17 +81,17 @@ Pricing complaints and cancellation pain go to `/replica-launch`.
 ## 5. Positioning
 
 **A. Own your exports (recommended)**
-> For creators who've had a finished edit held hostage by a surprise paywall, Reelwright exports everything you make — 4K, no watermark, no account — and never takes it back.
+> For creators who've had a finished edit held hostage by a surprise paywall, Keepframe exports everything you make — 4K, no watermark, no account — and never takes it back.
 >
 > Evidence: paywall/lockout, 1 verbatim quote and 4 leads, from 1 source. Thin, but the leads all point the same way.
 
 **B. Runs on the laptop you already have**
-> For editors on everyday laptops whose exports hang or come out black, Reelwright checks every export before it says "done" and works on 8 GB and ARM machines.
+> For editors on everyday laptops whose exports hang or come out black, Keepframe checks every export before it says "done" and works on 8 GB and ARM machines.
 >
 > Evidence: export reliability, 0 verbatim quotes and 3 leads. Needs fixes 2, 3 and 8 shipped before it can be claimed.
 
 **C. Private by default**
-> For creators who don't want their footage in someone else's cloud or their AI on a credit meter, Reelwright does captions, cut-outs and voices on your own computer.
+> For creators who don't want their footage in someone else's cloud or their AI on a credit meter, Keepframe does captions, cut-outs and voices on your own computer.
 >
 > Evidence: credits, cloud and account issues, 0 verbatim quotes and 3 leads. It's true today; the demand evidence is the weakest of the three.
 

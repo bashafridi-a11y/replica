@@ -18,7 +18,7 @@ async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     args: [root, '--no-sandbox'],
     cwd: root,
-    env: { ...process.env, REELWRIGHT_DATA: path.join(tmp, 'data') },
+    env: { ...process.env, KEEPFRAME_DATA: path.join(tmp, 'data') },
   });
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1440, height: 900 }).catch(() => {});
@@ -55,12 +55,12 @@ test('make, edit, export and reopen a vertical video', async () => {
   const clips = (kind: string) => page.locator(`[data-testid="track-${kind}"] [data-testid="clip"]`);
 
   // S01 empty -> S02 new 9:16 project
-  await expect(page.getByText('No projects yet')).toBeVisible();
+  await expect(page.getByText('Nothing here yet')).toBeVisible();
   await page.getByTestId('new-project').click();
   await page.getByTestId('aspect-9:16').click();
   await page.locator('#np-name').fill('E2E short');
   await page.getByTestId('create-project').click();
-  await expect(page.getByText('Drag media here to start')).toBeVisible();
+  await expect(page.getByText('Drop a clip here to begin')).toBeVisible();
 
   // S03 import
   await mockOpen(app, [media.red, media.blue, media.music]);
@@ -191,7 +191,7 @@ test('make, edit, export and reopen a vertical video', async () => {
   fs.renameSync(media.blue, `${media.blue}.moved`);
   const second = await launch();
   await second.page.getByTestId('project-card').click();
-  await expect(second.page.getByText(/media file\(s\) are missing/)).toBeVisible();
+  await expect(second.page.getByText(/Can't find 1 file/)).toBeVisible();
   await expect(second.page.locator('.clip.offline')).toHaveCount(1);
   await second.page.getByTestId('export').click();
   await expect(second.page.getByTestId('export-start')).toBeDisabled();

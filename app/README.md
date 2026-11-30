@@ -1,4 +1,4 @@
-# Reelwright (working name)
+# Keepframe (working name)
 
 A desktop video editor.
 
@@ -76,4 +76,4 @@ Captions need `whisper-cli` (whisper.cpp) or `pocketsphinx` next to the app (`re
 ## Before selling it
 
 - Bundle a properly licensed ffmpeg per platform. Either an LGPL build with hardware H.264 encoders, or a commercial x264 license. `libx264` is GPL. See `architecture.md`.
-- Pick the real name and brand with `/replica-brand`. "Reelwright" is a placeholder.
+- Pick the real name and brand with `/replica-brand`. "Keepframe" is a placeholder.

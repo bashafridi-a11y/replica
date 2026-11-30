@@ -14,7 +14,7 @@ let m: Record<'red' | 'blue' | 'green' | 'beat', string>;
 const ff = (args: string[]) => execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', ...args]);
 
 async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
-  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, REELWRIGHT_DATA: path.join(tmp, 'data') } });
+  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_DATA: path.join(tmp, 'data') } });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   return { app, page };

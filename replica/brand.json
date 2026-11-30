@@ -1,0 +1,6 @@
+{
+  "name": "Keepframe",
+  "avoid": ["CapCut", "ByteDance", "Jianying", "Reelwright"],
+  "domains": ["capcut.com", "bytedance.com"],
+  "colors": []
+}

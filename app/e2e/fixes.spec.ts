@@ -20,7 +20,7 @@ test('fixes: transcript editing, scripts, loudness, preview quality, packages', 
   execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=1280x720:r=30:d=6', '-i', speech, '-af', 'apad', '-t', '6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', talk]);
   const app = await electron.launch({
     args: [root, '--no-sandbox'], cwd: root,
-    env: { ...process.env, REELWRIGHT_DATA: path.join(tmp, 'data'), REELWRIGHT_ASR_FIXTURE: path.join(root, 'tests', 'fixtures', 'pocketsphinx.jsonl') },
+    env: { ...process.env, KEEPFRAME_DATA: path.join(tmp, 'data'), KEEPFRAME_ASR_FIXTURE: path.join(root, 'tests', 'fixtures', 'pocketsphinx.jsonl') },
   });
   const page = await app.firstWindow();
   const open = (files: string[]) => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: f })) as never; }, files);
@@ -100,7 +100,7 @@ test('fixes: transcript editing, scripts, loudness, preview quality, packages', 
 
   // ---- package, then open it as a new project
   await page.getByTestId('back').click();
-  const pkg = path.join(tmp, 'trip.reelpack');
+  const pkg = path.join(tmp, 'trip.keepframe');
   await save(pkg);
   await page.getByTestId('project-card').first().hover();
   await page.getByTestId('package-project').first().click();

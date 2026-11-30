@@ -8,10 +8,10 @@
   --border-strong: #3a3f4a;
   --text: #e8eaf0;
   --text-dim: #9aa0ad;
-  --text-faint: #6b7180;
-  --accent: #7c5cff;
-  --accent-hover: #8f74ff;
-  --accent-soft: rgba(124, 92, 255, 0.18);
+  --text-faint: #868c99;
+  --accent: #6d4cff;
+  --accent-hover: #7d5fff;
+  --accent-soft: rgba(109, 76, 255, 0.2);
   --danger: #ff5a5f;
   --warning: #ffb547;
   --success: #3ccf91;

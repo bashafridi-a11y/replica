@@ -94,7 +94,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
         {state.kind === 'done' ? (
           <>
             <div className="row">
-              <div style={{ color: 'var(--success)', fontWeight: 600 }} data-testid="export-done">Export complete</div>
+              <div style={{ color: 'var(--success)', fontWeight: 600 }} data-testid="export-done">Saved. It's yours.</div>
               <div className="note" style={{ wordBreak: 'break-all' }}>{state.outPath}</div>
               <div className="note">Encoder: {state.encoder}</div>
             </div>

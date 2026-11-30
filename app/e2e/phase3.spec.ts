@@ -36,7 +36,7 @@ test('captions, voice-over, stickers, background removal, reframe, GIF/audio, te
 
   const app = await electron.launch({
     args: [root, '--no-sandbox'], cwd: root,
-    env: { ...process.env, REELWRIGHT_DATA: path.join(tmp, 'data'), REELWRIGHT_ASR_FIXTURE: path.join(root, 'tests', 'fixtures', 'pocketsphinx.jsonl') },
+    env: { ...process.env, KEEPFRAME_DATA: path.join(tmp, 'data'), KEEPFRAME_ASR_FIXTURE: path.join(root, 'tests', 'fixtures', 'pocketsphinx.jsonl') },
   });
   const page = await app.firstWindow();
   const open = (files: string[]) => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: f })) as never; }, files);

@@ -375,7 +375,7 @@ export function Timeline() {
                       );
                     })}
                   {r.track.kind === 'main' && r.track.clips.length === 0 && (
-                    <div className="tl-empty" style={{ top: 0, bottom: 0 }}>Drag media here to start</div>
+                    <div className="tl-empty" style={{ top: 0, bottom: 0 }}>Drop a clip here to begin</div>
                   )}
                 </div>
               ))}

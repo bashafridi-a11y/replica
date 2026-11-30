@@ -86,7 +86,7 @@ function MediaTab() {
     <div {...drop.props}>
       <div className={`dropzone ${drop.over ? 'over' : ''}`}>
         <button className="btn primary" onClick={() => void A.pickAndImport()} data-testid="import"><IconPlus /> Import</button>
-        <div className="note">or drop videos, photos and audio here</div>
+        <div className="note">or drop videos, photos and sound here</div>
       </div>
       {assets.length > 0 && (
         <div className="media-grid">

@@ -30,7 +30,7 @@ test('LUTs, masks, ducking, stabilise, denoise, curves, typewriter, HEVC', async
   // a 2x2x2 LUT that inverts colours
   fs.writeFileSync(lut, ['LUT_3D_SIZE 2', ...[0, 1].flatMap((b) => [0, 1].flatMap((g) => [0, 1].map((r) => `${1 - r} ${1 - g} ${1 - b}`)))].join('\n'));
 
-  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, REELWRIGHT_DATA: path.join(tmp, 'data') } });
+  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_DATA: path.join(tmp, 'data') } });
   const page = await app.firstWindow();
   const open = (files: string[]) => app.evaluate(({ dialog }, f) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: f })) as never; }, files);
   await page.getByTestId('new-project').click();

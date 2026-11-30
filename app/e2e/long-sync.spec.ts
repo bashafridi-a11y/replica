@@ -34,7 +34,7 @@ test('long timeline keeps audio and video in sync', async () => {
   fs.mkdirSync(path.join(data, p.id), { recursive: true });
   fs.writeFileSync(path.join(data, p.id, 'project.json'), JSON.stringify(p));
 
-  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, REELWRIGHT_DATA: data } });
+  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_DATA: data } });
   const page = await app.firstWindow();
   await page.getByTestId('project-card').click();
   const out = path.join(tmp, 'long.mp4');

@@ -37,7 +37,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="home">
       <aside className="home-side">
-        <div className="brand"><span className="brand-mark" />Reelwright</div>
+        <div className="brand"><img className="brand-mark" src="./icon.png" alt="" />Keepframe</div>
         <button className={`side-item ${view === 'projects' ? 'active' : ''}`} style={{ border: 'none', cursor: 'pointer', textAlign: 'left', background: view === 'projects' ? undefined : 'none' }} onClick={() => setView('projects')}><IconFolder /> Projects</button>
         <button className={`side-item ${view === 'templates' ? 'active' : ''}`} style={{ border: 'none', cursor: 'pointer', textAlign: 'left', background: view === 'templates' ? undefined : 'none' }} onClick={() => setView('templates')} data-testid="nav-templates">▦ Templates</button>
         <button className="side-item" style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', marginTop: 'auto' }} onClick={() => setSettings(true)} data-testid="settings">⚙ Settings</button>
@@ -75,12 +75,12 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
         </div>
         <div className="create-card" onClick={() => setCreating(true)} role="button" tabIndex={0}>
           <div className="plus">+</div>
-          <div>Start a new video</div>
-          <div className="note">Free exports, no watermark</div>
+          <div>Make something new</div>
+          <div className="note">Every export is yours. No watermark, no account.</div>
         </div>
         <h3 className="section-title">Recent</h3>
         {projects === null ? null : projects.length === 0 ? (
-          <div className="empty">No projects yet. Create one to start editing.</div>
+          <div className="empty">Nothing here yet. Your first video starts with “New project”.</div>
         ) : (
           <div className="grid">
             {projects.map((p) => (

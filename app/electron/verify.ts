@@ -3,7 +3,7 @@ import type { Writable } from 'stream';
 import { FFMPEG, FFPROBE, run } from './ffmpeg';
 
 /** How long a decoder or encoder may make no progress before we call it stalled. */
-export const STALL_MS = Number(process.env.REELWRIGHT_STALL_MS) || 20_000;
+export const STALL_MS = Number(process.env.KEEPFRAME_STALL_MS) || 20_000;
 
 export class StallError extends Error {}
 

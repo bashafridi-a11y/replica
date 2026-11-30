@@ -1,6 +1,6 @@
 {
-  "name": "reelwright",
-  "productName": "Reelwright",
+  "name": "keepframe",
+  "productName": "Keepframe",
   "version": "0.1.0",
   "private": true,
   "description": "Desktop video editor (phase 1: core edit loop)",

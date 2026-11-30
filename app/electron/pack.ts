@@ -1,4 +1,4 @@
-// Project packages: one .reelpack file (a plain ustar tar) with the project and its original media,
+// Project packages: one .keepframe file (a plain ustar tar) with the project and its original media,
 // to move an edit to another computer without an account or a cloud.
 import fs from 'fs';
 import path from 'path';
@@ -7,10 +7,10 @@ import { uid, validateProject } from '../shared/timeline';
 import type { Project } from '../shared/types';
 
 const BLOCK = 512;
-export const PACKAGE_EXT = 'reelpack';
+export const PACKAGE_EXT = 'keepframe';
 
 /** Names a package may contain. Anything else is refused on import (no paths outside the project). */
-const SAFE = /^(reelwright\.json|project\.json|media\/[\w.-]{1,90}|luts\/[\w.-]{1,90})$/;
+const SAFE = /^(keepframe\.json|project\.json|media\/[\w.-]{1,90}|luts\/[\w.-]{1,90})$/;
 
 function octal(n: number, len: number): string {
   return n.toString(8).padStart(len - 1, '0') + '\0';
@@ -140,7 +140,7 @@ export async function packProject(p: Project, out: string, onProgress?: (p: numb
     l.path = name;
   }
   entries.unshift(
-    { name: 'reelwright.json', data: Buffer.from(JSON.stringify({ format: 'reelwright-package', version: 1 })) },
+    { name: 'keepframe.json', data: Buffer.from(JSON.stringify({ format: 'keepframe-package', version: 1 })) },
     { name: 'project.json', data: Buffer.from(JSON.stringify(copy)) },
   );
   const tmp = `${out}.part`;
@@ -153,7 +153,7 @@ export async function unpackProject(file: string, projectsRoot: string, onProgre
   const entries = listTar(file);
   const bad = entries.find((e) => !SAFE.test(e.name));
   if (bad) throw new Error('This package contains files it should not. It was not opened.');
-  const manifest = entries.find((e) => e.name === 'reelwright.json');
+  const manifest = entries.find((e) => e.name === 'keepframe.json');
   const pj = entries.find((e) => e.name === 'project.json');
   if (!manifest || !pj) throw new Error('That is not a project package.');
   const fd = fs.openSync(file, 'r');
@@ -166,7 +166,7 @@ export async function unpackProject(file: string, projectsRoot: string, onProgre
   const total = entries.reduce((n, e) => n + e.size, 0) || 1;
   let done = 0;
   for (const e of entries) {
-    if (e.name === 'reelwright.json' || e.name === 'project.json') continue;
+    if (e.name === 'keepframe.json' || e.name === 'project.json') continue;
     await extract(file, e, path.join(dir, e.name));
     done += e.size;
     onProgress?.(done / total);

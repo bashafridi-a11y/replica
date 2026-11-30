@@ -1,7 +1,7 @@
 // Speech to text for captions. Engines run as separate processes:
 //  - whisper.cpp (`whisper-cli`), multilingual, models downloaded on first use
 //  - pocketsphinx (`pocketsphinx`), English only, model shipped with the binary
-//  - fixture (tests only): REELWRIGHT_ASR_FIXTURE points at recorded engine output
+//  - fixture (tests only): KEEPFRAME_ASR_FIXTURE points at recorded engine output
 import { ChildProcess, spawn } from 'child_process';
 import { app, net } from 'electron';
 import fs from 'fs';
@@ -57,7 +57,7 @@ export function engines(): CaptionEngineInfo[] {
     id: 'basic', name: 'Basic (built in, English)', detail: 'Works offline straight away. Less accurate than Whisper.', languages: 'en',
     ready: !!sb && fs.existsSync(sm), needs: sb ? (fs.existsSync(sm) ? undefined : 'Its English model is missing.') : 'The basic engine is not installed in this build.',
   });
-  if (process.env.REELWRIGHT_ASR_FIXTURE) out.unshift({ id: 'fixture', name: 'Test engine (recorded output)', detail: 'Development only', languages: 'many', ready: true });
+  if (process.env.KEEPFRAME_ASR_FIXTURE) out.unshift({ id: 'fixture', name: 'Test engine (recorded output)', detail: 'Development only', languages: 'many', ready: true });
   return out;
 }
 
@@ -140,7 +140,7 @@ export async function transcribe(args: { project: Project; engine: string; langu
   try {
     let words: Word[];
     if (args.engine === 'fixture') {
-      const fx = process.env.REELWRIGHT_ASR_FIXTURE!;
+      const fx = process.env.KEEPFRAME_ASR_FIXTURE!;
       await voiceWav(args.project, args.includeMusic, dir); // still exercise the audio path
       const raw = fs.readFileSync(fx, 'utf8');
       words = fx.endsWith('.jsonl') || raw.trim().startsWith('{"b"') ? parsePocketsphinx(raw) : parseWhisperJson(JSON.parse(raw));

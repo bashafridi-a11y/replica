@@ -23,7 +23,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
-const DATA = process.env.REELWRIGHT_DATA || path.join(app.getPath('userData'), 'projects');
+const DATA = process.env.KEEPFRAME_DATA || path.join(app.getPath('userData'), 'projects');
 const SETTINGS_FILE = path.join(path.dirname(DATA), 'settings.json');
 const store = new ProjectStore(DATA);
 const queue = new Queue(2); // light jobs: filmstrips, waveforms, proxies
@@ -480,7 +480,8 @@ app.whenReady().then(() => {
     minWidth: 1100,
     minHeight: 680,
     backgroundColor: '#0e0f12',
-    title: 'Reelwright',
+    title: 'Keepframe',
+    icon: path.join(__dirname, '..', '..', 'resources', 'brand', 'icon-512.png'),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

@@ -1,6 +1,6 @@
-# Architecture: Reelwright (a rebuild of CapCut desktop's core editing features)
+# Architecture: Keepframe (a rebuild of CapCut desktop's core editing features)
 
-"Reelwright" is a working codename. The real name gets picked in `/replica-brand`.
+"Keepframe" is a working codename. The real name gets picked in `/replica-brand`.
 
 Phase 1 scope (from `recon.md`): flows F01 (cut a video), F02 (text only; auto captions are phase 3), F03 (music), F09 (export), F10 (reopen a draft). Screens S01–S03, S05–S08 (text only), S12 and S13. Every `must` row in `features.csv`.
 
@@ -144,7 +144,7 @@ Known limits:
 - **Security:** production loads from a custom `app://bundle` protocol instead of `file://`. The CSP only adds `'wasm-unsafe-eval'` for WebAssembly, so no general eval is allowed.
 
 Not verified in the build container:
-- **The two speech engines were never run.** Compiling third-party code was not permitted there. Their output parsers are tested against recorded output in each engine's documented format, and the end-to-end test drives the full captions flow with a recorded-output engine (`REELWRIGHT_ASR_FIXTURE`).
+- **The two speech engines were never run.** Compiling third-party code was not permitted there. Their output parsers are tested against recorded output in each engine's documented format, and the end-to-end test drives the full captions flow with a recorded-output engine (`KEEPFRAME_ASR_FIXTURE`).
 - **Background removal on real people.** The test footage has no person in it, so only the pipeline and parity are proven.
 
 Packaging must ship `whisper-cli`, `pocketsphinx` and its model in `resources/bin` and `resources/models`. CI should build them per platform.

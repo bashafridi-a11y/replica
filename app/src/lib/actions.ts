@@ -42,7 +42,7 @@ export function split() {
     return h && playheadMs > h.clip.startMs && playheadMs < h.clip.startMs + h.clip.durationMs;
   });
   const res = splitAt(p, playheadMs, ids);
-  if (!res.created.length) return S().toast('Move the playhead over a clip to split it');
+  if (!res.created.length) return S().toast('Put the playhead over a clip, then split');
   S().commit(() => res.project);
 }
 

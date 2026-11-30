@@ -22,12 +22,12 @@ describe('project packages', () => {
     let p = addAssets(newProject({ name: 'Trip', width: 1920, height: 1080, fps: 30 }), [a]);
     p = placeClips(p, [clipFromAsset(a)], 0);
     p = { ...p, luts: [{ id: 'lut_1', name: 'look', path: lut }] };
-    const pkg = path.join(OUT, 'trip.reelpack');
+    const pkg = path.join(OUT, 'trip.keepframe');
     const seen: number[] = [];
     await packProject(p, pkg, (x) => seen.push(x));
     expect(seen[seen.length - 1]).toBeCloseTo(1);
     // standard tar tools understand it
-    expect(execFileSync('tar', ['-tf', pkg]).toString().trim().split('\n')).toEqual(['reelwright.json', 'project.json', 'media/ast_1.mp4', 'luts/lut_1.cube']);
+    expect(execFileSync('tar', ['-tf', pkg]).toString().trim().split('\n')).toEqual(['keepframe.json', 'project.json', 'media/ast_1.mp4', 'luts/lut_1.cube']);
     const q = await unpackProject(pkg, path.join(OUT, 'projects'));
     expect(q.id).not.toBe(p.id);
     expect(q.name).toBe('Trip (imported)');
@@ -38,14 +38,14 @@ describe('project packages', () => {
   });
 
   it('refuses packages that try to write outside the project', async () => {
-    const evil = path.join(OUT, 'evil.reelpack');
+    const evil = path.join(OUT, 'evil.keepframe');
     // build a tar by hand with a traversal name using system tar
     const src = path.join(OUT, 'evil-src');
     fs.mkdirSync(path.join(src, 'media'), { recursive: true });
-    fs.writeFileSync(path.join(src, 'reelwright.json'), '{}');
+    fs.writeFileSync(path.join(src, 'keepframe.json'), '{}');
     fs.writeFileSync(path.join(src, 'project.json'), '{}');
     fs.writeFileSync(path.join(OUT, 'pwned.txt'), 'x');
-    execFileSync('tar', ['-cf', evil, '-C', src, 'reelwright.json', 'project.json', '-C', OUT, '../pack/pwned.txt'].filter(Boolean), { stdio: 'ignore' });
+    execFileSync('tar', ['-cf', evil, '-C', src, 'keepframe.json', 'project.json', '-C', OUT, '../pack/pwned.txt'].filter(Boolean), { stdio: 'ignore' });
     await expect(unpackProject(evil, path.join(OUT, 'projects'))).rejects.toThrow(/should not/);
     await expect(writeTar(path.join(OUT, 'x.tar'), [{ name: '../x', data: Buffer.from('a') }])).rejects.toThrow(/bad entry/);
     expect(listTar(evil).length).toBe(3);

@@ -20,7 +20,7 @@ export function App() {
       useStore.getState().open(p);
       const offline = await api.checkMedia(p);
       useStore.getState().setAssetsOffline(offline);
-      if (offline.length) useStore.getState().toast(`${offline.length} media file(s) are missing. Relink them from the Media panel.`, 'error');
+      if (offline.length) useStore.getState().toast(`Can't find ${offline.length} file${offline.length === 1 ? '' : 's'}. Use Relink in the Media panel to point to ${offline.length === 1 ? 'it' : 'them'}.`, 'error');
     } catch (e) {
       useStore.getState().toast(`Couldn't open project: ${(e as Error).message}`, 'error');
     }
