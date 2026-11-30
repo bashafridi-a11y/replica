@@ -1,0 +1,78 @@
+feature,area,priority,original,clone,notes
+Create project with aspect ratio presets (16:9 9:16 1:1 4:5),projects,must,yes,no,S01 S02
+Project gallery with thumbnails duration and date,projects,must,yes,no,S01
+Autosave and reopen drafts exactly as left,projects,must,yes,no,F10
+Relink offline media,projects,must,yes,no,F10 edge
+Import video image and audio by picker and drag-drop,media,must,yes,no,S03
+Thumbnail filmstrips and audio waveforms,media,must,yes,no,S07
+Proxy generation for 4K/HEVC footage,media,must,yes,no,hard part 1
+Real-time preview player with play/pause/scrub/timecode,preview,must,yes,no,S05
+On-canvas transform handles (move scale rotate),preview,must,yes,no,S05
+Multi-track timeline (main + overlay video + audio + text),timeline,must,yes,no,S07
+Magnetic main track (ripple on delete/move),timeline,must,yes,no,S07
+Trim clip edges,timeline,must,yes,no,S07
+Split at playhead,timeline,must,yes,no,S07
+Delete / duplicate / copy-paste clips,timeline,must,yes,no,S07
+Snapping to playhead and clip edges,timeline,must,yes,no,S07
+Timeline zoom,timeline,must,yes,no,S07
+Undo / redo,timeline,must,yes,no,deep history
+Track lock mute hide,timeline,must,yes,no,S07
+Linked audio/video with unlink,timeline,must,yes,no,S07
+Keyboard shortcuts for core edits,timeline,must,yes,no,S15
+Clip volume and fade in/out,audio,must,yes,no,S06
+Add music track from own files,audio,must,yes,no,F03
+Extract audio from video,audio,must,yes,no,F03
+Add text with font size colour stroke shadow background,text,must,yes,no,S08
+Ship open-licensed font set,text,must,no,no,replaces CapCut fonts
+Crop flip rotate,video,must,yes,no,S06
+Opacity,video,must,yes,no,S06
+Export MP4 H.264 up to 1080p,export,must,yes,no,S12
+Export progress with cancel,export,must,yes,no,S12
+Export without watermark on free tier,export,must,no,no,positioning: users hate paywalled exports
+Export 4K / 60fps / HEVC,export,should,yes,no,S12
+Keyframes on transform opacity and volume with easing,animation,should,yes,no,F04 source 1
+In/out/combo animations for clips and text,animation,should,yes,no,S06
+Text animation presets,text,should,yes,no,S08 own presets
+Text style presets,text,should,yes,no,S08 own presets
+Auto captions from speech (on-device),captions,should,yes,no,S09 Whisper-class model
+Editable caption list with timing,captions,should,yes,no,S09
+Caption style presets and bulk styling,captions,should,yes,no,S09
+Export captions as SRT,captions,should,yes,no,
+Speed normal (0.1x-100x),speed,should,yes,no,S06
+Speed curves with presets,speed,should,yes,no,S10
+Reverse and freeze frame,speed,should,yes,no,F07
+Transitions between main-track clips,transitions,should,yes,no,F06 own presets
+Effects on an effect track spanning clips,effects,should,yes,no,F06 own presets
+Filters and colour adjust (exposure contrast saturation temp HSL),color,should,yes,no,S06
+LUT import (.cube),color,should,yes,no,
+Blend modes,video,should,yes,no,F05
+Masks (linear mirror circle rect) with feather and invert,video,should,yes,no,S11
+Chroma key,video,should,yes,no,S11 F08
+Stabilisation,video,should,yes,no,S06
+Audio denoise,audio,should,yes,no,S06
+Voice volume ducking under music,audio,should,yes,no,F03
+Beat marks on music,audio,should,yes,no,F03
+Hardware-accelerated decode/encode with software fallback,export,should,yes,no,F09 edge
+Crash recovery,projects,should,yes,no,F10 edge
+Settings: cache location and clear proxy toggle hw accel,settings,should,yes,no,S13
+Remove background (AI segmentation),ai,could,yes,no,S11 own model
+Text to speech,ai,could,yes,no,licensed TTS API
+Auto reframe to another aspect ratio,ai,could,yes,no,
+Camera / object tracking,video,could,yes,no,source 12
+Picture-in-picture presets,video,could,yes,no,F05
+Stickers library,library,could,yes,no,own or open-licensed set
+Templates system with replaceable slots,templates,could,yes,no,S16 F11
+Adjustment layer track,effects,could,yes,no,
+Export GIF and audio-only,export,could,yes,no,S12
+Export presets per platform (TikTok Reels Shorts YouTube),export,could,yes,no,
+Shortcut presets (Premiere / Final Cut-style),settings,could,yes,no,S15
+Account sign-in and subscription,account,could,yes,no,S14 needed only to sell Pro
+Cloud project sync,account,could,yes,no,S14
+Multi-language UI,settings,could,yes,no,S13
+Royalty-free music and SFX library,audio,could,no,no,license your own catalogue
+CapCut music and sound effects library,library,skip,yes,skip,licensed catalogue owned by CapCut/its partners
+CapCut effects filters transitions stickers as designed,library,skip,yes,skip,their assets; build original presets
+Template marketplace and creator network,templates,skip,yes,skip,a network not a feature
+One-click TikTok posting and TikTok login,integrations,skip,yes,skip,partner deal; official TikTok API later if needed
+Seedance AI video generation and ByteDance TTS voices,ai,skip,yes,skip,their proprietary models
+CapCut fonts and text templates,text,skip,yes,skip,licensed fonts and their designs
