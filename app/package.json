@@ -3,7 +3,7 @@
   "productName": "Keepframe",
   "version": "0.1.0",
   "private": true,
-  "description": "Desktop video editor (phase 1: core edit loop)",
+  "description": "Keepframe: a video editor where every export is yours. No watermark, no account.",
   "main": "dist-electron/electron/main.js",
   "scripts": {
     "dev": "npm run build:main && node scripts/copy-mediapipe.mjs && concurrently -k \"vite\" \"wait-on tcp:5173 && cross-env VITE_DEV=1 electron .\"",
@@ -85,20 +85,8 @@
     "asar": true,
     "mac": {
       "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        }
+        "dmg",
+        "zip"
       ],
       "category": "public.app-category.video",
       "icon": "resources/brand/icon-1024.png",
@@ -109,13 +97,7 @@
     },
     "win": {
       "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
+        "nsis"
       ],
       "icon": "resources/brand/icon-256.png"
     },
@@ -127,25 +109,15 @@
     },
     "linux": {
       "target": [
-        {
-          "target": "AppImage",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        },
-        {
-          "target": "deb",
-          "arch": [
-            "x64",
-            "arm64"
-          ]
-        }
+        "AppImage",
+        "deb"
       ],
       "category": "AudioVideo",
       "icon": "resources/brand/icon-512.png",
       "maintainer": "Keepframe",
       "synopsis": "Edit videos you own. Free exports, no watermark."
-    }
-  }
+    },
+    "publish": null
+  },
+  "homepage": "https://github.com/bashafridi-a11y/replica"
 }
