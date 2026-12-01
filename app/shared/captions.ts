@@ -73,7 +73,7 @@ export function parsePocketsphinx(out: string, offsetMs = 0): Word[] {
 }
 
 /** Group words into readable caption lines. */
-export function buildLines(words: Word[], opts: { maxChars?: number; maxMs?: number; gapMs?: number } = {}): Line[] {
+export function buildLines(words: Word[], opts: { maxChars?: number; maxMs?: number; gapMs?: number; maxWords?: number } = {}): Line[] {
   const maxChars = opts.maxChars ?? 32;
   const maxMs = opts.maxMs ?? 3500;
   const gapMs = opts.gapMs ?? 600;
@@ -88,7 +88,7 @@ export function buildLines(words: Word[], opts: { maxChars?: number; maxMs?: num
     if (cur.length) {
       const last = cur[cur.length - 1];
       const len = cur.map((x) => x.text).join(' ').length + 1 + w.text.length;
-      if (w.start - last.end > gapMs || len > maxChars || w.end - cur[0].start > maxMs || /[.!?]$/.test(last.text)) flush();
+      if (w.start - last.end > gapMs || len > maxChars || w.end - cur[0].start > maxMs || /[.!?]$/.test(last.text) || (opts.maxWords && cur.length >= opts.maxWords)) flush();
     }
     cur.push(w);
   }
@@ -168,14 +168,41 @@ export function parseSrt(text: string): Line[] {
 
 // ---------- styles ----------
 
-export const CAPTION_STYLES: { id: string; name: string; style: Partial<TextStyle>; y: number }[] = [
+export const CAPTION_STYLES: { id: string; name: string; style: Partial<TextStyle>; y: number; words?: number }[] = [
   { id: 'classic', name: 'Classic', style: { fontFamily: 'Inter', fontSize: 64, bold: true, color: '#ffffff', strokeWidth: 0, shadow: true, background: null, highlight: null }, y: 0.36 },
   { id: 'boxed', name: 'Boxed', style: { fontFamily: 'Inter', fontSize: 58, bold: true, color: '#ffffff', background: '#000000', shadow: false, strokeWidth: 0, highlight: null }, y: 0.36 },
   { id: 'pop', name: 'Pop', style: { fontFamily: 'Montserrat', fontSize: 78, bold: true, color: '#ffffff', strokeColor: '#000000', strokeWidth: 7, shadow: false, background: null, highlight: '#ffd24d' }, y: 0.22 },
   { id: 'karaoke', name: 'Karaoke', style: { fontFamily: 'Inter', fontSize: 68, bold: true, color: '#ffffff', strokeColor: '#000000', strokeWidth: 4, shadow: true, background: null, highlight: '#3ccf91' }, y: 0.3 },
   { id: 'bold', name: 'Bold caps', style: { fontFamily: 'Bebas Neue', fontSize: 110, bold: false, color: '#ffd24d', strokeColor: '#000000', strokeWidth: 6, shadow: true, background: null, highlight: null }, y: 0.25 },
   { id: 'minimal', name: 'Minimal', style: { fontFamily: 'Inter', fontSize: 46, bold: false, color: '#ffffff', strokeWidth: 0, shadow: true, background: null, highlight: null }, y: 0.4 },
+  // short-form styles: a few words at a time, the spoken word stands out, placed clear of the apps' buttons and text
+  { id: 'punch', name: 'Punch', style: { fontFamily: 'Montserrat', fontSize: 84, bold: true, color: '#ffffff', strokeColor: '#000000', strokeWidth: 8, shadow: false, background: null, highlight: '#ffd24d', uppercase: true, pop: true }, y: 0.16, words: 3 },
+  { id: 'oneword', name: 'One word', style: { fontFamily: 'Bebas Neue', fontSize: 170, bold: false, color: '#ffffff', strokeColor: '#000000', strokeWidth: 9, shadow: true, background: null, highlight: '#3ccf91', uppercase: true, pop: true }, y: 0.12, words: 1 },
+  { id: 'wordbox', name: 'Word box', style: { fontFamily: 'Inter', fontSize: 76, bold: true, color: '#ffffff', strokeWidth: 0, shadow: true, background: null, highlight: '#6d4cff', highlightBox: true }, y: 0.18, words: 4 },
+  { id: 'neon', name: 'Neon', style: { fontFamily: 'Montserrat', fontSize: 78, bold: true, color: '#7df9ff', strokeColor: '#00323d', strokeWidth: 4, shadow: true, background: null, highlight: '#ff4fd8', uppercase: true }, y: 0.16, words: 3 },
 ];
+
+/**
+ * Where a caption preset sits on a canvas. Short-form presets (with `words`) are centred in the area the apps leave
+ * free (a little left of centre, away from the like/share column) and shrink to fit its width.
+ */
+export function presetLayout(preset: (typeof CAPTION_STYLES)[number], canvas: { width: number; height: number }): { x: number; y: number; maxWidth?: number } {
+  const y = Math.round(preset.y * canvas.height);
+  if (!preset.words) return { x: 0, y };
+  return { x: Math.round(-0.05 * canvas.width), y, maxWidth: Math.round(0.76 * canvas.width) };
+}
+
+/** Rebuild caption lines from their words, `maxWords` per line (undefined = the normal length-based lines). */
+export function rechunkCaptions(clips: Clip[], style: TextStyle, maxWords?: number): Clip[] {
+  const words: Word[] = [...clips].sort((a, b) => a.startMs - b.startMs).flatMap((c) => wordsFor(c).map((w) => ({ start: c.startMs + w.t0, end: c.startMs + w.t1, text: w.text })));
+  const { x = 0, y = 0 } = clips[0]?.transform ?? {};
+  return buildLines(words, { maxWords }).map((l) => {
+    const c = lineToClip(l, style);
+    c.transform.x = x;
+    c.transform.y = y;
+    return c;
+  });
+}
 
 export function captionStyle(id: string): TextStyle {
   const s = CAPTION_STYLES.find((x) => x.id === id) ?? CAPTION_STYLES[0];

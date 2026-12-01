@@ -125,3 +125,18 @@ describe('accents and scripts survive', () => {
     expect(w[5].end).toBeCloseTo(2010);
   });
 });
+
+describe('short-form caption styles', () => {
+  it('re-splits lines into N words, keeping every word and its timing', async () => {
+    const { buildLines, captionStyle, lineToClip, rechunkCaptions, wordsFor, CAPTION_STYLES } = await import('../shared/captions');
+    const words = 'this is how you edit a video in one click'.split(' ').map((t, i) => ({ text: t, start: i * 300, end: i * 300 + 250 }));
+    const clips = buildLines(words).map((l) => lineToClip(l, captionStyle('classic')));
+    const three = rechunkCaptions(clips, captionStyle('punch'), 3);
+    expect(three.map((c) => c.text!.content)).toEqual(['this is how', 'you edit a', 'video in one', 'click']);
+    const back = three.flatMap((c) => wordsFor(c).map((w) => [w.text, c.startMs + w.t0, c.startMs + w.t1]));
+    expect(back).toEqual(words.map((w) => [w.text, w.start, w.end]));
+    expect(rechunkCaptions(three, captionStyle('classic')).map((c) => c.text!.content).join(' ')).toBe(words.map((w) => w.text).join(' '));
+    // the short-form presets keep clear of the apps' bottom text (y is from the centre, as a fraction of height)
+    for (const s of CAPTION_STYLES.filter((x) => x.words)) expect(s.y).toBeLessThanOrEqual(0.2);
+  });
+});

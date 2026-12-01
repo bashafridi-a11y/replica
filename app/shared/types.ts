@@ -68,6 +68,10 @@ export interface TextStyle {
   shadow: boolean;
   background: string | null;
   highlight?: string | null; // captions: colour of the word being spoken
+  uppercase?: boolean; // draw in capitals (the stored text keeps its case)
+  highlightBox?: boolean; // captions: a box in the highlight colour behind the spoken word, instead of recolouring it
+  pop?: boolean; // captions: the spoken word is drawn slightly larger
+  maxWidth?: number; // canvas px: shrink the text to fit this width (short-form captions stay inside the safe area)
 }
 
 export type ClipKind = 'media' | 'text' | 'effect';
@@ -201,6 +205,7 @@ export interface Track {
   hidden: boolean;
   clips: Clip[];
   captions?: boolean; // a text track holding generated/imported captions
+  captionWords?: number; // captions: words per line the track was built with (unset = by length)
 }
 
 export interface Canvas {

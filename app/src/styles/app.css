@@ -304,3 +304,10 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .auto .note { margin-bottom: 10px; line-height: 1.45; }
 .ae-report { list-style: none; padding: 10px 12px; margin: 12px 0 0; background: var(--surface-2, #1d2026); border-radius: 8px; color: var(--text-dim); font-size: var(--text-sm); line-height: 1.7; }
 .ae-report b { color: var(--text); }
+
+/* safe zones over the preview */
+.sz { position: absolute; pointer-events: none; }
+.sz-band { position: absolute; background: rgba(255, 90, 95, 0.28); outline: 1px dashed rgba(255, 90, 95, 0.8); outline-offset: -1px; }
+.sz-label { position: absolute; left: 8px; top: 6px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, 0.55); padding: 2px 6px; border-radius: 4px; }
+.sz-warn { color: var(--warning, #ffb547); font-size: var(--text-xs); margin-right: 8px; }
+.transport .right { display: flex; align-items: center; gap: 6px; }

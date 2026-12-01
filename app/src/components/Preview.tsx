@@ -8,6 +8,7 @@ import { api } from '../lib/api';
 import { Engine } from '../lib/engine';
 import { timecode } from '../lib/format';
 import { useStore } from '../lib/store';
+import { coveredText, SAFE_ZONES, type SafeZone } from '../../shared/safezones';
 import { measureText } from '../lib/text';
 import { IconPause, IconPlay } from './icons';
 
@@ -45,6 +46,7 @@ function hit(box: NonNullable<ReturnType<typeof layerBox>>, x: number, y: number
 export function Preview() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [zone, setZone] = useState<SafeZone | null>(null);
   const engineRef = useRef<Engine>();
   const sizeRef = useRef({ w: 2, h: 2 });
   const [size, setSize] = useState({ w: 0, h: 0, left: 0, top: 0 });
@@ -242,11 +244,12 @@ export function Preview() {
     <section className="preview">
       <div className={`stage ${picking ? 'picking' : ''}`} ref={stageRef} onPointerDown={onStageDown}>
         <canvas ref={canvasRef} style={{ width: size.w, height: size.h, position: 'absolute', left: size.left, top: size.top }} data-testid="preview-canvas" />
+        {zone && <SafeZoneOverlay zone={zone} box={size} />}
         <Handles ds={ds} left={size.left} top={size.top} onMove={startMove} onScale={startScale} onRotate={startRotate} />
         {guides.v && <div className="guide" style={{ left: size.left + size.w / 2, top: size.top, width: 1, height: size.h }} />}
         {guides.h && <div className="guide" style={{ top: size.top + size.h / 2, left: size.left, height: 1, width: size.w }} />}
       </div>
-      <Transport />
+      <Transport zone={zone} setZone={setZone} />
     </section>
   );
 }
@@ -290,7 +293,23 @@ function Handles(props: {
   );
 }
 
-function Transport() {
+/** Shaded bands where the app draws its own buttons and text over the video. */
+function SafeZoneOverlay({ zone, box }: { zone: SafeZone; box: { w: number; h: number; left: number; top: number } }) {
+  const band = (style: React.CSSProperties) => <div className="sz-band" style={style} />;
+  return (
+    <div className="sz" style={{ left: box.left, top: box.top, width: box.w, height: box.h }} data-testid="safe-zone">
+      {band({ left: 0, right: 0, top: 0, height: `${zone.top * 100}%` })}
+      {band({ left: 0, right: 0, bottom: 0, height: `${zone.bottom * 100}%` })}
+      {band({ right: 0, top: `${zone.top * 100}%`, bottom: `${zone.bottom * 100}%`, width: `${zone.right * 100}%` })}
+      {band({ left: 0, top: `${zone.top * 100}%`, bottom: `${zone.bottom * 100}%`, width: `${zone.left * 100}%` })}
+      <span className="sz-label">{zone.name} covers the shaded areas (approximate)</span>
+    </div>
+  );
+}
+
+function Transport({ zone, setZone }: { zone: SafeZone | null; setZone: (z: SafeZone | null) => void }) {
+  const project = useStore((s) => s.project!);
+  const covered = zone ? coveredText(project, zone) : [];
   const quality = useStore((s) => s.previewQuality);
   const t = useStore((s) => s.playheadMs);
   const playing = useStore((s) => s.playing);
@@ -301,6 +320,21 @@ function Transport() {
       <span className="timecode" data-testid="timecode"><b>{timecode(t, fps)}</b> / {timecode(dur, fps)}</span>
       <button className="play" onClick={A.togglePlay} title="Play/Pause (Space)" data-testid="play">{playing ? <IconPause /> : <IconPlay />}</button>
       <div className="right">
+        {zone && covered.length > 0 && (
+          <span className="sz-warn" data-testid="safe-zone-warning" title={covered.map((c) => `“${c.text}” is under the ${c.where} of ${zone.name}`).join('\n')}>
+            {covered.length} {covered.length === 1 ? 'text is' : 'texts are'} under {zone.name}'s buttons
+          </span>
+        )}
+        <select
+          value={zone?.id ?? ''}
+          title="Show where TikTok, Reels or Shorts put their buttons and text over your video"
+          aria-label="Safe zones"
+          data-testid="safe-zones"
+          onChange={(e) => setZone(SAFE_ZONES.find((z) => z.id === e.target.value) ?? null)}
+        >
+          <option value="">Safe zones: off</option>
+          {SAFE_ZONES.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
+        </select>
         <select
           value={quality}
           title="Preview quality: lower it if playback stutters. Exports are always full quality."

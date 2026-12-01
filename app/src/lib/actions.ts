@@ -1,5 +1,5 @@
 import { sourceTime } from '../../shared/anim';
-import { CAPTION_STYLES, captionStyle, lineToClip, parseSrt, toSrt, wordsFor } from '../../shared/captions';
+import { CAPTION_STYLES, captionStyle, lineToClip, parseSrt, presetLayout, rechunkCaptions, toSrt, wordsFor } from '../../shared/captions';
 import { finalize, newTrack } from '../../shared/timeline';
 import type { CaptionLine } from '../../shared/types';
 import { subjectCenter } from './segment';
@@ -367,16 +367,19 @@ export const captionTrack = (p: Project) => p.tracks.find((t) => t.captions);
 export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: number) {
   const p = P();
   const preset = CAPTION_STYLES.find((s) => s.id === styleId) ?? CAPTION_STYLES[0];
-  const style = { ...captionStyle(preset.id) };
-  const y = (yFrac ?? preset.y) * p.canvas.height;
-  const clips = lines.map((l) => {
+  const lay = presetLayout(preset, p.canvas);
+  const style = { ...captionStyle(preset.id), maxWidth: lay.maxWidth };
+  const y = yFrac !== undefined ? yFrac * p.canvas.height : lay.y;
+  let clips = lines.map((l) => {
     const c = lineToClip(l, style);
+    c.transform.x = lay.x;
     c.transform.y = Math.round(y);
     return c;
   });
+  if (preset.words) clips = rechunkCaptions(clips, style, preset.words);
   S().commit((pp) => {
     const tracks = pp.tracks.filter((t) => !t.captions);
-    const track = { ...newTrack('text'), captions: true, clips };
+    const track = { ...newTrack('text'), captions: true, captionWords: preset.words, clips };
     return finalize({ ...pp, tracks: [...tracks, track] });
   });
 }
@@ -393,11 +396,23 @@ function editCaptions(fn: (c: Clip) => void, coalesce?: string) {
 
 export function applyCaptionStyle(styleId: string) {
   const preset = CAPTION_STYLES.find((s) => s.id === styleId) ?? CAPTION_STYLES[0];
-  const st = captionStyle(preset.id);
-  const h = P().canvas.height;
+  const lay = presetLayout(preset, P().canvas);
+  const st = { ...captionStyle(preset.id), maxWidth: lay.maxWidth };
+  const t = captionTrack(P());
+  if (t && (t.captionWords ?? 0) !== (preset.words ?? 0)) {
+    // a different words-per-line: rebuild the lines from their words, in the new style
+    S().commit((p) => {
+      const tr = captionTrack(p);
+      if (!tr) return p;
+      const clips = rechunkCaptions(tr.clips, st, preset.words).map((c) => ({ ...c, transform: { ...c.transform, x: lay.x, y: lay.y } }));
+      return finalize({ ...p, tracks: p.tracks.map((x) => (x.id === tr.id ? { ...x, clips, captionWords: preset.words } : x)) });
+    });
+    return;
+  }
   editCaptions((c) => {
     c.text = { ...st, content: c.text?.content ?? '' };
-    c.transform.y = Math.round(preset.y * h);
+    c.transform.x = lay.x;
+    c.transform.y = lay.y;
   });
 }
 
