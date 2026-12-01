@@ -146,7 +146,21 @@ jobs:
               EXTRA="-c.mac.identity=-"
             fi
           fi
-          npx electron-builder ${{ matrix.eb }} --publish never $EXTRA
+          # electron-builder downloads its tools from GitHub, which sometimes fails briefly ("status code 618").
+          # Retry only those download failures, up to 3 times; any other error fails at once.
+          for attempt in 1 2 3; do
+            set +e
+            npx electron-builder ${{ matrix.eb }} --publish never $EXTRA 2>&1 | tee "$RUNNER_TEMP/eb.log"
+            code=${PIPESTATUS[0]}
+            set -e
+            [ "$code" = 0 ] && break
+            if [ "$attempt" -lt 3 ] && grep -q "cannot resolve https://" "$RUNNER_TEMP/eb.log"; then
+              echo "::warning::electron-builder couldn't download a tool (attempt $attempt). Retrying in 30 s."
+              sleep 30
+            else
+              exit "$code"
+            fi
+          done
       - name: Smoke test the packaged app (Linux)
         if: matrix.os == 'linux'
         run: |
