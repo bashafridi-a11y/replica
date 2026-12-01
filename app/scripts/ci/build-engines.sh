@@ -36,7 +36,11 @@ cd "$WORK"
 
 # --- whisper.cpp ---
 git clone --depth 1 --branch "$WHISPER_VER" https://github.com/ggerganov/whisper.cpp
-cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF
+# Intel Macs: no Metal. ggml's Metal kernels need Apple-silicon GPU features; on Intel/AMD GPUs most are skipped and
+# CI saw Whisper loop for 170 s on a 3 s clip and return garbage. The CPU path (AVX2) is reliable there.
+WHISPER_GPU=()
+if [ "$OS" = mac ] && [ "$ARCH" = x64 ]; then WHISPER_GPU=(-DGGML_METAL=OFF); fi
+cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF ${WHISPER_GPU[@]+"${WHISPER_GPU[@]}"}
 cmake --build whisper.cpp/build --config Release -j"$JOBS" --target whisper-cli
 find whisper.cpp/build -name "whisper-cli$EXE" -type f -exec cp {} "$OUT/" \;
 
