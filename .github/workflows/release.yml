@@ -97,6 +97,25 @@ jobs:
           for v in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
             if [ -z "${!v:-}" ]; then unset "$v"; fi
           done
+          # certificates arrive as base64 text; pasted secrets often pick up line breaks, which electron-builder
+          # then reads as a file name. Decode to a real file (ignoring whitespace) and point it there instead.
+          decode_cert() { # $1 = variable name holding base64, $2 = output file
+            printf '%s' "${!1}" | tr -d ' \r\n\t' | base64 --decode > "$2" 2>/dev/null || { echo "::error::$1 is not valid base64. Re-copy it (base64 -i file.p12 | pbcopy) and paste it into the secret again."; exit 1; }
+            [ -s "$2" ] || { echo "::error::$1 decoded to an empty file"; exit 1; }
+          }
+          if [ -n "${CSC_LINK:-}" ]; then
+            decode_cert CSC_LINK "$RUNNER_TEMP/mac-cert.p12"
+            if [ "${{ matrix.os }}" = "mac" ]; then
+              # LibreSSL reads the .p12 formats Keychain and macOS openssl make; a wrong password or file fails here clearly
+              /usr/bin/openssl pkcs12 -in "$RUNNER_TEMP/mac-cert.p12" -noout -passin env:CSC_KEY_PASSWORD 2>/dev/null \
+                || { echo "::error::The Mac certificate didn't open with MAC_CERT_PASSWORD. Check the password, and that MAC_CERT_P12_BASE64 is the .p12 (certificate + key)."; exit 1; }
+            fi
+            export CSC_LINK="$RUNNER_TEMP/mac-cert.p12"
+          fi
+          if [ -n "${WIN_CSC_LINK:-}" ]; then
+            decode_cert WIN_CSC_LINK "$RUNNER_TEMP/win-cert.pfx"
+            export WIN_CSC_LINK="$RUNNER_TEMP/win-cert.pfx"
+          fi
           EXTRA=""
           if [ "${{ matrix.os }}" = "mac" ]; then
             if [ -n "${CSC_LINK:-}" ]; then
