@@ -58,3 +58,13 @@ Only reproduced bugs are listed. Severity: S1 data loss, security or core flow b
 - **Actual:** nothing happens and the test times out. `electron/matte.ts` and `electron/media.ts` asked for `libx264` by name, and the LGPL ffmpeg in the installers doesn't include it (GPL). Local tests passed because they used the machine's ffmpeg, which does include x264.
 - **Fix:** `electron/encoders.ts` picks the working-file encoder from what actually works: x264, else OpenH264 (shipped), else a hardware H.264 encoder. OpenH264 and hardware encoders get a bitrate sized to the picture. Unit tests in `tests/encoders.test.ts`; the CI packaged test checks the real shipped ffmpeg.
 - **Status:** fixed, pending the next CI run for confirmation on the shipped ffmpeg.
+
+## BUG-6 (S1): on Intel Macs, nothing imports
+
+- **Found by:** the founder, on an Intel Mac with the signed CI build.
+- **Steps:** install `keepframe-mac-x64`, create a project, import any .mp4 or .mov.
+- **Expected:** the clip imports.
+- **Actual:** it doesn't import.
+- **Likely cause:** the engines (ffmpeg, ffprobe, whisper-cli, pocketsphinx) were compiled on GitHub's macOS 15 runner with no deployment target, so they were marked as needing that macOS or newer. Electron itself supports older macOS, so the app opened, but macOS refused to start ffprobe. CI never ran the bundled engines inside the Mac app: the packaged-app test was Linux-only.
+- **Fix:** every Mac engine is built for macOS 11+ (`MACOSX_DEPLOYMENT_TARGET`), and the build fails if any engine needs a newer macOS (`otool` minos check) or the wrong chip (`lipo`). The app declares macOS 11 as its minimum, and the packaged-app smoke test now also runs on the Mac jobs that build for their own chip.
+- **Status:** fix pushed. Confirm by installing the next Intel build on the same Mac (and the founder's `ffprobe -version` output to confirm the cause).

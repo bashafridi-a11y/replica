@@ -22,6 +22,11 @@ if [ "$HOST" != "$ARCH" ]; then
 fi
 MAC_ARCH=""; [ "$OS" = mac ] && MAC_ARCH=$([ "$ARCH" = arm64 ] && echo arm64 || echo x86_64)
 CMAKE_ARCH=(); [ "$OS" = mac ] && CMAKE_ARCH=(-DCMAKE_OSX_ARCHITECTURES="$MAC_ARCH")
+# macOS: build for macOS 11 and later. By default clang marks binaries "needs this runner's macOS (15.x) or newer",
+# so on an older Mac the app opened but macOS refused to start the bundled ffmpeg/ffprobe, and nothing imported.
+# clang, make and cmake all honour this variable. 11.0 is also the oldest macOS that Electron 33 supports.
+MAC_MIN=11.0
+if [ "$OS" = mac ]; then export MACOSX_DEPLOYMENT_TARGET=$MAC_MIN; CMAKE_ARCH+=(-DCMAKE_OSX_DEPLOYMENT_TARGET=$MAC_MIN); fi
 echo "engines: building $OS-$ARCH on a $HOST runner$([ $CROSS = 1 ] && echo ' (cross-compiling)')"
 cd "$WORK"
 
@@ -94,7 +99,12 @@ if [ "$OS" = mac ]; then
   for f in ffmpeg ffprobe whisper-cli pocketsphinx; do
     got=$(lipo -archs "$OUT/$f")
     [ "$got" = "$MAC_ARCH" ] || { echo "$f is built for '$got', expected $MAC_ARCH" >&2; exit 1; }
+    minos=$(otool -l "$OUT/$f" | awk '/LC_BUILD_VERSION/{b=1} b&&$1=="minos"{print $2; exit}')
+    [ -z "$minos" ] && minos=$(otool -l "$OUT/$f" | awk '/LC_VERSION_MIN_MACOSX/{b=1} b&&$1=="version"{print $2; exit}')
+    # must not need a newer macOS than MAC_MIN
+    [ -n "$minos" ] && [ "$(printf '%s\n%s\n' "$minos" "$MAC_MIN" | sort -V | tail -1)" = "$MAC_MIN" ] \
+      || { echo "$f needs macOS ${minos:-unknown}, but the app supports macOS $MAC_MIN and later" >&2; exit 1; }
   done
-  echo "engines are $MAC_ARCH"
+  echo "engines are $MAC_ARCH and run on macOS $MAC_MIN and later"
 fi
 ls -la "$OUT"

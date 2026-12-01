@@ -166,6 +166,12 @@ jobs:
         run: |
           DIR=$(ls -d release/linux*-unpacked | head -1)
           PACKAGED=$DIR/keepframe xvfb-run -a npx playwright test e2e/packaged.spec.ts --trace off
+      - name: Smoke test the packaged app (macOS, when built on its own chip)
+        # import, preview, background removal and export with the engines inside the signed .app
+        if: matrix.os == 'mac' && !(matrix.arch == 'arm64' && runner.arch == 'X64')
+        run: |
+          APP=$(ls -d release/mac*/Keepframe.app | head -1)
+          PACKAGED="$APP/Contents/MacOS/Keepframe" npx playwright test e2e/packaged.spec.ts --trace off
       - uses: actions/upload-artifact@v4
         with:
           name: keepframe-${{ matrix.os }}-${{ matrix.arch }}
