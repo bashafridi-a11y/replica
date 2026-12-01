@@ -80,6 +80,12 @@ uniform vec4 uWarpB[6]; // direction.xy, mode (0 bulge, 1 push), unused
 uniform vec2 uLegs; // below y (source v) stretch the picture down by this factor
 uniform vec4 uSkinA; uniform vec2 uSkinB; // face ellipse (x, y, rx, ry) ; (angle, smoothing amount)
 uniform vec4 uMouthA; uniform vec2 uMouthB; // mouth ellipse ; (angle, whitening amount)
+// magic eraser (shared/erase.ts): ovals in source uv, filled from the empty-scene picture or their surroundings
+uniform int uEraseN;
+uniform vec4 uEraseA[4]; // centre.xy, radius.xy
+uniform vec4 uEraseB[4]; // method (0 plate, 1 fill), feather
+uniform int uHasPlate;
+uniform sampler2D uPlate;
 uniform int uMaskShape; // 0 none, 1 linear, 2 mirror, 3 circle, 4 rect
 uniform vec4 uMaskA; // x, y, w, h (fractions of box)
 uniform vec4 uMaskB; // rotation(rad), feather, roundness, invert
@@ -111,6 +117,25 @@ float inEllipse(vec2 suv, vec4 e, float angle) {
   q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
   return 1.0 - smoothstep(0.75, 1.0, length(q / max(e.zw, vec2(1e-4))));
 }
+// same as areaCover() in shared/erase.ts
+float eraseCover(vec2 suv, int i) {
+  float d = length((suv - uEraseA[i].xy) / max(uEraseA[i].zw, vec2(1e-4)));
+  float f = clamp(uEraseB[i].y, 0.001, 1.0);
+  return 1.0 - smoothstep(1.0 - f, 1.0, d);
+}
+// fill from just outside the oval: 24 points around it, the nearest weigh most
+vec3 ringFill(vec2 suv, int i) {
+  vec3 acc = vec3(0.0); float wsum = 0.0;
+  for (int k = 0; k < 24; k++) {
+    float a = float(k) * 0.2618;
+    vec2 b = clamp(uEraseA[i].xy + vec2(cos(a), sin(a)) * uEraseA[i].zw * 1.12, vec2(0.001), vec2(0.999));
+    vec4 t = texture(uTex, b);
+    vec2 dd = (b - suv) * vec2(uRtAspect, 1.0);
+    float w = 1.0 / (dot(dd, dd) + 1e-5);
+    acc += (t.a > 0.0 ? t.rgb / t.a : vec3(0.0)) * w; wsum += w;
+  }
+  return acc / wsum;
+}
 float maskAlpha() {
   if (uMaskShape == 0) return 1.0;
   vec2 q = (vUV - 0.5 - uMaskA.xy) * uBox;
@@ -138,6 +163,13 @@ void main() {
   vec4 tex = texture(uTex, suv);
   vec3 col = tex.a > 0.0 ? tex.rgb / tex.a : vec3(0.0); // work unpremultiplied
   float alpha = tex.a;
+  for (int i = 0; i < 4; i++) {
+    if (i >= uEraseN) break;
+    float cov = eraseCover(suv, i);
+    if (cov <= 0.0) continue;
+    vec3 fillc = (uEraseB[i].x < 0.5 && uHasPlate == 1) ? texture(uPlate, suv).rgb : ringFill(suv, i);
+    col = mix(col, fillc, cov);
+  }
   if (uSharpen > 0.0) {
     vec3 n = texture(uTex, suv + vec2(uTexel.x, 0.0)).rgb + texture(uTex, suv - vec2(uTexel.x, 0.0)).rgb
            + texture(uTex, suv + vec2(0.0, uTexel.y)).rgb + texture(uTex, suv - vec2(0.0, uTexel.y)).rgb;

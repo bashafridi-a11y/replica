@@ -1,3 +1,4 @@
+import type { EraseArea } from './erase';
 import type { Figure, Retouch } from './retouch';
 // Canonical project schema. Persisted as JSON, versioned.
 
@@ -33,7 +34,7 @@ export interface MediaAsset {
   beats?: number[]; // source ms of detected beats
 }
 
-export type VariantKind = 'reversed' | 'stabilized' | 'denoised' | 'matte' | 'face' | 'pose'; // face/pose: landmark tracks (JSON)
+export type VariantKind = 'reversed' | 'stabilized' | 'denoised' | 'matte' | 'face' | 'pose' | 'plate'; // face/pose: landmark tracks (JSON); plate: empty-scene image for the eraser
 
 export const WAVEFORM_RATE = 100;
 export const FILMSTRIP_TILE_W = 160;
@@ -115,6 +116,7 @@ export interface Clip {
   removeBg?: boolean; // uses the 'matte' variant as alpha
   retouch?: Retouch; // face retouch, uses the 'face' landmark track
   figure?: Figure; // body shape, uses the 'pose' landmark track
+  erase?: EraseArea[]; // magic eraser areas
 }
 
 export interface CaptionWord {
@@ -324,6 +326,7 @@ export interface Api {
   trackFrame(jobId: string, n: number): Promise<FrameLayer | null>;
   trackSave(jobId: string, projectId: string, assetId: string, kind: 'face' | 'pose', json: string): Promise<MediaAsset>;
   trackCancel(jobId: string): Promise<void>;
+  makePlate(projectId: string, asset: MediaAsset): Promise<MediaAsset>;
   matteBegin(projectId: string, asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
   matteFrame(jobId: string, n: number): Promise<FrameLayer | null>;
   matteWrite(jobId: string, gray: Uint8Array): Promise<void>;

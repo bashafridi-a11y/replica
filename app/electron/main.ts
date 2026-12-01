@@ -12,6 +12,7 @@ import * as asr from './asr';
 import * as tts from './tts';
 import { MatteJobs } from './matte';
 import { TrackJobs } from './tracks';
+import { makePlate } from './plate';
 import { PACKAGE_EXT, packProject, unpackProject } from './pack';
 import { decodeMatrix } from './media';
 import { FFMPEG, run } from './ffmpeg';
@@ -410,6 +411,13 @@ function registerIpc() {
     return assets.get(assetId)!.asset;
   });
   handle('track:cancel', (id: string) => tracks.cancel(id));
+  // magic eraser: the clip's empty-scene picture
+  handle('plate:make', async (projectId: string, asset: MediaAsset) => {
+    const live = assets.get(asset.id)?.asset ?? asset;
+    const file = await makePlate(live, path.join(store.cache(projectId), 'variants'), (p) => progress('plate', p));
+    mergeAsset(projectId, asset.id, (a) => ({ ...a, variants: { ...(a.variants ?? {}), plate: file } }));
+    return assets.get(asset.id)!.asset;
+  });
   handle('frames:sample', async (asset: MediaAsset, times: number[], width: number) => {
     const w = Math.max(2, Math.round(width / 2) * 2);
     const h = Math.max(2, Math.round((w * asset.height) / asset.width / 2) * 2);

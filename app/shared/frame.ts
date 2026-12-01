@@ -2,6 +2,7 @@
 // (preview and export) and by the main process (which frames to decode for export).
 
 import { audioSilencedBySpeed, visualAt, sourceTime } from './anim';
+import { activeAreas, type EraseArea } from './erase';
 import { hasFigure, hasRetouch, type Figure, type Retouch } from './retouch';
 import { activeWord } from './captions';
 import { assetOf, clipEnd } from './timeline';
@@ -35,6 +36,7 @@ export interface LayerDesc {
   chroma?: Chroma;
   matte?: { file: string; ms: number }; // background removal: alpha from a matte video
   look?: { face?: { file: string; ms: number }; pose?: { file: string; ms: number }; retouch?: Retouch; figure?: Figure }; // face retouch, body shape
+  erase?: { areas: EraseArea[]; plate?: string }; // magic eraser (plate: the clip's empty-scene picture)
   activeWord?: number; // captions with a highlight colour
 }
 
@@ -108,10 +110,14 @@ function layerFor(p: Project, track: Track, c: Clip, t: number): LayerDesc | nul
   const face = hasRetouch(c.retouch) && a.variants?.face && !c.stabilize ? { file: a.variants.face, ms } : undefined;
   const pose = hasFigure(c.figure) && a.variants?.pose && !c.stabilize ? { file: a.variants.pose, ms } : undefined;
   const look = face || pose ? { ...(face ? { face, retouch: c.retouch } : {}), ...(pose ? { pose, figure: c.figure } : {}) } : undefined;
+  // magic eraser: areas filled from the empty-scene picture (made from the original frames) or their surroundings
+  const areas = c.stabilize ? [] : activeAreas(c);
+  const erase = areas.length ? { areas, ...(a.variants?.plate && a.kind === 'video' ? { plate: a.variants.plate } : {}) } : undefined;
   return {
     ...base,
     ...(matte ? { matte } : {}),
     ...(look ? { look } : {}),
+    ...(erase ? { erase } : {}),
     kind: 'media',
     assetId: a.id,
     file: src.file,

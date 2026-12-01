@@ -1,5 +1,6 @@
 // WebGL2 compositor. The single renderer for both the preview and every exported frame.
 import type { FrameDesc, LayerDesc } from '../../../shared/frame';
+import { MAX_ERASE } from '../../../shared/erase';
 import { MAX_WARPS, retouchUniforms, trackAt, type LandmarkTrack } from '../../../shared/retouch';
 import { sourceKey } from '../../../shared/frame';
 import { FILTERS, parseCube } from '../../../shared/looks';
@@ -239,7 +240,62 @@ export class Compositor {
 
   /** Load every LUT the project uses. Resolves when all are ready (export waits on this). */
   async prepare(project: Project): Promise<void> {
-    await Promise.all((project.luts ?? []).map((l) => this.loadLut(l.id, l.path)));
+    await Promise.all([
+      ...(project.luts ?? []).map((l) => this.loadLut(l.id, l.path)),
+      ...project.assets.map((a) => a.variants?.plate).filter((f): f is string => !!f).map((f) => this.loadPlate(f)),
+    ]);
+  }
+
+  // ---------- magic eraser ----------
+  private plates = new Map<string, WebGLTexture | 'loading' | 'error'>();
+
+  private loadPlate(file: string): Promise<void> {
+    if (this.plates.has(file)) return Promise.resolve();
+    this.plates.set(file, 'loading');
+    return fetch(mediaUrl(file))
+      .then((r) => r.blob())
+      .then((b) => createImageBitmap(b))
+      .then((img) => {
+        const gl = this.gl;
+        const tex = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        img.close();
+        this.plates.set(file, tex);
+        this.onLutLoaded?.();
+      })
+      .catch((e) => {
+        console.error('[plate]', e);
+        this.plates.set(file, 'error');
+      });
+  }
+
+  private setErase(u: (n: string) => WebGLUniformLocation | null, l: LayerDesc) {
+    const gl = this.gl;
+    const areas = l.kind === 'media' ? l.erase?.areas ?? [] : [];
+    gl.uniform1i(u('uEraseN'), areas.length);
+    let plate: WebGLTexture | null = null;
+    if (l.erase?.plate) {
+      const p = this.plates.get(l.erase.plate);
+      if (p === undefined) void this.loadPlate(l.erase.plate);
+      else if (p !== 'loading' && p !== 'error') plate = p;
+    }
+    gl.uniform1i(u('uHasPlate'), plate ? 1 : 0);
+    this.bindTex(4, plate ?? this.blank, u('uPlate'));
+    if (!areas.length) return;
+    const a = new Float32Array(MAX_ERASE * 4);
+    const b = new Float32Array(MAX_ERASE * 4);
+    areas.forEach((e, i) => {
+      a.set([e.x, e.y, e.w / 2, e.h / 2], i * 4);
+      b.set([e.method === 'plate' ? 0 : 1, e.feather, 0, 0], i * 4);
+    });
+    gl.uniform4fv(u('uEraseA[0]'), a);
+    gl.uniform4fv(u('uEraseB[0]'), b);
   }
 
   private loadLut(id: string, path: string): Promise<void> {
@@ -369,6 +425,7 @@ export class Compositor {
       gl.uniform3f(u('uChromaP'), l.chroma.similarity, l.chroma.smoothness, l.chroma.spill);
     }
     this.setRetouch(u, l, sources);
+    this.setErase(u, l);
     const matte = l.matte && sources.matte ? this.uploadMedia(l, sources.matte(l), matteKey(l)) : null;
     gl.uniform1i(u('uHasMatte'), matte ? 1 : 0);
     this.bindTex(2, matte ? matte.tex : this.blank, u('uMatte'));

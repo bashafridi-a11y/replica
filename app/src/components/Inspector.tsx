@@ -8,6 +8,7 @@ import { api } from '../lib/api';
 import { makeMatte } from '../lib/segment';
 import { trackClip } from '../lib/landmarks';
 import { hasFigure, hasRetouch, NO_FIGURE, NO_RETOUCH } from '../../shared/retouch';
+import { MAX_ERASE, newEraseArea, type EraseArea } from '../../shared/erase';
 import { FONTS } from '../lib/fonts';
 import { ratioLabel, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -257,6 +258,7 @@ function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKi
           <MaskSection clip={clip} commit={commit} edit={edit} />
           {!isText && <ChromaSection clip={clip} commit={commit} edit={edit} />}
           {isVideo && asset && <RemoveBgSection p={p} clip={clip} />}
+          {asset && <EraserSection p={p} clip={clip} commit={commit} edit={edit} />}
           {isVideo && (
             <Section title="Stabilize">
               <label className="check"><input type="checkbox" checked={!!clip.stabilize} onChange={(e) => A.setVariantFlag('stabilized', e.target.checked)} data-testid="stabilize" /> Smooth out shaky footage</label>
@@ -675,6 +677,76 @@ function LookSection({ p, clip, edit, commit }: { p: Project; clip: Clip; edit: 
       {err && <div className="insp-section"><div className="error-box">{err}</div></div>}
       <div className="insp-section note">Runs on this computer. Gentle settings look natural; strong ones can bend the background near the person.</div>
     </>
+  );
+}
+
+/** Magic eraser: oval areas filled from the clip's empty-scene picture or from their surroundings. */
+function EraserSection({ p, clip, commit, edit }: { p: Project; clip: Clip; commit: Commit; edit: Edit }) {
+  const asset = assetOf(p, clip)!;
+  const [busy, setBusy] = useState<number | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const areas = clip.erase ?? [];
+  const isVideo = asset.kind === 'video';
+  useEffect(() => api.onProgress((ch, x) => { if (ch === 'plate') setBusy(x); }), []);
+  const ensurePlate = async () => {
+    if (asset.variants?.plate || !isVideo) return true;
+    setErr(null);
+    setBusy(0);
+    try {
+      useStore.getState().patchAsset(await api.makePlate(p.id, asset));
+      return true;
+    } catch (e) {
+      setErr(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+  const add = async () => {
+    const method = isVideo ? 'plate' : 'fill';
+    const area = newEraseArea(method);
+    commit((c) => { c.erase = [...(c.erase ?? []), area]; });
+    if (method === 'plate') await ensurePlate();
+  };
+  const setArea = (id: string, k: 'x' | 'y' | 'w' | 'h' | 'feather') => edit((c, v) => { c.erase = (c.erase ?? []).map((a) => (a.id === id ? { ...a, [k]: v } : a)); });
+  const setMethod = async (id: string, m: EraseArea['method']) => {
+    commit((c) => { c.erase = (c.erase ?? []).map((a) => (a.id === id ? { ...a, method: m } : a)); });
+    if (m === 'plate') await ensurePlate();
+  };
+  const pct = { display: (v: number) => v * 100, parse: (v: number) => v / 100 };
+  return (
+    <Section title="Magic eraser" onReset={areas.length ? () => commit((c) => { delete c.erase; }) : undefined}>
+      <div className="note" style={{ marginBottom: 8 }}>
+        Cover what you want gone with an oval. <b>Clean plate</b> fills it from the empty scene (for people or things passing through a shot on a still camera). <b>Fill</b> blends it from the surroundings (for still objects and small marks).
+      </div>
+      {areas.map((a, i) => (
+        <div key={a.id} className="erase-area" data-testid="erase-area">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+            <b style={{ flex: 1 }}>Area {i + 1}</b>
+            <select aria-label={`Area ${i + 1} method`} value={a.method} onChange={(e) => void setMethod(a.id, e.target.value as EraseArea['method'])} data-testid="erase-method">
+              {isVideo && <option value="plate">Clean plate</option>}
+              <option value="fill">Fill</option>
+            </select>
+            <button className="icon-btn" title="Remove this area" aria-label={`Remove area ${i + 1}`} onClick={() => commit((c) => { c.erase = (c.erase ?? []).filter((x) => x.id !== a.id); })}><IconTrash /></button>
+          </div>
+          <Field label="X" value={a.x} min={0} max={100} {...pct} set={setArea(a.id, 'x')} testId="erase-x" />
+          <Field label="Y" value={a.y} min={0} max={100} {...pct} set={setArea(a.id, 'y')} testId="erase-y" />
+          <Field label="Width" value={a.w} min={1} max={100} {...pct} set={setArea(a.id, 'w')} testId="erase-w" />
+          <Field label="Height" value={a.h} min={1} max={100} {...pct} set={setArea(a.id, 'h')} testId="erase-h" />
+          <Field label="Soft edge" value={a.feather} min={1} max={100} {...pct} set={setArea(a.id, 'feather')} />
+        </div>
+      ))}
+      {areas.length < MAX_ERASE && <button className="btn" disabled={busy !== null} onClick={() => void add()} data-testid="erase-add">+ Add area</button>}
+      {busy !== null && (
+        <>
+          <div className="progress"><div style={{ width: `${Math.round(busy * 100)}%` }} /></div>
+          <div className="note">Making the empty scene from the whole clip… {Math.round(busy * 100)}%</div>
+        </>
+      )}
+      {clip.stabilize && areas.length > 0 && <div className="note">The eraser is paused while Stabilize is on.</div>}
+      {err && <div className="error-box">{err}</div>}
+      {areas.length > 0 && <div className="note" style={{ marginTop: 6 }}>Only remove watermarks or logos you have the right to remove.</div>}
+    </Section>
   );
 }
 

@@ -246,11 +246,46 @@ export function Preview() {
         <canvas ref={canvasRef} style={{ width: size.w, height: size.h, position: 'absolute', left: size.left, top: size.top }} data-testid="preview-canvas" />
         {zone && <SafeZoneOverlay zone={zone} box={size} />}
         <Handles ds={ds} left={size.left} top={size.top} onMove={startMove} onScale={startScale} onRotate={startRotate} />
+        <EraseOutlines ds={ds} left={size.left} top={size.top} />
         {guides.v && <div className="guide" style={{ left: size.left + size.w / 2, top: size.top, width: 1, height: size.h }} />}
         {guides.h && <div className="guide" style={{ top: size.top + size.h / 2, left: size.left, height: 1, width: size.w }} />}
       </div>
       <Transport zone={zone} setZone={setZone} />
     </section>
+  );
+}
+
+/** Dashed ovals over the selected clip's magic-eraser areas. */
+function EraseOutlines(props: { ds: number; left: number; top: number }) {
+  const sel = useStore((s) => (s.selection.length === 1 ? s.selection[0] : null));
+  const project = useStore((s) => s.project!);
+  const playhead = useStore((s) => s.playheadMs);
+  const playing = useStore((s) => s.playing);
+  if (!sel || playing) return null;
+  const hit = findClip(project, sel);
+  const areas = hit?.clip.erase ?? [];
+  if (!hit || !areas.length) return null;
+  const layer = layersAt(project, playhead).find((l) => l.clipId === sel);
+  const b = layer && layerBox(project, layer);
+  if (!b) return null;
+  const w = b.w * props.ds;
+  const h = b.h * props.ds;
+  const { l: cl, t: ct, r: cr, b: cb } = hit.clip.crop;
+  const cw = Math.max(0.01, 1 - cl - cr);
+  const chh = Math.max(0.01, 1 - ct - cb);
+  return (
+    <div className="erase-outlines" style={{ left: props.left + b.cx * props.ds - w / 2, top: props.top + b.cy * props.ds - h / 2, width: w, height: h, transform: `rotate(${b.rot}deg)` }}>
+      {areas.map((a, i) => (
+        <div
+          key={a.id}
+          className="erase-oval"
+          data-testid="erase-oval"
+          style={{ left: `${((a.x - a.w / 2 - cl) / cw) * 100}%`, top: `${((a.y - a.h / 2 - ct) / chh) * 100}%`, width: `${(a.w / cw) * 100}%`, height: `${(a.h / chh) * 100}%` }}
+        >
+          <span>{i + 1}</span>
+        </div>
+      ))}
+    </div>
   );
 }
 

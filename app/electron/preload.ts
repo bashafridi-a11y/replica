@@ -47,6 +47,7 @@ const api: Api = {
   trackFrame: (id, n) => inv('track:frame', id, n),
   trackSave: (id, projectId, assetId, kind, json) => inv('track:save', id, projectId, assetId, kind, json),
   trackCancel: (id) => inv('track:cancel', id),
+  makePlate: (projectId, asset) => inv('plate:make', projectId, asset),
   matteBegin: (projectId, asset) => inv('matte:begin', projectId, asset),
   matteFrame: (id, n) => inv('matte:frame', id, n),
   matteWrite: (id, gray) => inv('matte:write', id, gray),
