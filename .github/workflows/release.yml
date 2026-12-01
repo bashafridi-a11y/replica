@@ -56,7 +56,7 @@ jobs:
       - name: Tools (Windows)
         if: matrix.os == 'win'
         uses: msys2/setup-msys2@v2
-        with: { msystem: MINGW64, install: mingw-w64-x86_64-toolchain mingw-w64-x86_64-nasm mingw-w64-x86_64-cmake make git diffutils pkgconf }
+        with: { msystem: MINGW64, install: mingw-w64-x86_64-toolchain mingw-w64-x86_64-nasm mingw-w64-x86_64-cmake mingw-w64-x86_64-zlib make git diffutils pkgconf }
       - name: ffmpeg for the tests (Windows; test-only, the installers ship the LGPL build)
         if: matrix.os == 'win'
         run: choco install ffmpeg -y --no-progress
@@ -166,6 +166,9 @@ jobs:
         run: |
           DIR=$(ls -d release/linux*-unpacked | head -1)
           PACKAGED=$DIR/keepframe xvfb-run -a npx playwright test e2e/packaged.spec.ts --trace off
+      - name: Smoke test the packaged app (Windows)
+        if: matrix.os == 'win'
+        run: PACKAGED="release/win-unpacked/Keepframe.exe" npx playwright test e2e/packaged.spec.ts --trace off
       - name: Smoke test the packaged app (macOS, when built on its own chip)
         # import, preview, background removal and export with the engines inside the signed .app
         if: matrix.os == 'mac' && !(matrix.arch == 'arm64' && runner.arch == 'X64')
