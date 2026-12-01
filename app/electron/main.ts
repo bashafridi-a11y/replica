@@ -13,7 +13,8 @@ import * as tts from './tts';
 import { MatteJobs } from './matte';
 import { TrackJobs } from './tracks';
 import { makePlate } from './plate';
-import { downloadInpaintModel, InpaintJobs, inpaintStatus } from './inpaint';
+import { downloadInpaintModel, hasNativeInpaint, InpaintJobs, inpaintStatus } from './inpaint';
+import type { EraseArea } from '../shared/erase';
 import { PACKAGE_EXT, packProject, unpackProject } from './pack';
 import { decodeMatrix } from './media';
 import { FFMPEG, run } from './ffmpeg';
@@ -421,6 +422,13 @@ function registerIpc() {
   handle('inpaint:write', (id: string, rgba: Uint8Array) => inpaints.write(id, rgba));
   handle('inpaint:finish', (id: string) => inpaints.finish(id));
   handle('inpaint:cancel', (id: string) => inpaints.cancel(id));
+  let nativeCancel = false;
+  handle('inpaint:native', () => hasNativeInpaint());
+  handle('inpaint:runNative', (projectId: string, asset: MediaAsset, areas: EraseArea[]) => {
+    nativeCancel = false;
+    return inpaints.runNative(assets.get(asset.id)?.asset ?? asset, path.join(store.cache(projectId), 'variants'), areas, (p) => progress('inpaint', p), () => nativeCancel);
+  });
+  handle('inpaint:cancelNative', () => { nativeCancel = true; });
   // magic eraser: the clip's empty-scene picture
   handle('plate:make', async (projectId: string, asset: MediaAsset) => {
     const live = assets.get(asset.id)?.asset ?? asset;

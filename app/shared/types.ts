@@ -335,6 +335,9 @@ export interface Api {
   inpaintWrite(jobId: string, rgba: Uint8Array): Promise<void>;
   inpaintFinish(jobId: string): Promise<string>;
   inpaintCancel(jobId: string): Promise<void>;
+  inpaintNative(): Promise<boolean>;
+  inpaintRunNative(projectId: string, asset: MediaAsset, areas: EraseArea[]): Promise<{ key: string; file: string }>;
+  inpaintCancelNative(): Promise<void>;
   matteBegin(projectId: string, asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
   matteFrame(jobId: string, n: number): Promise<FrameLayer | null>;
   matteWrite(jobId: string, gray: Uint8Array): Promise<void>;

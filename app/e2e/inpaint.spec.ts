@@ -92,3 +92,45 @@ test('AI eraser: process a video and a photo; processed copy in preview and expo
   expect(errors).toEqual([]);
   await app.close();
 });
+
+test('AI eraser: the native runtime (onnxruntime-node) loads in the app and runs every frame', async () => {
+  test.setTimeout(180_000);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kf-inpn-'));
+  const models = path.join(tmp, 'models');
+  fs.mkdirSync(models);
+  // a tiny model with LaMa's inputs and outputs: picture outside the mask, mid-grey inside, 0..255
+  fs.copyFileSync(path.join(root, 'tests', 'fixtures', 'tiny-inpaint.onnx'), path.join(models, 'lama_fp32.onnx'));
+  const still = path.join(tmp, 'still.mp4');
+  ff(['-f', 'lavfi', '-i', 'color=c=0x406080:s=640x360:r=30:d=2', '-vf', 'drawbox=x=300:y=160:w=40:h=40:color=white:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '12', still]);
+  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_DATA: path.join(tmp, 'data'), KEEPFRAME_MODELS: models } });
+  const page = await app.firstWindow();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await app.evaluate(({ dialog }, x) => { dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: x })) as never; }, [still]);
+  await page.getByTestId('new-project').click();
+  await page.getByTestId('aspect-16:9').click();
+  await page.getByTestId('create-project').click();
+  await page.getByTestId('import').click();
+  await expect(page.locator('.asset .spinner')).toHaveCount(0, { timeout: 60_000 });
+  await page.getByTestId('asset').first().hover();
+  await page.getByTestId('asset-add').first().click();
+  await page.evaluate(() => { const s = (window as unknown as W).__rw.store.getState(); s.select([s.project.tracks.find((t: any) => t.kind === 'main').clips[0].id]); s.setPlayhead(1000); });
+  expect(await page.evaluate(() => (window as any).api?.inpaintNative?.() ?? null)).not.toBe(false);
+  await page.getByTestId('insp-tab-video').click();
+  await page.getByTestId('erase-add').click();
+  await page.getByTestId('erase-method').selectOption('ai');
+  await page.getByTestId('erase-x').fill('50');
+  await page.getByTestId('erase-y').fill('50');
+  await page.getByTestId('erase-w').fill('12');
+  await page.getByTestId('erase-h').fill('20');
+  const t0 = Date.now();
+  await page.getByTestId('inpaint-process').click();
+  await expect(page.getByTestId('inpaint-done')).toBeVisible({ timeout: 120_000 });
+  console.log(`native: 60 frames in ${Date.now() - t0} ms`);
+  const baked = (await page.evaluate(() => (window as unknown as W).__rw.store.getState().project.tracks.find((t: any) => t.kind === 'main').clips[0])).eraseBaked;
+  // the tiny model paints the area mid-grey: proof the native model ran on the frames
+  for (const sec of [0.2, 1.5]) expect(near(filePx(baked.file, sec, 0.5, 0.5, 640, 360), [128, 128, 128], 12)).toBe(true);
+  expect(near(filePx(baked.file, 1, 0.05, 0.05, 640, 360), BG, 12)).toBe(true); // outside: untouched
+  expect(errors).toEqual([]);
+  await app.close();
+});

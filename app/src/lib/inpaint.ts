@@ -46,6 +46,19 @@ function load(): Promise<Model> {
 
 /** Repaint every frame of a clip's AI areas; returns the processed file and the key it was made for. */
 export async function processClip(projectId: string, a: MediaAsset, areas: EraseArea[], onProgress: (p: number) => void, cancelled: () => boolean): Promise<{ key: string; file: string }> {
+  // fast path: main runs the model natively (all cores, GPU where available)
+  if (await api.inpaintNative()) {
+    const off = api.onProgress((ch, p) => { if (ch === 'inpaint') onProgress(p); });
+    const watch = setInterval(() => { if (cancelled()) void api.inpaintCancelNative(); }, 200);
+    try {
+      return await api.inpaintRunNative(projectId, a, areas);
+    } catch (e) {
+      throw cancelled() ? new Error('cancelled') : e;
+    } finally {
+      clearInterval(watch);
+      off();
+    }
+  }
   const run = await load();
   const key = eraseKey(areas);
   const job = await api.inpaintBegin(projectId, a, key);

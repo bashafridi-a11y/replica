@@ -2,9 +2,13 @@
 // size, the renderer repaints the areas with the model (onnxruntime-web, WebAssembly) and sends the frame back, and
 // main encodes the processed copy of the clip (sound copied from the original). Photos come back as a PNG.
 import { ChildProcess, spawn } from 'child_process';
+import crypto from 'crypto';
 import { app, net } from 'electron';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
+import type { EraseArea } from '../shared/erase';
+import { eraseKey, inpaintFrame, LAMA_SIZE } from '../shared/inpaint';
 import { uid } from '../shared/timeline';
 import type { FrameLayer, MediaAsset } from '../shared/types';
 import { workingVideoArgs } from './encoders';
@@ -17,9 +21,64 @@ export const LAMA = {
   file: 'lama_fp32.onnx',
   url: 'https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx',
   mb: 208,
+  // pinned from the release workflow's download (2026-12-01, 208044816 bytes)
+  sha256: '1faef5301d78db7dda502fe59966957ec4b79dd64e16f03ed96913c7a4eb68d6',
 };
-const modelPath = () => path.join(app.getPath('userData'), 'models', LAMA.file);
+const modelPath = () => path.join(process.env.KEEPFRAME_MODELS || path.join(app.getPath('userData'), 'models'), LAMA.file); // KEEPFRAME_MODELS: tests
 const stub = () => process.env.KEEPFRAME_INPAINT_STUB === '1'; // tests: a stand-in model in the renderer
+
+/**
+ * The model run natively in main (onnxruntime-node: all CPU cores, plus CoreML on Apple Silicon and DirectML on
+ * Windows). Null where there is no native build (Intel Macs): the renderer's WebAssembly runner is used instead.
+ */
+type Model = (image: Float32Array, mask: Float32Array) => Promise<Float32Array>;
+let native: Promise<Model | null> | null = null;
+function nativeModel(file: string): Promise<Model | null> {
+  native ??= (async () => {
+    let ort: typeof import('onnxruntime-node');
+    try {
+      ort = await import('onnxruntime-node');
+    } catch {
+      return null;
+    }
+    const providers: string[] = process.platform === 'darwin' && process.arch === 'arm64' ? ['coreml', 'cpu'] : process.platform === 'win32' ? ['dml', 'cpu'] : ['cpu'];
+    const opts = { intraOpNumThreads: Math.max(1, os.cpus().length - 1), graphOptimizationLevel: 'all' as const };
+    let session: import('onnxruntime-node').InferenceSession;
+    try {
+      session = await ort.InferenceSession.create(file, { ...opts, executionProviders: providers });
+    } catch {
+      session = await ort.InferenceSession.create(file, { ...opts, executionProviders: ['cpu'] }); // GPU provider unavailable
+    }
+    const maskName = session.inputNames.find((x) => /mask/i.test(x)) ?? session.inputNames[1];
+    const imageName = session.inputNames.find((x) => x !== maskName) ?? session.inputNames[0];
+    return async (image, mask) => {
+      const r = await session.run({
+        [imageName]: new ort.Tensor('float32', image, [1, 3, LAMA_SIZE, LAMA_SIZE]),
+        [maskName]: new ort.Tensor('float32', mask, [1, 1, LAMA_SIZE, LAMA_SIZE]),
+      });
+      return r[session.outputNames[0]].data as Float32Array;
+    };
+  })();
+  native.catch(() => (native = null));
+  return native;
+}
+/** Tests: fills with the average colour outside the mask (same as the renderer's stand-in). */
+const stubModel: Model = async (image, mask) => {
+  const n = LAMA_SIZE * LAMA_SIZE;
+  const sum = [0, 0, 0];
+  let k = 0;
+  for (let i = 0; i < n; i++) if (!mask[i]) { sum[0] += image[i]; sum[1] += image[n + i]; sum[2] += image[2 * n + i]; k++; }
+  const out = new Float32Array(3 * n);
+  for (let c = 0; c < 3; c++) out.fill(sum[c] / Math.max(1, k), c * n, (c + 1) * n);
+  return out;
+};
+
+/** True when main can run the model itself (the fast path). */
+export async function hasNativeInpaint(): Promise<boolean> {
+  if (stub()) return process.env.KEEPFRAME_INPAINT_STUB_NATIVE !== '0';
+  const f = modelPath();
+  return fs.existsSync(f) && !!(await nativeModel(f).catch(() => null));
+}
 
 export function inpaintStatus(): { ready: boolean; mb: number; stub: boolean; file?: string } {
   if (stub()) return { ready: true, mb: LAMA.mb, stub: true };
@@ -50,9 +109,13 @@ export async function downloadInpaintModel(onProgress: (p: number) => void): Pro
   const fd = fs.openSync(part, 'r');
   fs.readSync(fd, head, 0, 1, 0);
   fs.closeSync(fd);
-  if (head[0] !== 0x08 || got < LAMA.mb * 1048576 * 0.8) {
+  const sha = await new Promise<string>((resolve, reject) => {
+    const h = crypto.createHash('sha256');
+    fs.createReadStream(part).on('data', (d) => h.update(d)).on('end', () => resolve(h.digest('hex'))).on('error', reject);
+  });
+  if (head[0] !== 0x08 || sha !== LAMA.sha256) {
     fs.rmSync(part, { force: true });
-    throw new Error('The downloaded model is not valid. Try again.');
+    throw new Error('The downloaded model is not valid (it does not match the expected file). Try again.');
   }
   fs.renameSync(part, dest);
   onProgress(1);
@@ -160,6 +223,28 @@ export class InpaintJobs {
     }
     fs.renameSync(j.tmp, j.out);
     return j.out;
+  }
+
+  /** The fast path: decode, repaint and encode here in main. */
+  async runNative(asset: MediaAsset, dir: string, areas: EraseArea[], onProgress: (p: number) => void, cancelled: () => boolean): Promise<{ key: string; file: string }> {
+    const run = stub() ? stubModel : await nativeModel(modelPath());
+    if (!run) throw new Error('The fast AI eraser is not available on this computer');
+    const key = eraseKey(areas);
+    const job = await this.begin(asset, dir, key);
+    try {
+      for (let n = 0; n < job.frames; n++) {
+        if (cancelled()) throw new Error('cancelled');
+        const f = await this.frame(job.jobId, n);
+        if (!f) break;
+        await inpaintFrame(f.data, f.w, f.h, areas, run);
+        await this.write(job.jobId, f.data);
+        onProgress((n + 1) / job.frames);
+      }
+      return { key, file: await this.finish(job.jobId) };
+    } catch (e) {
+      this.cancel(job.jobId);
+      throw e;
+    }
   }
 
   cancel(id: string) {
