@@ -17,9 +17,9 @@ export async function ensureCaptions(style = 'pop'): Promise<boolean> {
   const engines = await api.captionEngines();
   const engine = engines.find((e) => e.ready && e.languages === 'many') ?? engines.find((e) => e.ready);
   if (!engine) throw new Error(t("No caption engine is ready. Open the Captions tab to download one."));
-  const { lines, events } = await api.transcribe({ project: P(), engine: engine.id, language: 'auto', includeMusic: false });
+  const { lines, events, language } = await api.transcribe({ project: P(), engine: engine.id, language: 'auto', includeMusic: false });
   if (!lines.length) throw new Error(t("No speech was found in this video."));
-  A.setCaptionTrack(lines, style, undefined, events);
+  A.setCaptionTrack(lines, style, undefined, events, language);
   return true;
 }
 

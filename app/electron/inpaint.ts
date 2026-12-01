@@ -76,6 +76,7 @@ const stubModel: Model = async (image, mask) => {
 /** True when main can run the model itself (the fast path). */
 export async function hasNativeInpaint(): Promise<boolean> {
   if (stub()) return process.env.KEEPFRAME_INPAINT_STUB_NATIVE !== '0';
+  if (process.env.KEEPFRAME_NO_NATIVE_AI === '1') return false; // tests: behave like an Intel Mac (no native runtime)
   const f = modelPath();
   return fs.existsSync(f) && !!(await nativeModel(f).catch(() => null));
 }

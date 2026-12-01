@@ -367,7 +367,7 @@ export const captionTrack = (p: Project) => p.tracks.find((tr_) => tr_.captions)
 
 /** Replace the caption track with these lines, all in one style. */
 /** Replace the caption track; `events` are the sounds heard with them (laughter), kept for auto-edit. */
-export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: number, events: SoundEvent[] = []) {
+export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: number, events: SoundEvent[] = [], language?: string) {
   const p = P();
   const preset = CAPTION_STYLES.find((s) => s.id === styleId) ?? CAPTION_STYLES[0];
   const lay = presetLayout(preset, p.canvas);
@@ -382,7 +382,7 @@ export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: n
   if (preset.words) clips = rechunkCaptions(clips, style, preset.words);
   S().commit((pp) => {
     const tracks = pp.tracks.filter((tr_) => !tr_.captions);
-    const track = { ...newTrack('text'), captions: true, captionWords: preset.words, clips };
+    const track = { ...newTrack('text'), captions: true, captionWords: preset.words, clips, ...(language ? { captionLang: language } : {}) };
     return finalize({ ...pp, tracks: [...tracks, track], soundEvents: events });
   });
 }
@@ -573,4 +573,24 @@ export async function addSticker(svg: string, name: string) {
 export async function saveAsTemplate(name: string) {
   await api.saveTemplate(P(), name);
   S().toast(t("Saved template \"{name}\"", { name: name }), 'success');
+}
+
+/**
+ * Put new caption lines in place of the current ones (a translation), keeping their style, position and words per
+ * line; one undo step. `language` is the language of the new text.
+ */
+export function replaceCaptionLines(lines: CaptionLine[], language: string) {
+  S().commit((p) => {
+    const tr_ = captionTrack(p);
+    if (!tr_ || !tr_.clips.length) return p;
+    const first = [...tr_.clips].sort((a, b) => a.startMs - b.startMs)[0];
+    const style = { ...first.text!, content: '' };
+    let clips = lines.map((l) => {
+      const c = lineToClip(l, style);
+      c.transform = { ...c.transform, x: first.transform.x, y: first.transform.y };
+      return c;
+    });
+    if (tr_.captionWords) clips = rechunkCaptions(clips, style, tr_.captionWords);
+    return finalize({ ...p, tracks: p.tracks.map((t) => (t.id === tr_.id ? { ...t, clips, captionLang: language } : t)) });
+  });
 }

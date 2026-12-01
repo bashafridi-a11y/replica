@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CAPTION_STYLES } from '../../shared/captions';
 import { updateClip } from '../../shared/timeline';
 import { cutRanges, isFiller, pauseRanges, rangesForWords, transcriptWords } from '../../shared/transcript';
@@ -6,6 +6,8 @@ import type { CaptionEngineInfo } from '../../shared/types';
 import * as A from '../lib/actions';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
+import { translateCaptions } from '../lib/translate';
+import { TRANSLATE_TARGETS } from '../../shared/translate';
 import { language, t, tn } from '../lib/i18n';
 
 const LANG_CODES = ['auto', 'en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'pl', 'tr', 'ru', 'uk', 'ar', 'hi', 'ur', 'bn', 'id', 'vi', 'th', 'ja', 'ko', 'zh'];
@@ -23,6 +25,9 @@ export function CaptionsPanel() {
   const [lang, setLang] = useState('auto');
   const [music, setMusic] = useState(false);
   const [toEnglish, setToEnglish] = useState(false);
+  const [translateTo, setTranslateTo] = useState('es');
+  const [translating, setTranslating] = useState<{ step: string; p: number } | null>(null);
+  const cancelTranslate = useRef(false);
   const [style, setStyle] = useState('classic');
   const [busy, setBusy] = useState<{ kind: 'download' | 'transcribe'; p: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +43,7 @@ export function CaptionsPanel() {
     return api.onProgress((ch, p) => {
       if (ch === 'model') setBusy({ kind: 'download', p });
       if (ch === 'captions') setBusy((b) => (b ? { ...b, p } : b));
+      if (ch === 'translate' || ch === 'captions') setTranslating((x) => (x ? { ...x, p } : x));
     });
   }, []);
 
@@ -57,15 +63,30 @@ export function CaptionsPanel() {
     }
   };
 
+  const translate = async () => {
+    setError(null);
+    cancelTranslate.current = false;
+    const to = translateTo === (track?.captionLang ?? 'en') ? 'en' : translateTo;
+    setTranslating({ step: t('Translating…'), p: 0 });
+    try {
+      await translateCaptions(to, (step, p) => setTranslating({ step, p }), () => cancelTranslate.current);
+      useStore.getState().toast(t('Captions translated. Undo puts the original back.'), 'success');
+    } catch (e) {
+      if (!/cancel/i.test(clean(e))) setError(clean(e));
+    } finally {
+      setTranslating(null);
+    }
+  };
+
   const generate = async () => {
     setError(null);
     if (track?.clips.length && !window.confirm(t("Replace the existing captions?"))) return;
     setBusy({ kind: 'transcribe', p: 0 });
     try {
-      const { lines, events } = await api.transcribe({ project, engine, language: current?.languages === 'en' ? 'en' : lang, includeMusic: music, translate: toEnglish && current?.languages !== 'en' });
+      const { lines, events, language } = await api.transcribe({ project, engine, language: current?.languages === 'en' ? 'en' : lang, includeMusic: music, translate: toEnglish && current?.languages !== 'en' });
       if (!lines.length) setError(t("No speech was found."));
       else {
-        A.setCaptionTrack(lines, style, undefined, events);
+        A.setCaptionTrack(lines, style, undefined, events, language);
         useStore.getState().toast(t("Added {length} captions", { length: lines.length }), 'success');
       }
     } catch (e) {
@@ -126,6 +147,29 @@ export function CaptionsPanel() {
         <button className="btn" onClick={() => void A.importSrt(style)} data-testid="srt-import">{t("Import .srt")}</button>
         <button className="btn" onClick={() => void A.exportSrt()} disabled={!track?.clips.length} data-testid="srt-export">{t("Export .srt")}</button>
       </div>
+
+      {track && track.clips.length > 0 && (
+        <div className="row-block" style={{ marginTop: 14 }}>
+          <label className="lbl" htmlFor="caption-translate-to">{t("Translate captions")}</label>
+          <div className="note">{t("Now in {language}. Runs on this computer; each language downloads its model once (about 100 MB).", { language: langName(track.captionLang ?? 'en') })}</div>
+          <div className="toggle-row">
+            <select id="caption-translate-to" value={translateTo} onChange={(e) => setTranslateTo(e.target.value)} disabled={!!translating} data-testid="caption-translate-to">
+              {['en', ...TRANSLATE_TARGETS.map((x) => x.code)].filter((c) => c !== (track.captionLang ?? 'en')).map((c) => <option key={c} value={c}>{langName(c)}</option>)}
+            </select>
+            {translating ? (
+              <button className="btn" onClick={() => { cancelTranslate.current = true; void api.translateCancel(); }}>{t("Cancel")}</button>
+            ) : (
+              <button className="btn primary" onClick={() => void translate()} data-testid="caption-translate">{t("Translate")}</button>
+            )}
+          </div>
+          {translating && (
+            <>
+              <div className="progress"><div style={{ width: `${Math.round(translating.p * 100)}%` }} /></div>
+              <div className="note" data-testid="caption-translate-busy">{translating.step}</div>
+            </>
+          )}
+        </div>
+      )}
 
       {track && track.clips.length > 0 && (
         <>

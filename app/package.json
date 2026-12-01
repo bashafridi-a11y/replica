@@ -32,6 +32,7 @@
     "@fontsource/noto-sans-thai": "^5.3.0",
     "@fontsource/permanent-marker": "^5.1.0",
     "@fontsource/playfair-display": "^5.1.0",
+    "@huggingface/tokenizers": "^0.2.0",
     "@mediapipe/tasks-vision": "^0.10.14",
     "@playwright/test": "^1.49.1",
     "@types/node": "^22.10.1",
@@ -59,7 +60,7 @@
   "build": {
     "appId": "app.keepframe.desktop",
     "productName": "Keepframe",
-    "copyright": "Copyright \u00a9 2026 Keepframe",
+    "copyright": "Copyright © 2026 Keepframe",
     "directories": {
       "output": "release",
       "buildResources": "resources/brand"

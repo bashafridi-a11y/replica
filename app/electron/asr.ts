@@ -153,11 +153,20 @@ export async function transcribe(args: { project: Project; engine: string; langu
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-asr-'));
   try {
     let words: Word[];
+    let language: string | undefined;
+    const heard = (json: { result?: { language?: string } }) => (args.translate ? 'en' : json.result?.language || (args.language !== 'auto' ? args.language : undefined));
     if (args.engine === 'fixture') {
       const fx = process.env.KEEPFRAME_ASR_FIXTURE!;
       await voiceWav(args.project, args.includeMusic, dir); // still exercise the audio path
       const raw = fs.readFileSync(fx, 'utf8');
-      words = fx.endsWith('.jsonl') || raw.trim().startsWith('{"b"') ? parsePocketsphinx(raw) : parseWhisperJson(JSON.parse(raw));
+      if (fx.endsWith('.jsonl') || raw.trim().startsWith('{"b"')) {
+        words = parsePocketsphinx(raw);
+        language = 'en';
+      } else {
+        const json = JSON.parse(raw);
+        words = parseWhisperJson(json);
+        language = heard(json);
+      }
     } else if (args.engine === 'basic') {
       if (args.translate) throw new Error('The basic engine can only write English captions of English speech. Pick a Whisper engine to translate.');
       const bin = sphinxBin();
@@ -168,6 +177,7 @@ export async function transcribe(args: { project: Project; engine: string; langu
       const r = await runTracked(bin, ['-hmm', m, '-lm', `${m}.lm.bin`, '-dict', path.join(path.dirname(m), 'cmudict-en-us.dict'), 'single', wav]);
       if (r.code !== 0) throw new Error(`Recognition failed: ${r.stderr.trim().split('\n').pop()}`);
       words = parsePocketsphinx(r.stdout);
+      language = 'en';
     } else {
       const model = whisperModelPath(args.engine);
       const bin = whisperBin();
@@ -185,11 +195,13 @@ export async function transcribe(args: { project: Project; engine: string; langu
         },
       );
       if (r.code !== 0 || !fs.existsSync(`${outBase}.json`)) throw new Error(`Recognition failed: ${r.stderr.trim().split('\n').pop()}`);
-      words = parseWhisperJson(JSON.parse(fs.readFileSync(`${outBase}.json`, 'utf8')));
+      const json = JSON.parse(fs.readFileSync(`${outBase}.json`, 'utf8'));
+      words = parseWhisperJson(json);
+      language = heard(json);
     }
     onProgress(1);
     const { words: spoken, events } = splitSoundEvents(words);
-    return { lines: buildLines(spoken), events };
+    return { lines: buildLines(spoken), events, language };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

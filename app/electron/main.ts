@@ -1,4 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } from 'electron';
+import * as tr from './translate';
+import { MODEL_FILES, type TranslateTarget } from '../shared/translate';
 import fs from 'fs';
 import path from 'path';
 import { Readable } from 'stream';
@@ -65,9 +67,11 @@ const allowed = new Set<string>();
 const allowAsset = (a: MediaAsset) => {
   for (const f of [a.path, a.proxyPath, ...Object.values(a.variants ?? {})]) if (f) allowed.add(path.resolve(f));
 };
+// downloaded AI models (eraser, translation): the renderer's WebAssembly runners read them from here
+const MODELS = process.env.KEEPFRAME_MODELS || path.join(app.getPath('userData'), 'models');
 const isAllowed = (file: string) => {
   const abs = path.resolve(file);
-  return allowed.has(abs) || abs.startsWith(path.resolve(DATA) + path.sep);
+  return allowed.has(abs) || abs.startsWith(path.resolve(DATA) + path.sep) || abs.startsWith(path.resolve(MODELS) + path.sep);
 };
 
 const MIME: Record<string, string> = {
@@ -429,6 +433,11 @@ function registerIpc() {
     return inpaints.runNative(assets.get(asset.id)?.asset ?? asset, path.join(store.cache(projectId), 'variants'), areas, (p) => progress('inpaint', p), () => nativeCancel);
   });
   handle('inpaint:cancelNative', () => { nativeCancel = true; });
+  handle('translate:status', () => tr.translateStatus().map(({ code, ready }) => ({ code, ready })));
+  handle('translate:download', (code: TranslateTarget) => tr.downloadTranslateModel(code, (p) => progress('translate', p, code)));
+  handle('translate:native', (code: TranslateTarget, texts: string[]) => tr.translateNative(code, texts, (p) => progress('translate', p, code)));
+  handle('translate:cancel', () => tr.cancelTranslate());
+  handle('translate:files', (code: TranslateTarget) => ({ dir: tr.translateStatus().find((x) => x.code === code)!.dir, files: [...MODEL_FILES] }));
   // magic eraser: the clip's empty-scene picture
   handle('plate:make', async (projectId: string, asset: MediaAsset) => {
     const live = assets.get(asset.id)?.asset ?? asset;

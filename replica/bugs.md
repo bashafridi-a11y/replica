@@ -68,3 +68,17 @@ Only reproduced bugs are listed. Severity: S1 data loss, security or core flow b
 - **Cause (confirmed on the founder's Mac, macOS 13.7.8):** `ffprobe` failed with `Library not loaded: /usr/local/opt/libxcb/lib/libxcb.1.dylib … (built for macOS 15.0 which is newer than running OS)`. Two problems: ffmpeg's configure auto-detected Homebrew's libxcb on the Intel runner, and the engines (ffmpeg, ffprobe, whisper-cli, pocketsphinx) were compiled on GitHub's macOS 15 runner with no deployment target, so they were marked as needing that macOS or newer. Electron itself supports older macOS, so the app opened, but macOS refused to start ffprobe. CI never ran the bundled engines inside the Mac app: the packaged-app test was Linux-only.
 - **Fix:** ffmpeg is configured with `--disable-autodetect` and only the libraries it needs (zlib for PNG, plus Apple frameworks on Mac). Every engine on every platform is checked to depend only on the operating system (`otool -L` / `ldd` / `objdump`). Windows engines link the C/C++ runtime statically, and OpenMP is off. Linux drops libva, which would stop ffmpeg starting on desktops without it. Every Mac engine is built for macOS 11+ (`MACOSX_DEPLOYMENT_TARGET`), and the build fails if any engine needs a newer macOS (`otool` minos check) or the wrong chip (`lipo`). The app declares macOS 11 as its minimum, and the packaged-app smoke test now also runs on Windows and on the Mac jobs that build for their own chip.
 - **Status:** fixed in run 46629411763. Every engine's chip, minimum macOS (11.0) and dependencies (OS only) are checked, and the signed, notarised Intel app passed the packaged-app test (import, preview, background removal, export) on the CI Mac. Waiting for the founder to confirm on their macOS 13.7.8 Intel Mac.
+
+## BUG-7 (S2): the AI eraser doesn't work on Intel Macs
+
+- **Found by:** building caption translation, which uses the same WebAssembly fallback.
+- **Steps:** on a computer without the native ONNX runtime (Intel Macs), download the AI eraser, add an AI area and press Process with AI.
+- **Expected:** the area is repainted (more slowly than with the native runtime).
+- **Actual:** an error, for two reasons:
+  1. The app's file server refused the downloaded model, because it sits in the user's `models` folder and only project files were allowed.
+  2. onnxruntime-web's default build loads a runtime file (`ort-wasm-simd-threaded.jsep.mjs`) that the app doesn't ship.
+
+  The existing tests ran the WebAssembly path outside the app (vitest), or kept the model inside the projects folder, so neither problem showed.
+- **Fix:** the models folder is served to the app window. The app uses onnxruntime-web's plain WebAssembly build (`onnxruntime-web/wasm`), whose files are shipped.
+- **Tests:** `e2e/inpaint.spec.ts` runs the eraser with the native runtime switched off (`KEEPFRAME_NO_NATIVE_AI=1`) and the model outside the projects folder, as on an Intel Mac. With only the second fix it still fails, and with both it passes (60 frames in about 4 s with the test model). `e2e/translate.spec.ts` covers the same path for translation.
+- **Status:** fixed.

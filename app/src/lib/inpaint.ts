@@ -1,6 +1,6 @@
 // AI eraser, renderer side: runs LaMa (onnxruntime-web, WebAssembly, on this computer) on each frame of a clip and
 // sends the repainted frames back to main, which saves a processed copy of the clip.
-import type * as Ort from 'onnxruntime-web';
+import type * as Ort from 'onnxruntime-web/wasm';
 import { eraseKey, inpaintFrame, LAMA_SIZE } from '../../shared/inpaint';
 import type { EraseArea } from '../../shared/erase';
 import type { MediaAsset } from '../../shared/types';
@@ -26,7 +26,7 @@ function load(): Promise<Model> {
     const st = await api.inpaintStatus();
     if (!st.ready) throw new Error(t("Download the AI eraser model first."));
     if (st.stub) return stubModel;
-    const ort: typeof Ort = await import('onnxruntime-web');
+    const ort: typeof Ort = await import('onnxruntime-web/wasm');
     ort.env.wasm.wasmPaths = new URL('./ort/', window.location.href).href;
     ort.env.wasm.numThreads = 1; // no cross-origin isolation in the app, so no shared-memory threads
     const bytes = new Uint8Array(await (await fetch(mediaUrl(st.file!))).arrayBuffer());

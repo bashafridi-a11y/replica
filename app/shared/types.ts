@@ -212,6 +212,7 @@ export interface Track {
   clips: Clip[];
   captions?: boolean; // a text track holding generated/imported captions
   captionWords?: number; // captions: words per line the track was built with (unset = by length)
+  captionLang?: string; // captions: language of the text (ISO 639-1), when known
 }
 
 export interface Canvas {
@@ -348,6 +349,11 @@ export interface Api {
   inpaintNative(): Promise<boolean>;
   inpaintRunNative(projectId: string, asset: MediaAsset, areas: EraseArea[]): Promise<{ key: string; file: string }>;
   inpaintCancelNative(): Promise<void>;
+  translateStatus(): Promise<{ code: string; ready: boolean }[]>;
+  translateDownload(code: string): Promise<void>;
+  translateNative(code: string, texts: string[]): Promise<string[]>;
+  translateCancel(): Promise<void>;
+  translateModelFiles(code: string): Promise<{ dir: string; files: string[] }>;
   matteBegin(projectId: string, asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
   matteFrame(jobId: string, n: number): Promise<FrameLayer | null>;
   matteWrite(jobId: string, gray: Uint8Array): Promise<void>;
@@ -388,6 +394,8 @@ export interface TemplateInfo {
 export interface Transcript {
   lines: CaptionLine[];
   events: SoundEvent[];
+  /** language of the captions (ISO 639-1): what Whisper heard, or 'en' when it translated */
+  language?: string;
 }
 
 export interface CaptionLine {

@@ -7,7 +7,7 @@ import { newEraseArea } from '../shared/erase';
 import { inpaintFrame, LAMA_SIZE } from '../shared/inpaint';
 
 type Run = (image: Float32Array, mask: Float32Array) => Promise<Float32Array>;
-async function runner(ort: typeof import('onnxruntime-node') | typeof import('onnxruntime-web'), model: Uint8Array | string, opts: object): Promise<Run> {
+async function runner(ort: typeof import('onnxruntime-node') | typeof import('onnxruntime-web/wasm'), model: Uint8Array | string, opts: object): Promise<Run> {
   const session = await (ort.InferenceSession.create as (m: Uint8Array | string, o: object) => Promise<import('onnxruntime-node').InferenceSession>)(model, opts);
   const maskName = session.inputNames.find((x) => /mask/i.test(x)) ?? session.inputNames[1];
   const imageName = session.inputNames.find((x) => x !== maskName) ?? session.inputNames[0];
@@ -46,7 +46,7 @@ describe.skipIf(!process.env.LAMA_MODEL)('LaMa inpainting (real model)', () => {
   }, 180_000);
 
   it('WebAssembly (the fallback, e.g. Intel Macs) erases a mark too', async () => {
-    const ort = await import('onnxruntime-web');
+    const ort = await import('onnxruntime-web/wasm');
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.wasmPaths = path.join(__dirname, '..', 'node_modules', 'onnxruntime-web', 'dist') + path.sep;
     const run = await runner(ort, new Uint8Array(fs.readFileSync(process.env.LAMA_MODEL!)), { executionProviders: ['wasm'] });

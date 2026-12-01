@@ -66,7 +66,7 @@ Each row says how we'd build it:
 | D2 | Motion title templates with editable fields (MOGRT-style) | Pr, FCP | build (extend our templates) |
 | D3 | 3D titles | FCP | build, later |
 | D4 | Caption formats: VTT, SCC, burnt-in or as a selectable track in the MP4 | Pr, FCP | build (SRT exists) |
-| D5 | Translate captions | Pr, CC | into English **done** (Whisper, offline); into other languages: offline model download, next |
+| D5 | Translate captions | Pr, CC | **done**: into English with Whisper; into 12 languages with Opus-MT (offline, downloaded per language); from any language via English |
 | D6 | Teleprompter | CC | build |
 
 ### E. AI

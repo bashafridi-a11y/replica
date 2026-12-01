@@ -1,0 +1,52 @@
+# Downloads the AI models the app fetches on request (caption translation), prints their sizes and checksums for
+# pinning in app/electron/translate.ts, and runs a real translation with each. Publishes nothing.
+name: models
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - app/shared/translate.ts
+      - app/electron/translate.ts
+      - app/tests/translate-real.test.ts
+      - .github/workflows/models.yml
+permissions:
+  contents: read
+jobs:
+  translate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --ignore-scripts
+      - name: Download the models
+        run: |
+          set -u
+          mkdir -p "$RUNNER_TEMP/tr"
+          models=$(node -e "const s=require('fs').readFileSync('shared/translate.ts','utf8');console.log([...s.matchAll(/model: '([^']+)'/g)].map(m=>m[1]).join(' '))")
+          files="config.json tokenizer.json tokenizer_config.json onnx/encoder_model_quantized.onnx onnx/decoder_model_quantized.onnx"
+          echo "| model | file | bytes | sha256 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          for m in $models; do
+            ok=1
+            for f in $files; do
+              mkdir -p "$RUNNER_TEMP/tr/$m/$(dirname "$f")"
+              if curl -fsSL --retry 3 -o "$RUNNER_TEMP/tr/$m/$f" "https://huggingface.co/Xenova/$m/resolve/main/$f"; then
+                b=$(stat -c %s "$RUNNER_TEMP/tr/$m/$f"); h=$(sha256sum "$RUNNER_TEMP/tr/$m/$f" | cut -d' ' -f1)
+                echo "PIN '$m/$f': '$h', // $b bytes"
+                echo "| $m | $f | $b | $h |" >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "MISSING $m/$f"; echo "| $m | $f | missing | |" >> "$GITHUB_STEP_SUMMARY"; ok=0
+              fi
+            done
+            [ $ok = 1 ] || rm -rf "$RUNNER_TEMP/tr/$m"
+          done
+      - name: Translate with each model (native and WebAssembly)
+        run: TRANSLATE_MODELS="$RUNNER_TEMP/tr" npx vitest run tests/translate-real.test.ts
