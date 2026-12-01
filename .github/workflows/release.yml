@@ -99,9 +99,23 @@ jobs:
           done
           # certificates arrive as base64 text; pasted secrets often pick up line breaks, which electron-builder
           # then reads as a file name. Decode to a real file (ignoring whitespace) and point it there instead.
+          # each platform uses only its own certificate (electron-builder would otherwise fall back to CSC_LINK on Windows)
+          if [ "${{ matrix.os }}" != "mac" ]; then unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; fi
+          if [ "${{ matrix.os }}" != "win" ]; then unset WIN_CSC_LINK WIN_CSC_KEY_PASSWORD; fi
+          describe_secret() { # shape only, never the content
+            local v="${!1}" clean bad
+            clean=$(printf '%s' "$v" | tr -d ' \r\n\t')
+            bad=$(printf '%s' "$clean" | tr -d 'A-Za-z0-9+/=' | wc -c | tr -d ' ')
+            echo "$1: ${#v} characters, $(printf '%s' "$v" | wc -l | tr -d ' ') line breaks, $bad characters that can't be in base64"
+            if printf '%s' "$v" | grep -q -- '-----BEGIN'; then echo "  it starts like a text certificate or key (-----BEGIN ...), e.g. the .pem or .key file, not the .p12"; fi
+            if [ "${#clean}" -lt 1000 ]; then echo "  it's too short for a certificate: a .p12 encodes to about 4000+ characters"; fi
+          }
           decode_cert() { # $1 = variable name holding base64, $2 = output file
-            printf '%s' "${!1}" | tr -d ' \r\n\t' | base64 --decode > "$2" 2>/dev/null || { echo "::error::$1 is not valid base64. Re-copy it (base64 -i file.p12 | pbcopy) and paste it into the secret again."; exit 1; }
-            [ -s "$2" ] || { echo "::error::$1 decoded to an empty file"; exit 1; }
+            if ! printf '%s' "${!1}" | tr -d ' \r\n\t' | base64 --decode > "$2" 2>/dev/null || [ ! -s "$2" ]; then
+              describe_secret "$1"
+              echo "::error::$1 is not the base64 of a .p12. On the Mac, in the folder with keepframe.p12, run: base64 -i keepframe.p12 | pbcopy  and paste that into the secret."
+              exit 1
+            fi
           }
           if [ -n "${CSC_LINK:-}" ]; then
             decode_cert CSC_LINK "$RUNNER_TEMP/mac-cert.p12"
