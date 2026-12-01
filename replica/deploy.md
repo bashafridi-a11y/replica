@@ -45,23 +45,35 @@ The build checks that the model is a real ggml file of the expected size, and th
 
 ## What runs in CI
 
-`.github/workflows/release.yml` (Actions → **Release** → Run workflow; manual only):
+`.github/workflows/release.yml` (Actions → **Release** → Run workflow; manual only). For each platform it:
 
-1. On macOS arm64 and x64, Windows x64, and Linux x64 and arm64, `scripts/ci/build-engines.sh` builds pinned versions of OpenH264 2.5.0, LGPL ffmpeg 7.1, whisper.cpp v1.7.4 and pocketsphinx v5.0.3 (with its en-US model).
-2. Unit tests, then **`tests/asr-real.test.ts` on macOS and Linux**. It runs pocketsphinx and Whisper (tiny model) on espeak-ng speech, including a French sentence with accents. **This is the first real check of captions on actual speech.**
-3. `electron-builder` makes a DMG and ZIP (mac), an NSIS installer (Windows), and an AppImage and .deb (Linux). They're signed and notarised when the secrets below are set; unsigned otherwise.
-4. The packaged app smoke test runs on Linux.
-5. The installers are uploaded as artifacts. If you tick "draft_release", a **draft** GitHub release is created, which you publish yourself.
+1. builds the engines from pinned sources
+2. runs the unit tests and the real-speech tests
+3. packages the app, then signs it where a certificate is set
+4. runs the packaged-app smoke test (Linux)
+5. uploads the installers
 
-**Not verified:** the workflow itself has never run. This environment can't run GitHub Actions, macOS or Windows. Expect the first run to need fixes:
-- the Windows ffmpeg build through MSYS2 is the most likely step to fail
-- Windows on ARM needs a `windows-11-arm` runner on your account (left as a comment in the matrix)
+### Results (run 46606182846, 2026-12-01)
+
+| job | result |
+| --- | --- |
+| Linux x64 | **pass**: AppImage + .deb; the packaged-app test passed with the shipped LGPL ffmpeg (import, preview, background removal, export) |
+| Linux arm64 | **pass**: AppImage + .deb, packaged-app test passed |
+| Windows x64 | **pass**: NSIS installer, **unsigned** (no Windows certificate yet) |
+| macOS x64 (Intel) | **pass**: **signed with Developer ID and notarised by Apple**. Whisper runs on the CPU here (Metal is off for Intel Macs) and transcribes in seconds |
+| macOS arm64 | **not run**: GitHub had no Apple Silicon runner capacity and cancelled the job. Re-run it. |
+
+### Bugs CI found that local tests couldn't
+
+- **BUG-5:** working files asked for x264, which the LGPL ffmpeg doesn't have. Background removal, proxies and reverse/stabilise would have failed in every installer.
+- **Wrong-chip installers:** each Linux and Mac job also built the other chip's installer, with no engines inside it. Each job now builds one chip only, and packaging refuses to run without the engines and the Whisper model.
+- **Intel Macs:** Whisper on Metal looped for 170 s on a 3 s clip and returned garbage. Fixed by building it without Metal for x64.
 
 ## Your steps
 
 | # | step | cost |
 | --- | --- | --- |
-| 1 | Apple Developer Program, then a "Developer ID Application" certificate. Export it as .p12 and base64 it. | $99/year |
+| 1 | Apple Developer Program, then a "Developer ID Application" certificate. Export it as .p12 and base64 it. **Done**: signing and notarisation work. | $99/year |
 | 2 | Repository secrets: `MAC_CERT_P12_BASE64`, `MAC_CERT_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` (appleid.apple.com → App-Specific Passwords), `APPLE_TEAM_ID` | – |
 | 3 | A Windows code-signing certificate (OV or EV, or Azure Trusted Signing). Set `WIN_CERT_PFX_BASE64` and `WIN_CERT_PASSWORD`. Without it, Windows SmartScreen warns on install. | ~$100–400/year |
 | 4 | Actions → Release → Run workflow, with draft_release ticked | free minutes, then Actions billing |
