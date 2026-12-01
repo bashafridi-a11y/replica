@@ -15,7 +15,7 @@ Date: 2026-11-30. Keepframe is a desktop app, so "deploy" means signed installer
 | Contrast (`contrast.py`) | 0 AA failures |
 | Favicon, titles, icon | Keepframe's own (`resources/brand`) |
 | Store listing (`listing.py`) | n/a for direct download; needed for the mobile stores (`/replica-launch`) |
-| Privacy policy / terms | **to do** (`/replica-launch`). The app collects nothing; the policy should say so and list the one network call it makes: downloading the optional larger or smaller Whisper models from huggingface.co. The standard model ships inside the app, so captions need no network. |
+| Privacy policy / terms | **to do** (`/replica-launch`). The app collects nothing; the policy should say so and list the network calls it makes, both one-time downloads from huggingface.co when the user asks: the optional larger or smaller Whisper models, and the AI eraser model (LaMa, 208 MB). Nothing is uploaded. The standard model ships inside the app, so captions need no network. |
 | Account deletion, cookies | n/a: no accounts, no website yet |
 
 ## Licensing decision built into the installers

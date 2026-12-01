@@ -13,6 +13,7 @@ import * as tts from './tts';
 import { MatteJobs } from './matte';
 import { TrackJobs } from './tracks';
 import { makePlate } from './plate';
+import { downloadInpaintModel, InpaintJobs, inpaintStatus } from './inpaint';
 import { PACKAGE_EXT, packProject, unpackProject } from './pack';
 import { decodeMatrix } from './media';
 import { FFMPEG, run } from './ffmpeg';
@@ -34,6 +35,7 @@ let win: BrowserWindow | null = null;
 const exporter = new Exporter();
 const mattes = new MatteJobs();
 const tracks = new TrackJobs();
+const inpaints = new InpaintJobs();
 const TEMPLATES_DIR = path.join(path.dirname(DATA), 'templates');
 const DIST = path.join(__dirname, '..', '..', 'dist');
 const RESOURCES = [path.join((process as NodeJS.Process & { resourcesPath?: string }).resourcesPath ?? '', 'models'), path.join(__dirname, '..', '..', 'resources', 'models')];
@@ -411,6 +413,14 @@ function registerIpc() {
     return assets.get(assetId)!.asset;
   });
   handle('track:cancel', (id: string) => tracks.cancel(id));
+  // AI eraser: model file and processing jobs
+  handle('inpaint:status', () => inpaintStatus());
+  handle('inpaint:download', () => downloadInpaintModel((p) => progress('inpaint-model', p)));
+  handle('inpaint:begin', (projectId: string, asset: MediaAsset, key: string) => inpaints.begin(assets.get(asset.id)?.asset ?? asset, path.join(store.cache(projectId), 'variants'), key));
+  handle('inpaint:frame', (id: string, n: number) => inpaints.frame(id, n));
+  handle('inpaint:write', (id: string, rgba: Uint8Array) => inpaints.write(id, rgba));
+  handle('inpaint:finish', (id: string) => inpaints.finish(id));
+  handle('inpaint:cancel', (id: string) => inpaints.cancel(id));
   // magic eraser: the clip's empty-scene picture
   handle('plate:make', async (projectId: string, asset: MediaAsset) => {
     const live = assets.get(asset.id)?.asset ?? asset;

@@ -3,6 +3,7 @@
 
 import { audioSilencedBySpeed, visualAt, sourceTime } from './anim';
 import { activeAreas, type EraseArea } from './erase';
+import { aiAreas, eraseKey } from './inpaint';
 import { hasFigure, hasRetouch, type Figure, type Retouch } from './retouch';
 import { activeWord } from './captions';
 import { assetOf, clipEnd } from './timeline';
@@ -101,7 +102,10 @@ function layerFor(p: Project, track: Track, c: Clip, t: number): LayerDesc | nul
   }
   const a = assetOf(p, c);
   if (!a || !a.hasVideo || a.status === 'offline' || c.audioOnly || track.kind === 'audio') return null;
-  const src = a.kind === 'image' ? { file: a.path, ms: 0 } : videoSource(a, c, local);
+  // AI eraser: a processed copy of the source replaces it while its areas still match (made from forward, unstabilised frames)
+  const ai = aiAreas(c);
+  const baked = ai.length && c.eraseBaked && c.eraseBaked.key === eraseKey(ai) && !c.reversed && !c.stabilize ? c.eraseBaked.file : null;
+  const src = baked ? { file: baked, ms: a.kind === 'image' ? 0 : sourceTime(c, local) } : a.kind === 'image' ? { file: a.path, ms: 0 } : videoSource(a, c, local);
   const { l, t: ct, r, b } = c.crop;
   // the matte is made from the original frames, so it can't follow a stabilised copy
   const matte = c.removeBg && a.variants?.matte && !c.stabilize && a.kind === 'video' ? { file: a.variants.matte, ms: sourceTime(c, local) } : undefined;
@@ -111,7 +115,8 @@ function layerFor(p: Project, track: Track, c: Clip, t: number): LayerDesc | nul
   const pose = hasFigure(c.figure) && a.variants?.pose && !c.stabilize ? { file: a.variants.pose, ms } : undefined;
   const look = face || pose ? { ...(face ? { face, retouch: c.retouch } : {}), ...(pose ? { pose, figure: c.figure } : {}) } : undefined;
   // magic eraser: areas filled from the empty-scene picture (made from the original frames) or their surroundings
-  const areas = c.stabilize ? [] : activeAreas(c);
+  // AI areas already in the processed copy are skipped; unprocessed (or changed) ones preview as Fill
+  const areas = c.stabilize ? [] : activeAreas(c).filter((e) => !(baked && e.method === 'ai')).map((e) => (e.method === 'ai' ? { ...e, method: 'fill' as const } : e));
   const erase = areas.length ? { areas, ...(a.variants?.plate && a.kind === 'video' ? { plate: a.variants.plate } : {}) } : undefined;
   return {
     ...base,

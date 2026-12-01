@@ -117,6 +117,7 @@ export interface Clip {
   retouch?: Retouch; // face retouch, uses the 'face' landmark track
   figure?: Figure; // body shape, uses the 'pose' landmark track
   erase?: EraseArea[]; // magic eraser areas
+  eraseBaked?: { key: string; file: string }; // AI eraser: processed copy of the source, valid while its areas match `key`
 }
 
 export interface CaptionWord {
@@ -327,6 +328,13 @@ export interface Api {
   trackSave(jobId: string, projectId: string, assetId: string, kind: 'face' | 'pose', json: string): Promise<MediaAsset>;
   trackCancel(jobId: string): Promise<void>;
   makePlate(projectId: string, asset: MediaAsset): Promise<MediaAsset>;
+  inpaintStatus(): Promise<{ ready: boolean; mb: number; stub: boolean; file?: string }>;
+  inpaintDownload(): Promise<void>;
+  inpaintBegin(projectId: string, asset: MediaAsset, key: string): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
+  inpaintFrame(jobId: string, n: number): Promise<FrameLayer | null>;
+  inpaintWrite(jobId: string, rgba: Uint8Array): Promise<void>;
+  inpaintFinish(jobId: string): Promise<string>;
+  inpaintCancel(jobId: string): Promise<void>;
   matteBegin(projectId: string, asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
   matteFrame(jobId: string, n: number): Promise<FrameLayer | null>;
   matteWrite(jobId: string, gray: Uint8Array): Promise<void>;

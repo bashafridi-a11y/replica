@@ -9,6 +9,8 @@ import { makeMatte } from '../lib/segment';
 import { trackClip } from '../lib/landmarks';
 import { hasFigure, hasRetouch, NO_FIGURE, NO_RETOUCH } from '../../shared/retouch';
 import { MAX_ERASE, newEraseArea, type EraseArea } from '../../shared/erase';
+import { aiAreas, eraseKey } from '../../shared/inpaint';
+import { processClip } from '../lib/inpaint';
 import { FONTS } from '../lib/fonts';
 import { ratioLabel, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -687,7 +689,39 @@ function EraserSection({ p, clip, commit, edit }: { p: Project; clip: Clip; comm
   const [err, setErr] = useState<string | null>(null);
   const areas = clip.erase ?? [];
   const isVideo = asset.kind === 'video';
-  useEffect(() => api.onProgress((ch, x) => { if (ch === 'plate') setBusy(x); }), []);
+  const [model, setModel] = useState<{ ready: boolean; mb: number } | null>(null);
+  const [dl, setDl] = useState<number | null>(null);
+  const [ai, setAi] = useState<number | null>(null);
+  const cancelAi = useRef(false);
+  useEffect(() => api.onProgress((ch, x) => { if (ch === 'plate') setBusy(x); if (ch === 'inpaint-model') setDl(x); }), []);
+  useEffect(() => { void api.inpaintStatus().then(setModel); }, []);
+  const aiList = aiAreas(clip);
+  const aiDone = aiList.length > 0 && clip.eraseBaked?.key === eraseKey(aiList);
+  const download = async () => {
+    setErr(null);
+    setDl(0);
+    try {
+      await api.inpaintDownload();
+      setModel(await api.inpaintStatus());
+    } catch (e) {
+      setErr(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+    } finally {
+      setDl(null);
+    }
+  };
+  const processAi = async () => {
+    setErr(null);
+    cancelAi.current = false;
+    setAi(0);
+    try {
+      const baked = await processClip(p.id, asset, aiList, setAi, () => cancelAi.current);
+      commit((c) => { c.eraseBaked = baked; });
+    } catch (e) {
+      if ((e as Error).message !== 'cancelled') setErr(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+    } finally {
+      setAi(null);
+    }
+  };
   const ensurePlate = async () => {
     if (asset.variants?.plate || !isVideo) return true;
     setErr(null);
@@ -726,6 +760,7 @@ function EraserSection({ p, clip, commit, edit }: { p: Project; clip: Clip; comm
             <select aria-label={`Area ${i + 1} method`} value={a.method} onChange={(e) => void setMethod(a.id, e.target.value as EraseArea['method'])} data-testid="erase-method">
               {isVideo && <option value="plate">Clean plate</option>}
               <option value="fill">Fill</option>
+              <option value="ai">AI</option>
             </select>
             <button className="icon-btn" title="Remove this area" aria-label={`Remove area ${i + 1}`} onClick={() => commit((c) => { c.erase = (c.erase ?? []).filter((x) => x.id !== a.id); })}><IconTrash /></button>
           </div>
@@ -742,6 +777,33 @@ function EraserSection({ p, clip, commit, edit }: { p: Project; clip: Clip; comm
           <div className="progress"><div style={{ width: `${Math.round(busy * 100)}%` }} /></div>
           <div className="note">Making the empty scene from the whole clip… {Math.round(busy * 100)}%</div>
         </>
+      )}
+      {aiList.length > 0 && (
+        <div className="erase-ai" data-testid="erase-ai">
+          {!model?.ready ? (
+            dl !== null ? (
+              <>
+                <div className="progress"><div style={{ width: `${Math.round(dl * 100)}%` }} /></div>
+                <div className="note">Downloading the AI eraser… {Math.round(dl * 100)}%</div>
+              </>
+            ) : (
+              <button className="btn primary" onClick={() => void download()} data-testid="inpaint-download">Download AI eraser ({model?.mb ?? 208} MB, once)</button>
+            )
+          ) : ai !== null ? (
+            <>
+              <div className="progress"><div style={{ width: `${Math.round(ai * 100)}%` }} /></div>
+              <div className="note">Repainting {isVideo ? 'every frame' : 'the photo'}… {Math.round(ai * 100)}%</div>
+              <button className="btn" onClick={() => (cancelAi.current = true)}>Cancel</button>
+            </>
+          ) : aiDone ? (
+            <div className="note" data-testid="inpaint-done">AI areas are processed. Move an area and you'll need to process again.</div>
+          ) : (
+            <>
+              <div className="note">{clip.eraseBaked ? 'An AI area changed since it was processed. ' : ''}Until processed, AI areas preview as Fill.</div>
+              <button className="btn primary" onClick={() => void processAi()} data-testid="inpaint-process">Process with AI</button>
+            </>
+          )}
+        </div>
       )}
       {clip.stabilize && areas.length > 0 && <div className="note">The eraser is paused while Stabilize is on.</div>}
       {err && <div className="error-box">{err}</div>}

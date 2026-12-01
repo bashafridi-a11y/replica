@@ -2,11 +2,13 @@
 //  - 'plate': fill from the clip's empty-scene picture (per-pixel median over many moments), for anything that moves
 //    through a shot on a still camera: passers-by, cars, birds.
 //  - 'fill': fill smoothly from the area's surroundings, for still objects and small marks on plain backgrounds.
+//  - 'ai': repaint with an inpainting model (LaMa, downloaded once), baked into a processed copy of the clip.
+//    Until it's processed (or after its areas change), it previews as 'fill'.
 import type { Clip } from './types';
 
 export interface EraseArea {
   id: string;
-  method: 'plate' | 'fill';
+  method: 'plate' | 'fill' | 'ai';
   x: number; // centre, fraction of the source frame
   y: number;
   w: number; // full width / height, fractions of the source frame

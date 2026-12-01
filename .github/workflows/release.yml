@@ -80,6 +80,12 @@ jobs:
           WHISPER_CLI=resources/bin/${{ matrix.os }}-${{ matrix.arch }}/whisper-cli WHISPER_MODEL=resources/models/whisper/ggml-base-q5_1.bin \
           POCKETSPHINX=resources/bin/${{ matrix.os }}-${{ matrix.arch }}/pocketsphinx POCKETSPHINX_MODEL=resources/models/pocketsphinx/en-us \
           npx vitest run tests/asr-real.test.ts
+      - name: AI eraser model (LaMa) on a real picture
+        if: matrix.os == 'linux' && matrix.arch == 'x64'
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/lama.onnx" https://huggingface.co/Carve/LaMa-ONNX/resolve/main/lama_fp32.onnx
+          ls -la "$RUNNER_TEMP/lama.onnx"; sha256sum "$RUNNER_TEMP/lama.onnx"
+          LAMA_MODEL="$RUNNER_TEMP/lama.onnx" npx vitest run tests/inpaint-real.test.ts
       - name: Build installers
         env:
           # macOS signing + notarisation (set these repository secrets; without them the build is unsigned)
