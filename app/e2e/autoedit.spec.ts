@@ -33,7 +33,10 @@ test('auto-edit: makes captions, cuts fillers, repeats and silences, adds punch-
   const before = await st(page);
 
   await page.getByTestId('tab-ai').click();
-  await page.getByTestId('auto-edit').click();
+  // captions and auto-edit are ticked by default
+  await expect(page.getByTestId('ai-task-captions')).toBeChecked();
+  await expect(page.getByTestId('ai-task-autoedit')).toBeChecked();
+  await page.getByTestId('ai-run').click();
   // nothing changes until the cuts are reviewed and applied
   await expect(page.getByTestId('ae-plan')).toBeVisible({ timeout: 30_000 });
   expect(length(await st(page))).toBe(length(before));
@@ -52,6 +55,8 @@ test('auto-edit: makes captions, cuts fillers, repeats and silences, adds punch-
   await page.getByTestId('ae-apply').click();
   await expect(page.getByTestId('ae-report')).toBeVisible();
   await expect(page.getByTestId('ae-plan')).toHaveCount(0);
+  await expect(page.getByTestId('ai-status-captions')).toContainText('Captions made');
+  await expect(page.getByTestId('ai-status-autoedit')).toContainText('shorter');
   const after = await st(page);
   expect(said(after)).toBe('so today I want to show you the new editor It is fast and free');
   expect(length(after)).toBeLessThan(length(before) - 3000);
@@ -89,7 +94,7 @@ test('auto-edit: laughter is kept out of the captions and its pause is protected
 
   await page.getByTestId('tab-ai').click();
   await page.getByTestId('ae-pacing').selectOption('beats');
-  await page.getByTestId('auto-edit').click();
+  await page.getByTestId('ai-run').click();
   await expect(page.getByTestId('ae-plan')).toBeVisible({ timeout: 30_000 });
   const p = await st(page);
   expect(said(p)).not.toMatch(/laugh/i);

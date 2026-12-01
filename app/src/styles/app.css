@@ -330,3 +330,14 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .ae-item.beat .ae-kind { color: var(--accent, #7ad); }
 .ae-kept { width: 13px; text-align: center; color: var(--accent, #7ad); }
 .ae-play { height: 22px; min-width: 26px; padding: 0 6px; font-size: 10px; }
+.ai-tasks { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ai-task { border: 1px solid var(--border, #2a2e36); border-radius: 8px; padding: 8px 10px; }
+.ai-task.on { border-color: var(--accent, #7ad); }
+.ai-task-head { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.ai-task-name { font-weight: 600; }
+.ai-task-detail { margin: 2px 0 0 21px; }
+.ai-task-opts { margin: 8px 0 0 21px; display: flex; flex-direction: column; gap: 4px; }
+.ai-status { margin-left: auto; font-size: var(--text-sm); color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.ai-status.done { color: var(--success, #5c9); }
+.ai-status.error { color: var(--danger, #e66); }
+.ai-status.waiting { color: var(--accent, #7ad); }

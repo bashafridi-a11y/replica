@@ -502,19 +502,21 @@ export async function makeVoiceOver(clipId: string, voice: string, rate: number)
   }
 }
 
-/** Point the canvas at the person: cover-scale the clip and keyframe its x to follow them. */
-export async function autoReframe(clipId: string) {
-  const p = P();
+/**
+ * How to point the canvas at the person in a clip: cover-scale it and keyframe its x to follow them. Returns a
+ * message instead when there is nothing to do. Works on any project, not only the open one (shorts use it).
+ */
+export async function planReframe(p: Project, clipId: string): Promise<{ scale: number; kfs: Keyframe[] } | string> {
   const hit = findClip(p, clipId);
   const a = hit && assetOf(p, hit.clip);
-  if (!hit || !a || a.kind !== 'video') return S().toast('Select a video clip to reframe');
+  if (!hit || !a || a.kind !== 'video') return 'Select a video clip to reframe';
   const c = hit.clip;
   const fit = Math.min(p.canvas.width / a.width, p.canvas.height / a.height);
   const cover = Math.max(p.canvas.width / a.width, p.canvas.height / a.height);
   const scale = cover / fit;
   const boxW = a.width * fit * scale;
   const slack = Math.max(0, (boxW - p.canvas.width) / 2);
-  if (slack < 1) return S().toast('This clip already fills the frame sideways; nothing to reframe');
+  if (slack < 1) return 'This clip already fills the frame sideways; nothing to reframe';
   const step = Math.max(400, Math.min(1000, c.durationMs / 12));
   const times: number[] = [];
   for (let t = 0; t <= c.durationMs; t += step) times.push(t);
@@ -522,20 +524,32 @@ export async function autoReframe(clipId: string) {
   const xs: (number | null)[] = [];
   for (const f of frames) xs.push((await subjectCenter(f))?.x ?? null);
   const found = xs.filter((x): x is number => x !== null);
-  if (!found.length) return S().toast('No person found in this clip; it stays centred', 'info');
+  if (!found.length) return 'No person found in this clip; it stays centred';
   // fill gaps with the nearest detection, then smooth
   const filled = xs.map((x, i) => x ?? found[Math.min(found.length - 1, Math.round((i / xs.length) * found.length))]);
   const smooth = filled.map((_, i) => {
     const w = filled.slice(Math.max(0, i - 1), i + 2);
-    return w.reduce((s, v) => s + v, 0) / w.length;
+    return w.reduce((sum, v) => sum + v, 0) / w.length;
   });
   const kfs = smooth.map((fx, i) => ({ t: Math.round(times[i]), v: Math.round(Math.max(-slack, Math.min(slack, -(fx - 0.5) * boxW))), ease: 'easeInOut' as const }));
-  S().commit((pp) => updateClip(pp, c.id, (cc) => {
-    cc.transform.scale = scale;
-    cc.keyframes = { ...(cc.keyframes ?? {}), x: kfs };
+  return { scale, kfs };
+}
+
+/** Apply a planned reframe to a clip of a project (pure). */
+export function withReframe(p: Project, clipId: string, r: { scale: number; kfs: Keyframe[] }): Project {
+  return updateClip(p, clipId, (cc) => {
+    cc.transform.scale = r.scale;
+    cc.keyframes = { ...(cc.keyframes ?? {}), x: r.kfs };
     delete cc.keyframes.scale;
-  }));
-  S().toast(`Reframed: follows the person across ${kfs.length} keyframes`, 'success');
+  });
+}
+
+/** Point the canvas at the person: cover-scale the clip and keyframe its x to follow them. */
+export async function autoReframe(clipId: string) {
+  const r = await planReframe(P(), clipId);
+  if (typeof r === 'string') return S().toast(r, /No person/.test(r) ? 'info' : undefined);
+  S().commit((pp) => withReframe(pp, clipId, r));
+  S().toast(`Reframed: follows the person across ${r.kfs.length} keyframes`, 'success');
 }
 
 /** Rasterise an SVG sticker to PNG and drop it on an overlay track at the playhead. */
