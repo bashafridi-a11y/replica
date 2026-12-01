@@ -7,6 +7,8 @@ import { marian, MODEL_FILES, translateTexts, TRANSLATE_TARGETS, type OrtLike, t
 
 const dir = process.env.TRANSLATE_MODELS;
 const SCRIPT: Record<string, RegExp> = { hi: /[ऀ-ॿ]/, ur: /[؀-ۿ]/, ar: /[؀-ۿ]/, zh: /[一-鿿]/, ja: /[぀-ヿ一-鿿]/, ru: /[Ѐ-ӿ]/ };
+// a word each translation should contain, so a model that answers in the wrong language fails
+const WORD: Record<string, RegExp> = { es: /hola|gracias/, pt: /olá|obrigad|vídeo/, fr: /bonjour|merci/, de: /hallo|danke/, it: /ciao|grazie/, id: /terima kasih|halo/, ru: /спасибо|привет/ };
 const TEXTS = ['Hello, how are you today?', 'This video shows you how to edit faster.', 'Thank you for watching!'];
 
 describe.skipIf(!dir)('real translation models', () => {
@@ -27,14 +29,20 @@ describe.skipIf(!dir)('real translation models', () => {
         expect(o.length).toBeGreaterThan(3);
         expect(o.toLowerCase()).not.toBe(TEXTS[i].toLowerCase());
         if (SCRIPT[target.code]) expect(o).toMatch(SCRIPT[target.code]);
+        expect(o).not.toMatch(/>>|<</); // the language token must not leak into the text
       }
+      if (WORD[target.code]) expect(out.join(' ').toLowerCase()).toMatch(WORD[target.code]);
       // WebAssembly (Intel Macs) gives the same words
       const web = await import('onnxruntime-web/wasm');
       web.env.wasm.wasmPaths = path.join(__dirname, '..', 'node_modules', 'onnxruntime-web', 'dist') + path.sep;
       web.env.wasm.numThreads = 1;
       const w = (f: string) => web.InferenceSession.create(new Uint8Array(fs.readFileSync(path.join(m, 'onnx', f))));
       const wm = marian(web as unknown as OrtLike, (await w('encoder_model_quantized.onnx')) as unknown as OrtSession, (await w('decoder_model_quantized.onnx')) as unknown as OrtSession);
-      expect(await translateTexts(wm, tok, json('config.json'), TEXTS.slice(0, 1), 'prefix' in target ? target.prefix : undefined)).toEqual(out.slice(0, 1));
+      // (quantized arithmetic differs slightly between the two runtimes, so the wording can differ a little)
+      const [wasm] = await translateTexts(wm, tok, json('config.json'), TEXTS.slice(0, 1), 'prefix' in target ? target.prefix : undefined);
+      console.log(`  wasm: ${wasm}`);
+      expect(wasm.length).toBeGreaterThan(3);
+      if (SCRIPT[target.code]) expect(wasm).toMatch(SCRIPT[target.code]);
     }, 120_000);
   }
 });

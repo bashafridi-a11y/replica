@@ -10,11 +10,11 @@ export const TRANSLATE_TARGETS = [
   { code: 'de', model: 'opus-mt-en-de' },
   { code: 'it', model: 'opus-mt-en-it' },
   { code: 'hi', model: 'opus-mt-en-hi' },
-  { code: 'ur', model: 'opus-mt-en-ur' },
+  { code: 'ur', model: 'opus-mt-en-mul', prefix: '>>urd<<' }, // no English→Urdu model is published in ONNX form
   { code: 'ar', model: 'opus-mt-en-ar', prefix: '>>ara<<' },
   { code: 'id', model: 'opus-mt-en-id' },
   { code: 'zh', model: 'opus-mt-en-zh', prefix: '>>cmn_Hans<<' },
-  { code: 'ja', model: 'opus-mt-en-jap' },
+  { code: 'ja', model: 'opus-tatoeba-en-ja' }, // not opus-mt-en-jap: it was trained on Bible text
   { code: 'ru', model: 'opus-mt-en-ru' },
 ] as const;
 export type TranslateTarget = (typeof TRANSLATE_TARGETS)[number]['code'];
@@ -106,6 +106,7 @@ export interface MarianConfig {
 }
 export interface TextTokenizer {
   encode(text: string): { ids: number[] };
+  token_to_id(token: string): number | undefined;
   decode(ids: number[], opts: { skip_special_tokens: boolean }): string;
 }
 
@@ -143,7 +144,14 @@ export async function translateTexts(m: Seq2Seq, tok: TextTokenizer, cfg: Marian
       out.push(text);
       continue;
     }
-    const ids = tok.encode(prefix ? `${prefix} ${text}` : text).ids;
+    // a multilingual model is told the language by a token like >>pt_BR<< in front; the tokenizer would split it
+    // into pieces, so look it up whole (as Marian's own tokenizer does)
+    let ids = tok.encode(text).ids;
+    if (prefix) {
+      const id = tok.token_to_id(prefix);
+      if (id === undefined) throw new Error(`This translation model has no ${prefix} language token.`);
+      ids = [id, ...ids];
+    }
     const res = await greedyDecode(m, ids, { start: cfg.decoder_start_token_id, eos: cfg.eos_token_id, pad: cfg.pad_token_id });
     out.push(tok.decode(res, { skip_special_tokens: true }).trim());
     onProgress?.(i + 1);
