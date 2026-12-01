@@ -93,7 +93,20 @@ jobs:
           npm run build
           # Linux: use the fpm installed above (electron-builder treats the variable being set at all as "on")
           if [ "${{ matrix.os }}" = "linux" ]; then export USE_SYSTEM_FPM=true; fi
-          npx electron-builder ${{ matrix.eb }} --publish never $([ -n "${APPLE_ID:-}" ] && echo "-c.mac.notarize=true")
+          # unset signing settings whose secrets aren't set: electron-builder reads an empty CSC_LINK as "a file here"
+          for v in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!v:-}" ]; then unset "$v"; fi
+          done
+          EXTRA=""
+          if [ "${{ matrix.os }}" = "mac" ]; then
+            if [ -n "${CSC_LINK:-}" ]; then
+              if [ -n "${APPLE_ID:-}" ]; then EXTRA="-c.mac.notarize=true"; fi
+            else
+              # no certificate: ad-hoc sign, which Apple Silicon needs to run the app at all (users still see a warning)
+              EXTRA="-c.mac.identity=-"
+            fi
+          fi
+          npx electron-builder ${{ matrix.eb }} --publish never $EXTRA
       - name: Smoke test the packaged app (Linux)
         if: matrix.os == 'linux'
         run: |
