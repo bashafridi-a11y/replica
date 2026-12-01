@@ -2,6 +2,7 @@
 // then add punch-in zooms at sentence changes. Works from the caption words (their timings), so it needs captions.
 // Pure: the UI generates captions first when there are none.
 import { setKeyframe } from './anim';
+import { tk } from './tk';
 import { assetOf, mainTrack } from './timeline';
 import { cutRanges, transcriptWords, type TWord } from './transcript';
 import type { Project } from './types';
@@ -136,9 +137,9 @@ export type Pacing = 'tight' | 'natural' | 'beats';
  * whole up to beatMs, and only trimmed down to beatMs when it is longer.
  */
 export const PACING: Record<Pacing, { label: string; pauseMs: number; air: number; beatMs: number }> = {
-  tight: { label: 'Tight', pauseMs: 450, air: 240, beatMs: 600 },
-  natural: { label: 'Natural', pauseMs: 700, air: 300, beatMs: 1000 },
-  beats: { label: 'Keep beats', pauseMs: 1200, air: 500, beatMs: 1600 },
+  tight: { label: tk('Tight'), pauseMs: 450, air: 240, beatMs: 600 },
+  natural: { label: tk('Natural'), pauseMs: 700, air: 300, beatMs: 1000 },
+  beats: { label: tk('Keep beats'), pauseMs: 1200, air: 500, beatMs: 1600 },
 };
 
 export type PlanKind = 'filler' | 'retake' | 'pause' | 'beat';
@@ -151,7 +152,9 @@ export interface PlanItem {
   range: [number, number] | null;
   cut: boolean; // false if the user chose to keep it, or for a beat kept whole
   text: string; // the words, or the words either side of the pause
-  reason: string;
+  reason: string; // in English
+  /** the reason as translatable text: `t(note.key, note.vars)`, where a var named `why` is itself translatable */
+  note: { key: string; vars?: Record<string, string> };
   words?: string[]; // word ids (filler / retake)
 }
 export interface AutoEditPlan {
@@ -162,6 +165,8 @@ export interface AutoEditPlan {
 
 const BEAT_END = /(\?|!|…|\.\.\.|—|-)["')\]]*$/;
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+/** A reason in English (reason) and as translatable text (note). */
+const say = (key: string, vars?: Record<string, string>) => ({ reason: key.replace(/\{(\w+)\}/g, (_, k) => vars?.[k] ?? ''), note: { key, vars } });
 
 /**
  * Everything auto-edit would do, as a list the user can review. `keep` holds ids of items the user unticked:
@@ -192,7 +197,7 @@ export function planAutoEdit(p: Project, opts: AutoEditOptions = DEFAULT_AUTO_ED
     items.push({
       id, kind: k, start: run[0].start, end: run[run.length - 1].end, range: [Math.round(run[0].start), Math.round(run[run.length - 1].end)], cut,
       text: run.map((w) => w.text).join(' '), words: run.map((w) => w.id),
-      reason: k === 'filler' ? 'Filler sound' : run.length > 2 ? 'Earlier take: you said it again after' : 'Repeated word',
+      ...say(k === 'filler' ? tk('Filler sound') : run.length > 2 ? tk('Earlier take: you said it again after') : tk('Repeated word')),
     });
     i = j;
   }
@@ -214,11 +219,11 @@ export function planAutoEdit(p: Project, opts: AutoEditOptions = DEFAULT_AUTO_ED
     const silence = b.start - a.end - inside.reduce((sum, it) => sum + (it.range![1] - it.range![0]), 0);
     if (!opts.pauses || silence <= pauseMs) continue;
     const laugh = laughs.some((e) => e.start < b.start + 200 && e.end > a.end - 200);
-    const why = laugh ? 'laughter' : /\?["')\]]*$/.test(a.text) ? 'after a question' : /(…|\.\.\.)["')\]]*$/.test(a.text) ? 'after a trailing pause' : BEAT_END.test(a.text) ? 'after an exclamation' : null;
+    const why = laugh ? tk('laughter') : /\?["')\]]*$/.test(a.text) ? tk('after a question') : /(…|\.\.\.)["')\]]*$/.test(a.text) ? tk('after a trailing pause') : BEAT_END.test(a.text) ? tk('after an exclamation') : null;
     const around = `“${a.text} … ${b.text}”`;
     const room = why ? pc.beatMs : pc.air;
     if (why && silence <= pc.beatMs) {
-      items.push({ id: `b:${a.id}`, kind: 'beat', start: a.end, end: b.start, range: null, cut: false, text: around, reason: `Kept ${secs(silence)} ${why}` });
+      items.push({ id: `b:${a.id}`, kind: 'beat', start: a.end, end: b.start, range: null, cut: false, text: around, ...say(tk('Kept {time} {why}'), { time: secs(silence), why }) });
       continue;
     }
     const id = `p:${a.id}`;
@@ -229,7 +234,7 @@ export function planAutoEdit(p: Project, opts: AutoEditOptions = DEFAULT_AUTO_ED
     if (!keep.has(id)) inside.forEach((it) => (it.range = null));
     items.push({
       id, kind: 'pause', start: a.end, end: b.start, range, cut: !keep.has(id), text: around,
-      reason: why ? `${secs(gap)} silence ${why}: shortened, keeping a ${secs(room)} beat` : `${secs(gap)} silence, leaving ${secs(room)}`,
+      ...(why ? say(tk('{gap} silence {why}: shortened, keeping a {room} beat'), { gap: secs(gap), why, room: secs(room) }) : say(tk('{gap} silence, leaving {room}'), { gap: secs(gap), room: secs(room) })),
     });
   }
   items.sort((x, y) => x.start - y.start);

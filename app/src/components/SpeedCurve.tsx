@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { t } from '../lib/i18n';
 
 const W = 264;
 const H = 120;
@@ -53,7 +54,7 @@ export function SpeedCurve({ points, onChange }: { points: Pt[]; onChange: (pts:
   };
   const path = points.map((p, i) => `${i ? 'L' : 'M'}${xOf(p.x).toFixed(1)},${yOf(p.y).toFixed(1)}`).join(' ');
   return (
-    <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="curve" onDoubleClick={add} role="img" aria-label="Speed curve">
+    <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className="curve" onDoubleClick={add} role="img" aria-label={t("Speed curve")}>
       {[10, 1, 0.1].map((v) => (
         <g key={v}>
           <line x1={PAD} x2={W - PAD} y1={yOf(v)} y2={yOf(v)} className={v === 1 ? 'axis one' : 'axis'} />

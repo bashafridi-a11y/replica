@@ -1,6 +1,7 @@
 // Built-in filters ("looks"), effects and transitions: names and parameters.
 // Original presets; the shaders that render them live in src/lib/gl/.
 
+import { tk } from './tk';
 import type { ColorAdjust, EffectType, TransitionType } from './types';
 
 export const NEUTRAL: ColorAdjust = { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0, highlights: 0, shadows: 0, vignette: 0, sharpen: 0 };
@@ -15,52 +16,52 @@ export interface Look {
 }
 
 export const FILTERS: Look[] = [
-  { id: 'vivid', name: 'Vivid', adjust: { saturation: 0.35, contrast: 0.15 } },
-  { id: 'warm', name: 'Golden', adjust: { temperature: 0.45, saturation: 0.1, highlights: 0.1 } },
-  { id: 'cool', name: 'Glacier', adjust: { temperature: -0.45, tint: -0.05, contrast: 0.05 } },
-  { id: 'film', name: 'Film', adjust: { contrast: -0.1, saturation: -0.15 }, fade: 0.12, tone: [1.03, 1.0, 0.94] },
-  { id: 'noir', name: 'Noir', adjust: { contrast: 0.35, shadows: -0.2 }, mono: true },
-  { id: 'silver', name: 'Silver', adjust: { contrast: -0.05 }, mono: true, fade: 0.1 },
-  { id: 'teal', name: 'Teal & Orange', adjust: { saturation: 0.15, contrast: 0.1 }, tone: [1.06, 0.98, 0.95] },
-  { id: 'faded', name: 'Faded', adjust: { saturation: -0.3, contrast: -0.2 }, fade: 0.18 },
-  { id: 'punch', name: 'Punch', adjust: { contrast: 0.3, saturation: 0.25, shadows: -0.1 } },
-  { id: 'dream', name: 'Dream', adjust: { exposure: 0.1, contrast: -0.2, saturation: -0.05, highlights: 0.2 }, tone: [1.04, 0.98, 1.04] },
-  { id: 'night', name: 'Night', adjust: { exposure: -0.2, temperature: -0.35, saturation: -0.2 }, tone: [0.92, 0.98, 1.08] },
-  { id: 'retro', name: 'Retro', adjust: { saturation: -0.1, temperature: 0.25, contrast: 0.05 }, fade: 0.08, tone: [1.05, 0.98, 0.88] },
+  { id: 'vivid', name: tk('Vivid'), adjust: { saturation: 0.35, contrast: 0.15 } },
+  { id: 'warm', name: tk('Golden'), adjust: { temperature: 0.45, saturation: 0.1, highlights: 0.1 } },
+  { id: 'cool', name: tk('Glacier'), adjust: { temperature: -0.45, tint: -0.05, contrast: 0.05 } },
+  { id: 'film', name: tk('Film'), adjust: { contrast: -0.1, saturation: -0.15 }, fade: 0.12, tone: [1.03, 1.0, 0.94] },
+  { id: 'noir', name: tk('Noir'), adjust: { contrast: 0.35, shadows: -0.2 }, mono: true },
+  { id: 'silver', name: tk('Silver'), adjust: { contrast: -0.05 }, mono: true, fade: 0.1 },
+  { id: 'teal', name: tk('Teal & Orange'), adjust: { saturation: 0.15, contrast: 0.1 }, tone: [1.06, 0.98, 0.95] },
+  { id: 'faded', name: tk('Faded'), adjust: { saturation: -0.3, contrast: -0.2 }, fade: 0.18 },
+  { id: 'punch', name: tk('Punch'), adjust: { contrast: 0.3, saturation: 0.25, shadows: -0.1 } },
+  { id: 'dream', name: tk('Dream'), adjust: { exposure: 0.1, contrast: -0.2, saturation: -0.05, highlights: 0.2 }, tone: [1.04, 0.98, 1.04] },
+  { id: 'night', name: tk('Night'), adjust: { exposure: -0.2, temperature: -0.35, saturation: -0.2 }, tone: [0.92, 0.98, 1.08] },
+  { id: 'retro', name: tk('Retro'), adjust: { saturation: -0.1, temperature: 0.25, contrast: 0.05 }, fade: 0.08, tone: [1.05, 0.98, 0.88] },
 ];
 
 export const EFFECTS: { type: EffectType; name: string }[] = [
-  { type: 'blur', name: 'Blur' },
-  { type: 'vignette', name: 'Vignette' },
-  { type: 'blackWhite', name: 'Black & white' },
-  { type: 'sepia', name: 'Sepia' },
-  { type: 'rgbSplit', name: 'RGB split' },
-  { type: 'glitch', name: 'Glitch' },
-  { type: 'shake', name: 'Shake' },
-  { type: 'zoomPulse', name: 'Zoom pulse' },
-  { type: 'flash', name: 'Flash' },
-  { type: 'grain', name: 'Film grain' },
-  { type: 'vhs', name: 'VHS' },
-  { type: 'mirror', name: 'Mirror' },
-  { type: 'pixelate', name: 'Pixelate' },
-  { type: 'invert', name: 'Invert' },
+  { type: 'blur', name: tk('Blur') },
+  { type: 'vignette', name: tk('Vignette') },
+  { type: 'blackWhite', name: tk('Black & white') },
+  { type: 'sepia', name: tk('Sepia') },
+  { type: 'rgbSplit', name: tk('RGB split') },
+  { type: 'glitch', name: tk('Glitch') },
+  { type: 'shake', name: tk('Shake') },
+  { type: 'zoomPulse', name: tk('Zoom pulse') },
+  { type: 'flash', name: tk('Flash') },
+  { type: 'grain', name: tk('Film grain') },
+  { type: 'vhs', name: tk('VHS') },
+  { type: 'mirror', name: tk('Mirror') },
+  { type: 'pixelate', name: tk('Pixelate') },
+  { type: 'invert', name: tk('Invert') },
 ];
 
 export const TRANSITIONS: { type: TransitionType; name: string }[] = [
-  { type: 'dissolve', name: 'Dissolve' },
-  { type: 'fadeBlack', name: 'Dip to black' },
-  { type: 'fadeWhite', name: 'Dip to white' },
-  { type: 'wipeLeft', name: 'Wipe left' },
-  { type: 'wipeRight', name: 'Wipe right' },
-  { type: 'wipeUp', name: 'Wipe up' },
-  { type: 'wipeDown', name: 'Wipe down' },
-  { type: 'slideLeft', name: 'Slide left' },
-  { type: 'slideRight', name: 'Slide right' },
-  { type: 'pushLeft', name: 'Push left' },
-  { type: 'pushRight', name: 'Push right' },
-  { type: 'zoomIn', name: 'Zoom' },
-  { type: 'circle', name: 'Circle' },
-  { type: 'blur', name: 'Blur' },
+  { type: 'dissolve', name: tk('Dissolve') },
+  { type: 'fadeBlack', name: tk('Dip to black') },
+  { type: 'fadeWhite', name: tk('Dip to white') },
+  { type: 'wipeLeft', name: tk('Wipe left') },
+  { type: 'wipeRight', name: tk('Wipe right') },
+  { type: 'wipeUp', name: tk('Wipe up') },
+  { type: 'wipeDown', name: tk('Wipe down') },
+  { type: 'slideLeft', name: tk('Slide left') },
+  { type: 'slideRight', name: tk('Slide right') },
+  { type: 'pushLeft', name: tk('Push left') },
+  { type: 'pushRight', name: tk('Push right') },
+  { type: 'zoomIn', name: tk('Zoom') },
+  { type: 'circle', name: tk('Circle') },
+  { type: 'blur', name: tk('Blur') },
 ];
 
 export const BLEND_MODES = ['normal', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'add', 'difference', 'softLight'] as const;

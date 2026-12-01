@@ -27,12 +27,13 @@ import {
 import { DRAG_ASSET, DRAG_EFFECT, DRAG_TEXT, TEXT_PRESETS } from './LeftPanel';
 import { EFFECTS } from '../../shared/looks';
 import type { EffectType } from '../../shared/types';
+import { t } from '../lib/i18n';
 
 const PAD = 12; // left padding in px before time 0
 const RULER_H = 26;
 const TRACKS_PAD_TOP = 8;
 const GAP = 6;
-const rowH = (t: Track) => (t.kind === 'main' ? 68 : t.kind === 'text' ? 40 : t.kind === 'effect' ? 36 : 56);
+const rowH = (tr_: Track) => (tr_.kind === 'main' ? 68 : tr_.kind === 'text' ? 40 : tr_.kind === 'effect' ? 36 : 56);
 const SNAP_PX = 8;
 
 /** Display order: visual tracks top-down, then main, then audio. tracks[] index 0 is the bottom of the stack. */
@@ -168,7 +169,7 @@ export function Timeline() {
     const y0 = e.clientY;
     const offsetMs = msAt(e.clientX) - clip.startMs;
     const exclude = new Set([clip.id]);
-    if (clip.linkId) for (const t of s.project!.tracks) for (const c of t.clips) if (c.linkId === clip.linkId) exclude.add(c.id);
+    if (clip.linkId) for (const tr_ of s.project!.tracks) for (const c of tr_.clips) if (c.linkId === clip.linkId) exclude.add(c.id);
     let started = false;
     let state: DragState = null;
     const move = (ev: PointerEvent) => {
@@ -181,7 +182,7 @@ export function Timeline() {
       if (row === 'above') trackId = track.kind === 'audio' ? track.id : 'new';
       else if (row === 'below') trackId = track.kind === 'audio' ? 'new' : track.id;
       else if (accepts(row.track, p, clip) && !row.track.locked) trackId = row.track.id;
-      const dest = p.tracks.find((t) => t.id === trackId);
+      const dest = p.tracks.find((tr_) => tr_.id === trackId);
       const insertAt = dest?.kind === 'main' ? mainInsertIndex(dest, msAt(ev.clientX), clip.id) : undefined;
       state = { kind: 'move', clipId: clip.id, offsetMs, startMs: sn.ms, trackId, insertAt, snapAt: sn.hit };
       setDrag(state);
@@ -207,7 +208,7 @@ export function Timeline() {
         s2.commit((pp) => moveClip(pp, leader, l.track.id, l.clip.startMs + delta));
         return;
       }
-      const dest = p.tracks.find((t) => t.id === st.trackId);
+      const dest = p.tracks.find((tr_) => tr_.id === st.trackId);
       const at = dest?.kind === 'main' ? msAt(ev.clientX) : st.startMs;
       s2.commit((pp) => moveClip(pp, clip.id, st.trackId, at));
     };
@@ -248,8 +249,8 @@ export function Timeline() {
     return { trackId: typeof row === 'object' ? row.track.id : null, ms: msAt(e.clientX) };
   };
   const onDragOver = (e: React.DragEvent) => {
-    const t = e.dataTransfer.types;
-    if (!t.includes(DRAG_ASSET) && !t.includes(DRAG_TEXT) && !t.includes(DRAG_EFFECT) && !t.includes('Files')) return;
+    const tr_ = e.dataTransfer.types;
+    if (!tr_.includes(DRAG_ASSET) && !tr_.includes(DRAG_TEXT) && !tr_.includes(DRAG_EFFECT) && !tr_.includes('Files')) return;
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
     setDropHint(dropTarget(e));
@@ -290,21 +291,21 @@ export function Timeline() {
   return (
     <section className="timeline" data-testid="timeline">
       <div className="tl-toolbar">
-        <button className="icon-btn" title="Split (S / Ctrl+B)" onClick={A.split} data-testid="split"><IconSplit /></button>
-        <button className="icon-btn" title="Delete (Del)" onClick={A.remove} disabled={!selection.length} data-testid="delete"><IconTrash /></button>
-        <button className="icon-btn" title="Duplicate (Ctrl+D)" onClick={A.duplicate} disabled={!selection.length}><IconDuplicate /></button>
-        <button className="icon-btn" title="Copy (Ctrl+C)" onClick={A.copy} disabled={!selection.length}><IconCopy /></button>
-        <button className="icon-btn" title="Extract audio" onClick={A.detachAudio} disabled={!canExtract}><IconDetach /></button>
-        <button className="icon-btn" title="Unlink" onClick={A.unlinkSel} disabled={!selClip?.clip.linkId}><IconUnlink /></button>
-        <button className="icon-btn" title="Freeze frame at playhead" onClick={() => void A.freezeFrame()}><IconSnow /></button>
-        <button className="icon-btn" title="Add/remove marker (M)" onClick={A.toggleMarker} data-testid="marker"><IconMarker /></button>
+        <button className="icon-btn" title={t("Split (S / Ctrl+B)")} onClick={A.split} data-testid="split"><IconSplit /></button>
+        <button className="icon-btn" title={t("Delete (Del)")} onClick={A.remove} disabled={!selection.length} data-testid="delete"><IconTrash /></button>
+        <button className="icon-btn" title={t("Duplicate (Ctrl+D)")} onClick={A.duplicate} disabled={!selection.length}><IconDuplicate /></button>
+        <button className="icon-btn" title={t("Copy (Ctrl+C)")} onClick={A.copy} disabled={!selection.length}><IconCopy /></button>
+        <button className="icon-btn" title={t("Extract audio")} onClick={A.detachAudio} disabled={!canExtract}><IconDetach /></button>
+        <button className="icon-btn" title={t("Unlink")} onClick={A.unlinkSel} disabled={!selClip?.clip.linkId}><IconUnlink /></button>
+        <button className="icon-btn" title={t("Freeze frame at playhead")} onClick={() => void A.freezeFrame()}><IconSnow /></button>
+        <button className="icon-btn" title={t("Add/remove marker (M)")} onClick={A.toggleMarker} data-testid="marker"><IconMarker /></button>
         <span className="sep" />
-        <button className={`icon-btn ${snapping ? 'on' : ''}`} title="Snapping (N)" onClick={() => useStore.getState().toggleSnapping()} data-testid="snap"><IconMagnet /></button>
+        <button className={`icon-btn ${snapping ? 'on' : ''}`} title={t("Snapping (N)")} onClick={() => useStore.getState().toggleSnapping()} data-testid="snap"><IconMagnet /></button>
         <div className="zoom">
-          <button className="icon-btn" title="Zoom out (Ctrl -)" onClick={() => useStore.getState().setZoom(pxPerSec / 1.25)}><IconZoomOut /></button>
-          <input type="range" min={0} max={100} value={(Math.log(pxPerSec / 4) / Math.log(200)) * 100} onChange={(e) => useStore.getState().setZoom(4 * Math.pow(200, Number(e.target.value) / 100))} aria-label="Zoom" />
-          <button className="icon-btn" title="Zoom in (Ctrl +)" onClick={() => useStore.getState().setZoom(pxPerSec * 1.25)}><IconZoomIn /></button>
-          <button className="icon-btn" title="Fit timeline" onClick={fit}><IconFit /></button>
+          <button className="icon-btn" title={t("Zoom out (Ctrl -)")} onClick={() => useStore.getState().setZoom(pxPerSec / 1.25)}><IconZoomOut /></button>
+          <input type="range" min={0} max={100} value={(Math.log(pxPerSec / 4) / Math.log(200)) * 100} onChange={(e) => useStore.getState().setZoom(4 * Math.pow(200, Number(e.target.value) / 100))} aria-label={t("Zoom")} />
+          <button className="icon-btn" title={t("Zoom in (Ctrl +)")} onClick={() => useStore.getState().setZoom(pxPerSec * 1.25)}><IconZoomIn /></button>
+          <button className="icon-btn" title={t("Fit timeline")} onClick={fit}><IconFit /></button>
         </div>
       </div>
       <div className="tl-body">
@@ -319,7 +320,7 @@ export function Timeline() {
           ref={scrollRef}
           tabIndex={0}
           role="region"
-          aria-label="Timeline"
+          aria-label={t("Timeline")}
           onScroll={(e) => {
             if (headRef.current) headRef.current.scrollTop = e.currentTarget.scrollTop;
           }}
@@ -365,7 +366,7 @@ export function Timeline() {
                           key={`tr${c.id}`}
                           className={`tr-chip ${c.transition ? 'on' : ''}`}
                           style={{ left: PAD + at * pxPerMs }}
-                          title={c.transition ? `Transition: ${c.transition.type}` : 'Add a transition'}
+                          title={c.transition ? t("Transition: {type}", { type: c.transition.type }) : t("Add a transition")}
                           onPointerDown={(e) => {
                             e.stopPropagation();
                             useStore.getState().select([c.id]);
@@ -378,7 +379,7 @@ export function Timeline() {
                       );
                     })}
                   {r.track.kind === 'main' && r.track.clips.length === 0 && (
-                    <div className="tl-empty" style={{ top: 0, bottom: 0 }}>Drop a clip here to begin</div>
+                    <div className="tl-empty" style={{ top: 0, bottom: 0 }}>{t("Drop a clip here to begin")}</div>
                   )}
                 </div>
               ))}
@@ -410,18 +411,18 @@ function Ghost({ drag, project, rows, pxPerMs }: { drag: NonNullable<DragState>;
 }
 
 function TrackHeader({ row }: { row: Row }) {
-  const t = row.track;
-  const toggle = (k: 'locked' | 'muted' | 'hidden') => useStore.getState().commit((p) => ({ ...p, tracks: p.tracks.map((x) => (x.id === t.id ? { ...x, [k]: !x[k] } : x)) }));
-  const label = t.kind === 'main' ? 'Main' : t.kind === 'video' ? 'Overlay' : t.captions ? 'Captions' : t.kind === 'text' ? 'Text' : t.kind === 'effect' ? 'Effects' : 'Audio';
+  const tr_ = row.track;
+  const toggle = (k: 'locked' | 'muted' | 'hidden') => useStore.getState().commit((p) => ({ ...p, tracks: p.tracks.map((x) => (x.id === tr_.id ? { ...x, [k]: !x[k] } : x)) }));
+  const label = tr_.kind === 'main' ? t("Main") : tr_.kind === 'video' ? t("Overlay") : tr_.captions ? t("Captions") : tr_.kind === 'text' ? t("Text") : tr_.kind === 'effect' ? t("Effects") : t("Audio");
   return (
     <div className="track-head" style={{ position: 'absolute', top: row.top, height: row.h, left: 0, right: 0, margin: 0 }}>
       <span className="label">{label}</span>
-      <button className={`icon-btn ${t.locked ? 'on' : ''}`} title={t.locked ? 'Unlock track' : 'Lock track'} onClick={() => toggle('locked')}>{t.locked ? <IconLock /> : <IconUnlock />}</button>
-      {t.kind !== 'text' && t.kind !== 'effect' && (
-        <button className={`icon-btn ${t.muted ? 'on' : ''}`} title={t.muted ? 'Unmute' : 'Mute'} onClick={() => toggle('muted')} data-testid="mute">{t.muted ? <IconMute /> : <IconVolume />}</button>
+      <button className={`icon-btn ${tr_.locked ? 'on' : ''}`} title={tr_.locked ? t("Unlock track") : t("Lock track")} onClick={() => toggle('locked')}>{tr_.locked ? <IconLock /> : <IconUnlock />}</button>
+      {tr_.kind !== 'text' && tr_.kind !== 'effect' && (
+        <button className={`icon-btn ${tr_.muted ? 'on' : ''}`} title={tr_.muted ? t("Unmute") : t("Mute")} onClick={() => toggle('muted')} data-testid="mute">{tr_.muted ? <IconMute /> : <IconVolume />}</button>
       )}
-      {t.kind !== 'audio' && (
-        <button className={`icon-btn ${t.hidden ? 'on' : ''}`} title={t.hidden ? 'Show' : 'Hide'} onClick={() => toggle('hidden')}>{t.hidden ? <IconEyeOff /> : <IconEye />}</button>
+      {tr_.kind !== 'audio' && (
+        <button className={`icon-btn ${tr_.hidden ? 'on' : ''}`} title={tr_.hidden ? t("Show") : t("Hide")} onClick={() => toggle('hidden')}>{tr_.hidden ? <IconEyeOff /> : <IconEye />}</button>
       )}
     </div>
   );
@@ -433,26 +434,26 @@ function Ruler({ width, pxPerSec, markers }: { width: number; pxPerSec: number; 
   const minor = step / 5;
   const ticks: JSX.Element[] = [];
   const end = (width - PAD) / pxPerSec;
-  for (let i = 0, t = 0; t <= end; i++, t = i * minor) {
+  for (let i = 0, tr_ = 0; tr_ <= end; i++, tr_ = i * minor) {
     const major = i % 5 === 0;
-    const x = PAD + t * pxPerSec;
+    const x = PAD + tr_ * pxPerSec;
     ticks.push(<div key={i} className="tick" style={{ left: x, height: major ? 10 : 5 }} />);
     if (major) {
-      const label = step < 1 ? `${t.toFixed(1)}s` : `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+      const label = step < 1 ? `${tr_.toFixed(1)}s` : `${String(Math.floor(tr_ / 60)).padStart(2, '0')}:${String(Math.floor(tr_ % 60)).padStart(2, '0')}`;
       ticks.push(<span key={`l${i}`} className="tick-label" style={{ left: x }}>{label}</span>);
     }
   }
   return (
     <div className="ruler" data-testid="ruler">
       {ticks}
-      {markers.map((m) => <span key={`m${m}`} className="marker" style={{ left: PAD + (m / 1000) * pxPerSec }} title="Marker" />)}
+      {markers.map((m) => <span key={`m${m}`} className="marker" style={{ left: PAD + (m / 1000) * pxPerSec }} title={t("Marker")} />)}
     </div>
   );
 }
 
 function Playhead({ pxPerMs }: { pxPerMs: number }) {
-  const t = useStore((s) => s.playheadMs);
-  return <div className="playhead" style={{ left: PAD + t * pxPerMs }} data-testid="playhead" />;
+  const tr_ = useStore((s) => s.playheadMs);
+  return <div className="playhead" style={{ left: PAD + tr_ * pxPerMs }} data-testid="playhead" />;
 }
 
 const ClipView = memo(function ClipView(props: {
@@ -463,7 +464,7 @@ const ClipView = memo(function ClipView(props: {
   pxPerMs: number;
   selected: boolean;
   dragging: boolean;
-  onDown: (e: React.PointerEvent, c: Clip, t: Track) => void;
+  onDown: (e: React.PointerEvent, c: Clip, tr_: Track) => void;
   onTrim: (e: React.PointerEvent, c: Clip, edge: 'start' | 'end') => void;
   onMenu: (e: React.MouseEvent) => void;
 }) {
@@ -473,9 +474,9 @@ const ClipView = memo(function ClipView(props: {
   const w = Math.max(2, clip.durationMs * pxPerMs);
   const offline = asset?.status === 'offline';
   const label =
-    clip.kind === 'text' ? clip.text?.content.split('\n')[0] || 'Text'
-      : clip.kind === 'effect' ? EFFECTS.find((e) => e.type === clip.effect?.type)?.name ?? 'Effect'
-        : asset?.name ?? 'Missing media';
+    clip.kind === 'text' ? clip.text?.content.split('\n')[0] || t("Text")
+      : clip.kind === 'effect' ? EFFECTS.find((e) => e.type === clip.effect?.type)?.name ?? t("Effect")
+        : asset?.name ?? t("Missing media");
   const kfTimes = props.selected ? [...new Set(Object.values(clip.keyframes ?? {}).flatMap((k) => k?.map((x) => x.t) ?? []))] : [];
   const badges = [
     clip.speed?.curve ? 'curve' : clip.speed && clip.speed.rate !== 1 ? `${clip.speed.rate}x` : null,
@@ -506,7 +507,7 @@ const ClipView = memo(function ClipView(props: {
       </span>
       {badges.length > 0 && w > 240 && <span className="badges">{badges.map((b) => <span key={b}>{b}</span>)}</span>}
       {props.beats.map((b) => <i key={b} className="beat" style={{ left: (b - clip.startMs) * pxPerMs }} />)}
-      {kfTimes.length > 0 && <span className="kfs">{kfTimes.map((t) => <i key={t} style={{ left: t * pxPerMs }} />)}</span>}
+      {kfTimes.length > 0 && <span className="kfs">{kfTimes.map((tr_) => <i key={tr_} style={{ left: tr_ * pxPerMs }} />)}</span>}
       {clip.fadeInMs > 0 && <div className="fade" style={{ left: 0, width: clip.fadeInMs * pxPerMs, clipPath: 'polygon(0 0, 100% 0, 0 100%)' }} />}
       {clip.fadeOutMs > 0 && <div className="fade" style={{ right: 0, width: clip.fadeOutMs * pxPerMs, clipPath: 'polygon(0 0, 100% 0, 100% 100%)' }} />}
       {!track.locked && (
@@ -540,8 +541,8 @@ function Filmstrip({ asset, clip, width, height }: { asset: MediaAsset; clip: Cl
       for (let x = 0; x < width; x += tw) {
         let idx = 0;
         if (asset.kind !== 'image' && asset.durationMs > 0) {
-          const t = clip.inMs + (x + tw / 2) / (width / clip.durationMs);
-          idx = Math.min(tiles - 1, Math.max(0, Math.floor((t / asset.durationMs) * tiles)));
+          const tr_ = clip.inMs + (x + tw / 2) / (width / clip.durationMs);
+          idx = Math.min(tiles - 1, Math.max(0, Math.floor((tr_ / asset.durationMs) * tiles)));
         }
         ctx.drawImage(img, idx * FILMSTRIP_TILE_W, 0, FILMSTRIP_TILE_W, th, x * k, 0, tw * k, height);
       }
@@ -594,13 +595,13 @@ function ClipMenu({ at, onClose }: { at: { x: number; y: number; clipId: string 
   const mod = window.platform === 'darwin' ? '⌘' : 'Ctrl+';
   return (
     <div className="ctx" style={{ left: at.x, top: Math.min(at.y, window.innerHeight - 240) }} role="menu">
-      {item('Split at playhead', 'S', A.split)}
-      {item('Duplicate', `${mod}D`, A.duplicate)}
-      {item('Copy', `${mod}C`, A.copy)}
-      {item('Cut', `${mod}X`, A.cut)}
-      {item('Extract audio', '', A.detachAudio, !(hit.track.kind !== 'audio' && a?.kind === 'video' && a.hasAudio && !hit.clip.linkId))}
-      {item('Unlink', '', A.unlinkSel, !hit.clip.linkId)}
-      {item('Delete', 'Del', A.remove)}
+      {item(t("Split at playhead"), 'S', A.split)}
+      {item(t("Duplicate"), `${mod}D`, A.duplicate)}
+      {item(t("Copy"), `${mod}C`, A.copy)}
+      {item(t("Cut"), `${mod}X`, A.cut)}
+      {item(t("Extract audio"), '', A.detachAudio, !(hit.track.kind !== 'audio' && a?.kind === 'video' && a.hasAudio && !hit.clip.linkId))}
+      {item(t("Unlink"), '', A.unlinkSel, !hit.clip.linkId)}
+      {item(t("Delete"), t("Del"), A.remove)}
     </div>
   );
 }

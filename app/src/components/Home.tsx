@@ -6,6 +6,7 @@ import { useStore } from '../lib/store';
 import { IconEdit, IconExport, IconFolder, IconPlus, IconRotate, IconTrash } from './icons';
 import { SettingsDialog } from './SettingsDialog';
 import { TemplatesView } from './Templates';
+import { t } from '../lib/i18n';
 
 export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
@@ -29,7 +30,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
     }
   };
   const remove = async (p: ProjectSummary) => {
-    if (!window.confirm(`Delete "${p.name}"? Your original media files are not touched.`)) return;
+    if (!window.confirm(t("Delete \"{name}\"? Your original media files are not touched.", { name: p.name }))) return;
     await api.deleteProject(p.id);
     void refresh();
   };
@@ -37,26 +38,26 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="home">
       <aside className="home-side">
-        <div className="brand"><img className="brand-mark" src="./icon.png" alt="" />Keepframe</div>
-        <button className={`side-item ${view === 'projects' ? 'active' : ''}`} style={{ border: 'none', cursor: 'pointer', textAlign: 'left', background: view === 'projects' ? undefined : 'none' }} onClick={() => setView('projects')}><IconFolder /> Projects</button>
-        <button className={`side-item ${view === 'templates' ? 'active' : ''}`} style={{ border: 'none', cursor: 'pointer', textAlign: 'left', background: view === 'templates' ? undefined : 'none' }} onClick={() => setView('templates')} data-testid="nav-templates">▦ Templates</button>
-        <button className="side-item" style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', marginTop: 'auto' }} onClick={() => setSettings(true)} data-testid="settings">⚙ Settings</button>
+        <div className="brand"><img className="brand-mark" src="./icon.png" alt="" />{t("Keepframe")}</div>
+        <button className={`side-item ${view === 'projects' ? 'active' : ''}`} style={{ border: 'none', cursor: 'pointer', textAlign: 'left', background: view === 'projects' ? undefined : 'none' }} onClick={() => setView('projects')}><IconFolder />  {t("Projects")}</button>
+        <button className={`side-item ${view === 'templates' ? 'active' : ''}`} style={{ border: 'none', cursor: 'pointer', textAlign: 'left', background: view === 'templates' ? undefined : 'none' }} onClick={() => setView('templates')} data-testid="nav-templates">{t("▦ Templates")}</button>
+        <button className="side-item" style={{ background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', marginTop: 'auto' }} onClick={() => setSettings(true)} data-testid="settings">{t("⚙ Settings")}</button>
       </aside>
       <main className="home-main">
         {view === 'templates' ? (
           <>
-            <div className="hero"><h1>Templates</h1></div>
+            <div className="hero"><h1>{t("Templates")}</h1></div>
             <TemplatesView onOpen={onOpen} />
           </>
         ) : (
         <>
         <div className="hero">
-          <h1>Projects</h1>
+          <h1>{t("Projects")}</h1>
           <div className="toggle-row">
           <button
             className="btn lg"
             data-testid="open-package"
-            title="Open a project package made on another computer"
+            title={t("Open a project package made on another computer")}
             onClick={async () => {
               try {
                 const id = await api.openPackage();
@@ -66,21 +67,22 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
               }
             }}
           >
-            Open package
+            
+            {t("Open package")}
           </button>
           <button className="btn primary lg" onClick={() => setCreating(true)} data-testid="new-project">
-            <IconPlus /> New project
+            <IconPlus />  {t("New project")}
           </button>
           </div>
         </div>
         <div className="create-card" onClick={() => setCreating(true)} role="button" tabIndex={0}>
           <div className="plus">+</div>
-          <div>Make something new</div>
-          <div className="note">Every export is yours. No watermark, no account.</div>
+          <div>{t("Make something new")}</div>
+          <div className="note">{t("Every export is yours. No watermark, no account.")}</div>
         </div>
-        <h3 className="section-title">Recent</h3>
+        <h3 className="section-title">{t("Recent")}</h3>
         {projects === null ? null : projects.length === 0 ? (
-          <div className="empty">Nothing here yet. Your first video starts with “New project”.</div>
+          <div className="empty">{t("Nothing here yet. Your first video starts with “New project”.")}</div>
         ) : (
           <div className="grid">
             {projects.map((p) => (
@@ -93,16 +95,16 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
                   <span className="badge">{shortDuration(p.durationMs)}</span>
                 </div>
                 <div className="proj-menu" onClick={(e) => e.stopPropagation()}>
-                  <button className="icon-btn" title="Rename" onClick={() => setRenaming(p.id)}><IconEdit /></button>
-                  <button className="icon-btn" title="Restore an earlier version" onClick={() => setVersions(p)}><IconRotate /></button>
+                  <button className="icon-btn" title={t("Rename")} onClick={() => setRenaming(p.id)}><IconEdit /></button>
+                  <button className="icon-btn" title={t("Restore an earlier version")} onClick={() => setVersions(p)}><IconRotate /></button>
                   <button
                     className="icon-btn"
-                    title="Package with its media, to open on another computer"
+                    title={t("Package with its media, to open on another computer")}
                     data-testid="package-project"
                     onClick={async () => {
                       try {
                         const f = await api.packageProject(p.id);
-                        if (f) toast(`Packaged to ${f}`, 'success');
+                        if (f) toast(t("Packaged to {f}", { f: f }), 'success');
                       } catch (e) {
                         toast(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
                       }
@@ -110,7 +112,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
                   >
                     <IconExport />
                   </button>
-                  <button className="icon-btn" title="Delete" onClick={() => remove(p)}><IconTrash /></button>
+                  <button className="icon-btn" title={t("Delete")} onClick={() => remove(p)}><IconTrash /></button>
                 </div>
                 {renaming === p.id ? (
                   <input
@@ -144,7 +146,7 @@ export function Home({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
-  const [name, setName] = useState(`Untitled ${new Date().toLocaleDateString()}`);
+  const [name, setName] = useState(t("Untitled {v0}", { v0: new Date().toLocaleDateString() }));
   const [aspect, setAspect] = useState(1); // 9:16 by default: most people make short-form
   const [fps, setFps] = useState(30);
   useEffect(() => {
@@ -155,20 +157,20 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
     if (busy.current) return; // a double click must make one project, not two
     busy.current = true;
     const a = ASPECTS[aspect];
-    const p = await api.createProject({ name: name.trim() || 'Untitled', width: a.w, height: a.h, fps });
+    const p = await api.createProject({ name: name.trim() || t("Untitled"), width: a.w, height: a.h, fps });
     onClose();
     onCreated(p.id);
   };
   return (
     <div className="scrim" onMouseDown={onClose}>
-      <div className="modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="New project">
-        <h2>New project</h2>
+      <div className="modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={t("New project")}>
+        <h2>{t("New project")}</h2>
         <div className="row">
-          <label htmlFor="np-name">Name</label>
+          <label htmlFor="np-name">{t("Name")}</label>
           <input id="np-name" type="text" value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
         </div>
         <div className="row">
-          <label>Aspect ratio</label>
+          <label>{t("Aspect ratio")}</label>
           <div className="chips">
             {ASPECTS.map((a, i) => {
               const k = 28 / Math.max(a.w, a.h);
@@ -182,7 +184,7 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
           </div>
         </div>
         <div className="row">
-          <label>Frame rate</label>
+          <label>{t("Frame rate")}</label>
           <div className="seg">
             {[24, 25, 30, 60].map((f) => (
               <button key={f} className={f === fps ? 'on' : ''} onClick={() => setFps(f)}>{f}</button>
@@ -190,8 +192,8 @@ export function NewProjectDialog({ onClose, onCreated }: { onClose: () => void; 
           </div>
         </div>
         <div className="actions">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={create} data-testid="create-project">Create</button>
+          <button className="btn" onClick={onClose}>{t("Cancel")}</button>
+          <button className="btn primary" onClick={create} data-testid="create-project">{t("Create")}</button>
         </div>
       </div>
     </div>
@@ -205,22 +207,22 @@ function VersionsDialog({ p, onClose, onRestored }: { p: ProjectSummary; onClose
   }, [p.id]);
   return (
     <div className="scrim" onMouseDown={onClose}>
-      <div className="modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Versions">
-        <h2>Restore “{p.name}”</h2>
-        <div className="note" style={{ marginBottom: 10 }}>A version is kept every couple of minutes while you edit. Restoring keeps the current one as a version too.</div>
+      <div className="modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={t("Versions")}>
+        <h2>{t("Restore “{name}”", { name: p.name })}</h2>
+        <div className="note" style={{ marginBottom: 10 }}>{t("A version is kept every couple of minutes while you edit. Restoring keeps the current one as a version too.")}</div>
         {list === null ? null : list.length === 0 ? (
-          <div className="empty">No earlier versions yet.</div>
+          <div className="empty">{t("No earlier versions yet.")}</div>
         ) : (
           <div style={{ maxHeight: 300, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {list.map((v) => (
               <div key={v.file} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 8px', background: 'var(--panel-2)', borderRadius: 6 }}>
                 <span>{new Date(v.savedAt).toLocaleString()}</span>
-                <button className="btn" onClick={async () => { await api.restoreVersion(p.id, v.file); onRestored(); }}>Restore</button>
+                <button className="btn" onClick={async () => { await api.restoreVersion(p.id, v.file); onRestored(); }}>{t("Restore")}</button>
               </div>
             ))}
           </div>
         )}
-        <div className="actions"><button className="btn" onClick={onClose}>Close</button></div>
+        <div className="actions"><button className="btn" onClick={onClose}>{t("Close")}</button></div>
       </div>
     </div>
   );

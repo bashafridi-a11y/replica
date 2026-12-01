@@ -6,12 +6,11 @@ import type { CaptionEngineInfo } from '../../shared/types';
 import * as A from '../lib/actions';
 import { api } from '../lib/api';
 import { useStore } from '../lib/store';
+import { language, t, tn } from '../lib/i18n';
 
-const LANGS: [string, string][] = [
-  ['auto', 'Detect automatically'], ['en', 'English'], ['es', 'Spanish'], ['fr', 'French'], ['de', 'German'], ['pt', 'Portuguese'], ['it', 'Italian'],
-  ['nl', 'Dutch'], ['pl', 'Polish'], ['tr', 'Turkish'], ['ru', 'Russian'], ['uk', 'Ukrainian'], ['ar', 'Arabic'], ['hi', 'Hindi'], ['ur', 'Urdu'],
-  ['bn', 'Bengali'], ['id', 'Indonesian'], ['vi', 'Vietnamese'], ['th', 'Thai'], ['ja', 'Japanese'], ['ko', 'Korean'], ['zh', 'Chinese'],
-];
+const LANG_CODES = ['auto', 'en', 'es', 'fr', 'de', 'pt', 'it', 'nl', 'pl', 'tr', 'ru', 'uk', 'ar', 'hi', 'ur', 'bn', 'id', 'vi', 'th', 'ja', 'ko', 'zh'];
+/** A spoken language's name in the interface language. */
+const langName = (code: string) => (code === 'auto' ? t('Detect automatically') : new Intl.DisplayNames([language()], { type: 'language' }).of(code) ?? code);
 
 const fmt = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}.${Math.floor((ms % 1000) / 100)}`;
 const clean = (e: unknown) => String((e as Error).message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -23,6 +22,7 @@ export function CaptionsPanel() {
   const [engine, setEngine] = useState('');
   const [lang, setLang] = useState('auto');
   const [music, setMusic] = useState(false);
+  const [toEnglish, setToEnglish] = useState(false);
   const [style, setStyle] = useState('classic');
   const [busy, setBusy] = useState<{ kind: 'download' | 'transcribe'; p: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function CaptionsPanel() {
     });
   }, []);
 
-  const track = project.tracks.find((t) => t.captions);
+  const track = project.tracks.find((tr_) => tr_.captions);
   const current = engines?.find((e) => e.id === engine);
 
   const download = async () => {
@@ -59,14 +59,14 @@ export function CaptionsPanel() {
 
   const generate = async () => {
     setError(null);
-    if (track?.clips.length && !window.confirm('Replace the existing captions?')) return;
+    if (track?.clips.length && !window.confirm(t("Replace the existing captions?"))) return;
     setBusy({ kind: 'transcribe', p: 0 });
     try {
-      const { lines, events } = await api.transcribe({ project, engine, language: current?.languages === 'en' ? 'en' : lang, includeMusic: music });
-      if (!lines.length) setError('No speech was found.');
+      const { lines, events } = await api.transcribe({ project, engine, language: current?.languages === 'en' ? 'en' : lang, includeMusic: music, translate: toEnglish && current?.languages !== 'en' });
+      if (!lines.length) setError(t("No speech was found."));
       else {
         A.setCaptionTrack(lines, style, undefined, events);
-        useStore.getState().toast(`Added ${lines.length} captions`, 'success');
+        useStore.getState().toast(t("Added {length} captions", { length: lines.length }), 'success');
       }
     } catch (e) {
       if (!/cancel|SIGKILL|killed/i.test(clean(e))) setError(clean(e));
@@ -82,65 +82,70 @@ export function CaptionsPanel() {
   return (
     <div className="captions">
       <div className="row-block">
-        <label className="lbl">Engine</label>
-        <select aria-label="Caption engine" value={engine} onChange={(e) => setEngine(e.target.value)} disabled={!!busy} data-testid="caption-engine">
-          {engines?.map((e) => <option key={e.id} value={e.id}>{e.name}{e.ready ? '' : ' (not ready)'}</option>)}
+        <label className="lbl">{t("Engine")}</label>
+        <select aria-label={t("Caption engine")} value={engine} onChange={(e) => setEngine(e.target.value)} disabled={!!busy} data-testid="caption-engine">
+          {engines?.map((e) => <option key={e.id} value={e.id}>{e.name}{e.ready ? '' : t(" (not ready)")}</option>)}
         </select>
         {current && <div className="note">{current.detail}{current.needs ? ` · ${current.needs}` : ''}</div>}
       </div>
       {current?.languages === 'many' && (
         <div className="row-block">
-          <label className="lbl">Language</label>
-          <select aria-label="Caption language" value={lang} onChange={(e) => setLang(e.target.value)} disabled={!!busy}>
-            {LANGS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          <label className="lbl">{t("Language")}</label>
+          <select aria-label={t("Caption language")} value={lang} onChange={(e) => setLang(e.target.value)} disabled={!!busy}>
+            {LANG_CODES.map((k) => <option key={k} value={k}>{langName(k)}</option>)}
           </select>
         </div>
       )}
-      <label className="check"><input type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} /> Include music tracks</label>
+      <label className="check"><input type="checkbox" checked={music} onChange={(e) => setMusic(e.target.checked)} />  {t("Include music tracks")}</label>
+      {current?.languages !== 'en' && (
+        <label className="check" title={t("Whisper listens in the spoken language and writes the captions in English, on this computer.")}>
+          <input type="checkbox" checked={toEnglish} onChange={(e) => setToEnglish(e.target.checked)} data-testid="caption-to-english" /> {t("Write the captions in English (translate)")}
+        </label>
+      )}
       <div className="row-block">
-        <label className="lbl">Style</label>
+        <label className="lbl">{t("Style")}</label>
         <div className="chips" style={{ gap: 6 }}>
           {CAPTION_STYLES.map((s) => (
-            <button key={s.id} className={`chip small ${style === s.id ? 'on' : ''}`} onClick={() => { setStyle(s.id); if (track) A.applyCaptionStyle(s.id); }} data-testid={`caption-style-${s.id}`}>{s.name}</button>
+            <button key={s.id} className={`chip small ${style === s.id ? 'on' : ''}`} onClick={() => { setStyle(s.id); if (track) A.applyCaptionStyle(s.id); }} data-testid={`caption-style-${s.id}`}>{t(s.name)}</button>
           ))}
         </div>
       </div>
       {busy ? (
         <div className="row-block">
           <div className="progress"><div style={{ width: `${Math.round(busy.p * 100)}%` }} /></div>
-          <div className="note">{busy.kind === 'download' ? `Downloading model… ${Math.round(busy.p * 100)}%` : `Listening… ${Math.round(busy.p * 100)}%`}</div>
-          {busy.kind === 'transcribe' && <button className="btn" onClick={() => void api.cancelTranscribe()}>Cancel</button>}
+          <div className="note">{busy.kind === 'download' ? t("Downloading model… {pct}%", { pct: Math.round(busy.p * 100) }) : t("Listening… {pct}%", { pct: Math.round(busy.p * 100) })}</div>
+          {busy.kind === 'transcribe' && <button className="btn" onClick={() => void api.cancelTranscribe()}>{t("Cancel")}</button>}
         </div>
       ) : current && !current.ready && current.downloadMB && !current.needs?.includes('not installed') ? (
-        <button className="btn primary" onClick={download} data-testid="caption-download">Download model ({current.downloadMB} MB)</button>
+        <button className="btn primary" onClick={download} data-testid="caption-download">{t("Download model ({mb} MB)", { mb: current.downloadMB })}</button>
       ) : (
-        <button className="btn primary" disabled={!current?.ready} onClick={generate} data-testid="caption-generate">Generate captions</button>
+        <button className="btn primary" disabled={!current?.ready} onClick={generate} data-testid="caption-generate">{t("Generate captions")}</button>
       )}
       {error && <div className="error-box" style={{ marginTop: 8 }}>{error}</div>}
       <div className="toggle-row" style={{ marginTop: 10 }}>
-        <button className="btn" onClick={() => void A.importSrt(style)} data-testid="srt-import">Import .srt</button>
-        <button className="btn" onClick={() => void A.exportSrt()} disabled={!track?.clips.length} data-testid="srt-export">Export .srt</button>
+        <button className="btn" onClick={() => void A.importSrt(style)} data-testid="srt-import">{t("Import .srt")}</button>
+        <button className="btn" onClick={() => void A.exportSrt()} disabled={!track?.clips.length} data-testid="srt-export">{t("Export .srt")}</button>
       </div>
 
       {track && track.clips.length > 0 && (
         <>
           <div className="row-block" style={{ marginTop: 14 }}>
-            <label className="lbl">Position</label>
-            <input type="range" min={-45} max={45} value={Math.round(yFrac * 100)} onChange={(e) => A.setCaptionY(Number(e.target.value) / 100)} aria-label="Caption position" />
+            <label className="lbl">{t("Position")}</label>
+            <input type="range" min={-45} max={45} value={Math.round(yFrac * 100)} onChange={(e) => A.setCaptionY(Number(e.target.value) / 100)} aria-label={t("Caption position")} />
           </div>
           <div className="row-block">
-            <label className="lbl">Size</label>
-            <input type="range" min={24} max={200} value={first?.text?.fontSize ?? 64} onChange={(e) => A.setCaptionPatch({ fontSize: Number(e.target.value) })} aria-label="Caption size" />
+            <label className="lbl">{t("Size")}</label>
+            <input type="range" min={24} max={200} value={first?.text?.fontSize ?? 64} onChange={(e) => A.setCaptionPatch({ fontSize: Number(e.target.value) })} aria-label={t("Caption size")} />
           </div>
           <div className="row-block" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <label className="check" style={{ margin: 0 }}>
-              <input type="checkbox" checked={!!hl} onChange={(e) => A.setCaptionPatch({ highlight: e.target.checked ? '#ffd24d' : null })} /> Highlight spoken word
+              <input type="checkbox" checked={!!hl} onChange={(e) => A.setCaptionPatch({ highlight: e.target.checked ? '#ffd24d' : null })} />  {t("Highlight spoken word")}
             </label>
-            {hl && <input type="color" aria-label="Highlight colour" value={hl} onChange={(e) => A.setCaptionPatch({ highlight: e.target.value })} />}
+            {hl && <input type="color" aria-label={t("Highlight colour")} value={hl} onChange={(e) => A.setCaptionPatch({ highlight: e.target.value })} />}
           </div>
           <div className="seg" style={{ margin: '12px 0 4px' }}>
-            <button className={view === 'lines' ? 'on' : ''} onClick={() => setView('lines')}>Lines</button>
-            <button className={view === 'transcript' ? 'on' : ''} onClick={() => setView('transcript')} data-testid="view-transcript">Edit by transcript</button>
+            <button className={view === 'lines' ? 'on' : ''} onClick={() => setView('lines')}>{t("Lines")}</button>
+            <button className={view === 'transcript' ? 'on' : ''} onClick={() => setView('transcript')} data-testid="view-transcript">{t("Edit by transcript")}</button>
           </div>
           {view === 'transcript' ? <TranscriptEditor /> : (
           <div className="cap-list" data-testid="caption-list">
@@ -157,9 +162,9 @@ export function CaptionsPanel() {
                   data-testid="caption-text"
                 />
                 <span className="cap-actions">
-                  <button className="icon-btn" title="Split this line" onClick={() => A.splitCaption(c.id)}>⟂</button>
-                  {i < track.clips.length - 1 && <button className="icon-btn" title="Merge with the next line" onClick={() => A.mergeCaptionWithNext(c.id)}>⤓</button>}
-                  <button className="icon-btn" title="Delete" onClick={() => useStore.getState().commit((p) => ({ ...p, tracks: p.tracks.map((t) => (t.id === track.id ? { ...t, clips: t.clips.filter((x) => x.id !== c.id) } : t)) }))}>×</button>
+                  <button className="icon-btn" title={t("Split this line")} onClick={() => A.splitCaption(c.id)}>⟂</button>
+                  {i < track.clips.length - 1 && <button className="icon-btn" title={t("Merge with the next line")} onClick={() => A.mergeCaptionWithNext(c.id)}>⤓</button>}
+                  <button className="icon-btn" title={t("Delete")} onClick={() => useStore.getState().commit((p) => ({ ...p, tracks: p.tracks.map((tr_) => (tr_.id === track.id ? { ...tr_, clips: tr_.clips.filter((x) => x.id !== c.id) } : tr_)) }))}>×</button>
                 </span>
               </div>
             ))}
@@ -190,21 +195,22 @@ function TranscriptEditor() {
     useStore.getState().setPlayhead(words[i].start);
   };
   const cut = (ranges: [number, number][], what: string) => {
-    if (!ranges.length) return useStore.getState().toast(`No ${what} found`);
+    if (!ranges.length) return useStore.getState().toast(t("No {what} found", { what: what }));
     const total = ranges.reduce((n, [a, b]) => n + (b - a), 0);
     useStore.getState().commit((p) => cutRanges(p, ranges), []);
     setSel(new Set());
-    useStore.getState().toast(`Removed ${what}: ${(total / 1000).toFixed(1)}s shorter`, 'success');
+    useStore.getState().toast(t("Removed {what}: {v1}s shorter", { what: what, v1: (total / 1000).toFixed(1) }), 'success');
   };
   return (
     <div className="transcript">
-      <div className="note">Click words to select them (shift-click for a range), then delete them to cut the video. Captions, music and overlays stay in sync.</div>
+      <div className="note">{t("Click words to select them (shift-click for a range), then delete them to cut the video. Captions, music and overlays stay in sync.")}</div>
       <div className="toggle-row" style={{ margin: '8px 0' }}>
-        <button className="btn primary" disabled={!sel.size} onClick={() => cut(rangesForWords(words, sel), `${sel.size} word${sel.size === 1 ? '' : 's'}`)} data-testid="transcript-delete">
-          Delete {sel.size || ''} selected
+        <button className="btn primary" disabled={!sel.size} onClick={() => cut(rangesForWords(words, sel), tn(sel.size, "{n} word", "{n} words"))} data-testid="transcript-delete">
+          
+          {t("Delete {n} selected", { n: sel.size || '' })}
         </button>
-        <button className="btn" onClick={() => setSel(new Set(words.filter(isFiller).map((w) => w.id)))} data-testid="select-fillers">Select filler words</button>
-        <button className="btn" onClick={() => cut(pauseRanges(words), 'pauses')} data-testid="remove-pauses">Remove pauses</button>
+        <button className="btn" onClick={() => setSel(new Set(words.filter(isFiller).map((w) => w.id)))} data-testid="select-fillers">{t("Select filler words")}</button>
+        <button className="btn" onClick={() => cut(pauseRanges(words), t('pauses'))} data-testid="remove-pauses">{t("Remove pauses")}</button>
       </div>
       <p className="words" data-testid="transcript">
         {words.map((w, i) => (

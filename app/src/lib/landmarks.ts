@@ -4,6 +4,7 @@ import { FaceLandmarker, FilesetResolver, PoseLandmarker } from '@mediapipe/task
 import { packLandmarks, type LandmarkTrack } from '../../shared/retouch';
 import type { FrameLayer, MediaAsset } from '../../shared/types';
 import { api } from './api';
+import { t } from './i18n';
 
 let fileset: ReturnType<typeof FilesetResolver.forVisionTasks> | null = null;
 const files = () => (fileset ??= FilesetResolver.forVisionTasks(new URL('./mediapipe', window.location.href).href.replace(/\/$/, '')));
@@ -56,7 +57,7 @@ export async function trackClip(projectId: string, a: MediaAsset, kind: 'face' |
       frames.push(f ? await landmarksIn(kind, f) : null);
       if (n % 5 === 0) onProgress(n / job.frames);
     }
-    if (!frames.some(Boolean)) throw new Error(kind === 'face' ? 'No face found in this clip.' : 'No person found in this clip.');
+    if (!frames.some(Boolean)) throw new Error(kind === 'face' ? t("No face found in this clip.") : t("No person found in this clip."));
     const track: LandmarkTrack = { kind, fps: job.fps, frames };
     onProgress(1);
     return await api.trackSave(job.jobId, projectId, a.id, kind, JSON.stringify(track));

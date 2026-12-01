@@ -5,6 +5,7 @@ import { eraseKey, inpaintFrame, LAMA_SIZE } from '../../shared/inpaint';
 import type { EraseArea } from '../../shared/erase';
 import type { MediaAsset } from '../../shared/types';
 import { api, mediaUrl } from './api';
+import { t } from './i18n';
 
 type Model = (image: Float32Array, mask: Float32Array) => Promise<Float32Array>;
 let model: Promise<Model> | null = null;
@@ -23,7 +24,7 @@ const stubModel: Model = async (image, mask) => {
 function load(): Promise<Model> {
   model ??= (async () => {
     const st = await api.inpaintStatus();
-    if (!st.ready) throw new Error('Download the AI eraser model first.');
+    if (!st.ready) throw new Error(t("Download the AI eraser model first."));
     if (st.stub) return stubModel;
     const ort: typeof Ort = await import('onnxruntime-web');
     ort.env.wasm.wasmPaths = new URL('./ort/', window.location.href).href;

@@ -11,20 +11,21 @@ import { IconAudio, IconCaptions, IconFilter, IconImage, IconMedia, IconPlus, Ic
 import { AutoPanel } from './AutoPanel';
 import { CaptionsPanel } from './CaptionsPanel';
 import { StickersTab } from './Stickers';
+import { t, tk } from '../lib/i18n';
 
 export const DRAG_ASSET = 'application/x-rw-asset';
 export const DRAG_TEXT = 'application/x-rw-text';
 export const DRAG_EFFECT = 'application/x-rw-effect';
 
 export const TEXT_PRESETS: { label: string; style: Partial<TextStyle> }[] = [
-  { label: 'Default', style: {} },
-  { label: 'Title', style: { content: 'Big title', fontFamily: 'Montserrat', fontSize: 140, bold: true } },
-  { label: 'Subtitle', style: { content: 'A line of subtitle', fontSize: 64, bold: false, shadow: true } },
-  { label: 'Outline', style: { content: 'OUTLINE', fontFamily: 'Bebas Neue', fontSize: 160, bold: false, color: '#ffffff', strokeColor: '#000000', strokeWidth: 8, shadow: false } },
-  { label: 'Label', style: { content: 'Label', fontSize: 72, color: '#111111', background: '#ffd24d', shadow: false } },
-  { label: 'Elegant', style: { content: 'Elegant', fontFamily: 'Playfair Display', fontSize: 120, italic: true, bold: false } },
-  { label: 'Marker', style: { content: 'hand drawn', fontFamily: 'Permanent Marker', fontSize: 110, bold: false, color: '#ff6fb1' } },
-  { label: 'Mono', style: { content: 'code_mode', fontFamily: 'JetBrains Mono', fontSize: 80, bold: true, color: '#3ccf91', background: '#0e0f12' } },
+  { label: tk('Default'), style: {} },
+  { label: tk('Title'), style: { content: tk('Big title'), fontFamily: 'Montserrat', fontSize: 140, bold: true } },
+  { label: tk('Subtitle'), style: { content: tk('A line of subtitle'), fontSize: 64, bold: false, shadow: true } },
+  { label: tk('Outline'), style: { content: tk('OUTLINE'), fontFamily: 'Bebas Neue', fontSize: 160, bold: false, color: '#ffffff', strokeColor: '#000000', strokeWidth: 8, shadow: false } },
+  { label: tk('Label'), style: { content: tk('Label'), fontSize: 72, color: '#111111', background: '#ffd24d', shadow: false } },
+  { label: tk('Elegant'), style: { content: tk('Elegant'), fontFamily: 'Playfair Display', fontSize: 120, italic: true, bold: false } },
+  { label: tk('Marker'), style: { content: tk('hand drawn'), fontFamily: 'Permanent Marker', fontSize: 110, bold: false, color: '#ff6fb1' } },
+  { label: tk('Mono'), style: { content: 'code_mode', fontFamily: 'JetBrains Mono', fontSize: 80, bold: true, color: '#3ccf91', background: '#0e0f12' } },
 ];
 
 type Tab = 'media' | 'ai' | 'audio' | 'text' | 'captions' | 'stickers' | 'transitions' | 'effects' | 'filters';
@@ -34,15 +35,15 @@ export function LeftPanel() {
   return (
     <aside className="left">
       <div className="tabs" role="tablist">
-        <button className={`tab ${tab === 'media' ? 'on' : ''}`} onClick={() => setTab('media')} role="tab" data-testid="tab-media"><IconMedia />Media</button>
-        <button className={`tab ${tab === 'ai' ? 'on' : ''}`} onClick={() => setTab('ai')} role="tab" data-testid="tab-ai"><IconSparkle />AI</button>
-        <button className={`tab ${tab === 'audio' ? 'on' : ''}`} onClick={() => setTab('audio')} role="tab" data-testid="tab-audio"><IconAudio />Audio</button>
-        <button className={`tab ${tab === 'text' ? 'on' : ''}`} onClick={() => setTab('text')} role="tab" data-testid="tab-text"><IconText />Text</button>
-        <button className={`tab ${tab === 'captions' ? 'on' : ''}`} onClick={() => setTab('captions')} role="tab" data-testid="tab-captions"><IconCaptions />Captions</button>
-        <button className={`tab ${tab === 'stickers' ? 'on' : ''}`} onClick={() => setTab('stickers')} role="tab" data-testid="tab-stickers"><IconSticker />Stickers</button>
-        <button className={`tab ${tab === 'transitions' ? 'on' : ''}`} onClick={() => setTab('transitions')} role="tab" data-testid="tab-transitions"><IconTransition />Transitions</button>
-        <button className={`tab ${tab === 'effects' ? 'on' : ''}`} onClick={() => setTab('effects')} role="tab" data-testid="tab-effects"><IconSparkle />Effects</button>
-        <button className={`tab ${tab === 'filters' ? 'on' : ''}`} onClick={() => setTab('filters')} role="tab" data-testid="tab-filters"><IconFilter />Filters</button>
+        <button className={`tab ${tab === 'media' ? 'on' : ''}`} onClick={() => setTab('media')} role="tab" data-testid="tab-media"><IconMedia />{t("Media")}</button>
+        <button className={`tab ${tab === 'ai' ? 'on' : ''}`} onClick={() => setTab('ai')} role="tab" data-testid="tab-ai"><IconSparkle />{t("AI")}</button>
+        <button className={`tab ${tab === 'audio' ? 'on' : ''}`} onClick={() => setTab('audio')} role="tab" data-testid="tab-audio"><IconAudio />{t("Audio")}</button>
+        <button className={`tab ${tab === 'text' ? 'on' : ''}`} onClick={() => setTab('text')} role="tab" data-testid="tab-text"><IconText />{t("Text")}</button>
+        <button className={`tab ${tab === 'captions' ? 'on' : ''}`} onClick={() => setTab('captions')} role="tab" data-testid="tab-captions"><IconCaptions />{t("Captions")}</button>
+        <button className={`tab ${tab === 'stickers' ? 'on' : ''}`} onClick={() => setTab('stickers')} role="tab" data-testid="tab-stickers"><IconSticker />{t("Stickers")}</button>
+        <button className={`tab ${tab === 'transitions' ? 'on' : ''}`} onClick={() => setTab('transitions')} role="tab" data-testid="tab-transitions"><IconTransition />{t("Transitions")}</button>
+        <button className={`tab ${tab === 'effects' ? 'on' : ''}`} onClick={() => setTab('effects')} role="tab" data-testid="tab-effects"><IconSparkle />{t("Effects")}</button>
+        <button className={`tab ${tab === 'filters' ? 'on' : ''}`} onClick={() => setTab('filters')} role="tab" data-testid="tab-filters"><IconFilter />{t("Filters")}</button>
       </div>
       <div className="panel-body">
         {tab === 'media' && <MediaTab />}
@@ -88,8 +89,8 @@ function MediaTab() {
   return (
     <div {...drop.props}>
       <div className={`dropzone ${drop.over ? 'over' : ''}`}>
-        <button className="btn primary" onClick={() => void A.pickAndImport()} data-testid="import"><IconPlus /> Import</button>
-        <div className="note">or drop videos, photos and sound here</div>
+        <button className="btn primary" onClick={() => void A.pickAndImport()} data-testid="import"><IconPlus />  {t("Import")}</button>
+        <div className="note">{t("or drop videos, photos and sound here")}</div>
       </div>
       {assets.length > 0 && (
         <div className="media-grid">
@@ -140,12 +141,12 @@ function AssetTile({ a }: { a: MediaAsset }) {
         {!a.filmstripPath && (a.kind === 'image' ? <IconImage /> : <IconMedia />)}
       </div>
       {a.status === 'processing' && <span className="state"><span className="spinner" /></span>}
-      {a.status === 'offline' && <span className="state badge" style={{ color: 'var(--danger)' }}><IconWarn /> Missing</span>}
+      {a.status === 'offline' && <span className="state badge" style={{ color: 'var(--danger)' }}><IconWarn />  {t("Missing")}</span>}
       {a.kind !== 'image' && <span className="badge dur">{shortDuration(a.durationMs)}</span>}
-      {a.status !== 'offline' && <button className="add" title="Add at playhead" onClick={() => A.addAsset(a)} data-testid="asset-add">+</button>}
+      {a.status !== 'offline' && <button className="add" title={t("Add at playhead")} onClick={() => A.addAsset(a)} data-testid="asset-add">+</button>}
       <div className="meta">
         <span className="name">{a.name}</span>
-        {a.status === 'offline' && <button className="btn" style={{ height: 22, padding: '0 6px' }} onClick={() => void A.relink(a)}>Relink</button>}
+        {a.status === 'offline' && <button className="btn" style={{ height: 22, padding: '0 6px' }} onClick={() => void A.relink(a)}>{t("Relink")}</button>}
       </div>
       {menu && <AssetMenu a={a} at={menu} onClose={() => setMenu(null)} />}
     </div>
@@ -163,10 +164,10 @@ function AssetMenu({ a, at, onClose }: { a: MediaAsset; at: { x: number; y: numb
   );
   return (
     <div className="ctx" style={{ left: at.x, top: at.y }}>
-      {item('Add at playhead', () => A.addAsset(a), a.status === 'offline')}
+      {item(t("Add at playhead"), () => A.addAsset(a), a.status === 'offline')}
       {item('Relink…', () => void A.relink(a))}
-      {item('Show in folder', () => void api.reveal(a.path), a.status === 'offline')}
-      {item('Remove from project', () => A.removeMedia(a))}
+      {item(t("Show in folder"), () => void api.reveal(a.path), a.status === 'offline')}
+      {item(t("Remove from project"), () => A.removeMedia(a))}
     </div>
   );
 }
@@ -178,8 +179,8 @@ function AudioTab() {
   return (
     <div {...drop.props}>
       <div className={`dropzone ${drop.over ? 'over' : ''}`}>
-        <button className="btn primary" onClick={() => void A.pickAndImport()}><IconPlus /> Import music</button>
-        <div className="note">Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.</div>
+        <button className="btn primary" onClick={() => void A.pickAndImport()}><IconPlus />  {t("Import music")}</button>
+        <div className="note">{t("Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.")}</div>
       </div>
       <div style={{ marginTop: 10 }}>
         {assets.map((a) => <AudioRow key={a.id} a={a} />)}
@@ -213,7 +214,7 @@ function AudioRow({ a }: { a: MediaAsset }) {
         <canvas ref={ref} style={{ width: '100%', height: 22, display: 'block' }} />
       </div>
       <span className="badge">{shortDuration(a.durationMs)}</span>
-      <button className="icon-btn" title="Add at playhead" onClick={addAudio}><IconPlus /></button>
+      <button className="icon-btn" title={t("Add at playhead")} onClick={addAudio}><IconPlus /></button>
     </div>
   );
 }
@@ -221,25 +222,25 @@ function AudioRow({ a }: { a: MediaAsset }) {
 function TextTab() {
   return (
     <div className="text-presets">
-      {TEXT_PRESETS.map((t, i) => (
+      {TEXT_PRESETS.map((tr_, i) => (
         <div
-          key={t.label}
+          key={tr_.label}
           className="text-preset"
           draggable
           onDragStart={(e) => e.dataTransfer.setData(DRAG_TEXT, String(i))}
-          onClick={() => A.addText(t.style)}
-          title={`Add "${t.label}" at playhead`}
-          data-testid={`text-preset-${t.label}`}
+          onClick={() => A.addText(tr_.style)}
+          title={t("Add \"{label}\" at playhead", { label: t(tr_.label) })}
+          data-testid={`text-preset-${tr_.label}`}
           style={{
-            fontFamily: `"${t.style.fontFamily ?? 'Inter'}"`,
-            fontWeight: t.style.bold === false ? 400 : 700,
-            fontStyle: t.style.italic ? 'italic' : 'normal',
-            color: t.style.color ?? '#fff',
-            background: t.style.background ?? undefined,
-            WebkitTextStroke: t.style.strokeWidth ? `1px ${t.style.strokeColor}` : undefined,
+            fontFamily: `"${tr_.style.fontFamily ?? 'Inter'}"`,
+            fontWeight: tr_.style.bold === false ? 400 : 700,
+            fontStyle: tr_.style.italic ? 'italic' : 'normal',
+            color: tr_.style.color ?? '#fff',
+            background: tr_.style.background ?? undefined,
+            WebkitTextStroke: tr_.style.strokeWidth ? `1px ${tr_.style.strokeColor}` : undefined,
           }}
         >
-          {t.label}
+          {t(tr_.label)}
         </div>
       ))}
     </div>
@@ -250,13 +251,13 @@ function TextTab() {
 function TransitionsTab() {
   return (
     <>
-      <div className="note" style={{ marginBottom: 8 }}>Select a clip on the main track, then pick a transition to the next clip.</div>
+      <div className="note" style={{ marginBottom: 8 }}>{t("Select a clip on the main track, then pick a transition to the next clip.")}</div>
       <div className="tile-grid">
-        <button className="tile" onClick={() => A.applyTransition(null)}><span className="swatch none" />None</button>
-        {TRANSITIONS.map((t) => (
-          <button key={t.type} className="tile" onClick={() => A.applyTransition(t.type)} data-testid={`transition-${t.type}`}>
-            <span className={`swatch tr-${t.type}`} />
-            {t.name}
+        <button className="tile" onClick={() => A.applyTransition(null)}><span className="swatch none" />{t("None")}</button>
+        {TRANSITIONS.map((tr_) => (
+          <button key={tr_.type} className="tile" onClick={() => A.applyTransition(tr_.type)} data-testid={`transition-${tr_.type}`}>
+            <span className={`swatch tr-${tr_.type}`} />
+            {t(tr_.name)}
           </button>
         ))}
       </div>
@@ -267,7 +268,7 @@ function TransitionsTab() {
 function EffectsTab() {
   return (
     <>
-      <div className="note" style={{ marginBottom: 8 }}>Adds a 3s effect at the playhead. It applies to everything below it.</div>
+      <div className="note" style={{ marginBottom: 8 }}>{t("Adds a 3s effect at the playhead. It applies to everything below it.")}</div>
       <div className="tile-grid">
         {EFFECTS.map((e) => (
           <button
@@ -279,7 +280,7 @@ function EffectsTab() {
             data-testid={`effect-${e.type}`}
           >
             <span className={`swatch fx-${e.type}`} />
-            {e.name}
+            {t(e.name)}
           </button>
         ))}
       </div>
@@ -299,13 +300,13 @@ function FiltersTab() {
   const sel = useStore((s) => s.selection);
   return (
     <>
-      <div className="note" style={{ marginBottom: 8 }}>{sel.length ? 'Click a look to apply it to the selected clip.' : 'Select a clip on the timeline, then pick a look.'}</div>
+      <div className="note" style={{ marginBottom: 8 }}>{sel.length ? t("Click a look to apply it to the selected clip.") : t("Select a clip on the timeline, then pick a look.")}</div>
       <div className="tile-grid">
-        <button className="tile" onClick={() => A.applyFilter(null)}><span className="swatch look" />None</button>
+        <button className="tile" onClick={() => A.applyFilter(null)}><span className="swatch look" />{t("None")}</button>
         {FILTERS.map((f) => (
           <button key={f.id} className="tile" onClick={() => A.applyFilter(f.id)} data-testid={`filter-${f.id}`}>
             <span className="swatch look" style={{ filter: LOOK_CSS[f.id] }} />
-            {f.name}
+            {t(f.name)}
           </button>
         ))}
       </div>

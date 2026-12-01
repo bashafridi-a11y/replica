@@ -343,7 +343,7 @@ function registerIpc() {
   // ---------- phase 3 ----------
   handle('captions:engines', () => asr.engines());
   handle('captions:download', (id: string) => asr.downloadModel(id, (p) => progress('model', p, id)));
-  handle('captions:transcribe', (a: { project: Project; engine: string; language: string; includeMusic: boolean }) => asr.transcribe(a, (p) => progress('captions', p)));
+  handle('captions:transcribe', (a: { project: Project; engine: string; language: string; includeMusic: boolean; translate?: boolean }) => asr.transcribe(a, (p) => progress('captions', p)));
   handle('captions:cancel', () => asr.cancel());
   handle('captions:pickSrt', async () => {
     const r = await dialog.showOpenDialog(win!, { properties: ['openFile'], filters: [{ name: 'Subtitles', extensions: ['srt'] }] });

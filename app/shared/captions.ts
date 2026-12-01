@@ -1,4 +1,5 @@
 // Captions: engine output parsing, line building, SRT, styles. Pure.
+import { tk } from './tk';
 import { baseClip, defaultTextStyle } from './timeline';
 import type { CaptionWord, Clip, SoundEvent, TextStyle } from './types';
 
@@ -196,17 +197,17 @@ export function parseSrt(text: string): Line[] {
 // ---------- styles ----------
 
 export const CAPTION_STYLES: { id: string; name: string; style: Partial<TextStyle>; y: number; words?: number }[] = [
-  { id: 'classic', name: 'Classic', style: { fontFamily: 'Inter', fontSize: 64, bold: true, color: '#ffffff', strokeWidth: 0, shadow: true, background: null, highlight: null }, y: 0.36 },
-  { id: 'boxed', name: 'Boxed', style: { fontFamily: 'Inter', fontSize: 58, bold: true, color: '#ffffff', background: '#000000', shadow: false, strokeWidth: 0, highlight: null }, y: 0.36 },
-  { id: 'pop', name: 'Pop', style: { fontFamily: 'Montserrat', fontSize: 78, bold: true, color: '#ffffff', strokeColor: '#000000', strokeWidth: 7, shadow: false, background: null, highlight: '#ffd24d' }, y: 0.22 },
-  { id: 'karaoke', name: 'Karaoke', style: { fontFamily: 'Inter', fontSize: 68, bold: true, color: '#ffffff', strokeColor: '#000000', strokeWidth: 4, shadow: true, background: null, highlight: '#3ccf91' }, y: 0.3 },
-  { id: 'bold', name: 'Bold caps', style: { fontFamily: 'Bebas Neue', fontSize: 110, bold: false, color: '#ffd24d', strokeColor: '#000000', strokeWidth: 6, shadow: true, background: null, highlight: null }, y: 0.25 },
-  { id: 'minimal', name: 'Minimal', style: { fontFamily: 'Inter', fontSize: 46, bold: false, color: '#ffffff', strokeWidth: 0, shadow: true, background: null, highlight: null }, y: 0.4 },
+  { id: 'classic', name: tk('Classic'), style: { fontFamily: 'Inter', fontSize: 64, bold: true, color: '#ffffff', strokeWidth: 0, shadow: true, background: null, highlight: null }, y: 0.36 },
+  { id: 'boxed', name: tk('Boxed'), style: { fontFamily: 'Inter', fontSize: 58, bold: true, color: '#ffffff', background: '#000000', shadow: false, strokeWidth: 0, highlight: null }, y: 0.36 },
+  { id: 'pop', name: tk('Pop'), style: { fontFamily: 'Montserrat', fontSize: 78, bold: true, color: '#ffffff', strokeColor: '#000000', strokeWidth: 7, shadow: false, background: null, highlight: '#ffd24d' }, y: 0.22 },
+  { id: 'karaoke', name: tk('Karaoke'), style: { fontFamily: 'Inter', fontSize: 68, bold: true, color: '#ffffff', strokeColor: '#000000', strokeWidth: 4, shadow: true, background: null, highlight: '#3ccf91' }, y: 0.3 },
+  { id: 'bold', name: tk('Bold caps'), style: { fontFamily: 'Bebas Neue', fontSize: 110, bold: false, color: '#ffd24d', strokeColor: '#000000', strokeWidth: 6, shadow: true, background: null, highlight: null }, y: 0.25 },
+  { id: 'minimal', name: tk('Minimal'), style: { fontFamily: 'Inter', fontSize: 46, bold: false, color: '#ffffff', strokeWidth: 0, shadow: true, background: null, highlight: null }, y: 0.4 },
   // short-form styles: a few words at a time, the spoken word stands out, placed clear of the apps' buttons and text
-  { id: 'punch', name: 'Punch', style: { fontFamily: 'Montserrat', fontSize: 84, bold: true, color: '#ffffff', strokeColor: '#000000', strokeWidth: 8, shadow: false, background: null, highlight: '#ffd24d', uppercase: true, pop: true }, y: 0.16, words: 3 },
-  { id: 'oneword', name: 'One word', style: { fontFamily: 'Bebas Neue', fontSize: 170, bold: false, color: '#ffffff', strokeColor: '#000000', strokeWidth: 9, shadow: true, background: null, highlight: '#3ccf91', uppercase: true, pop: true }, y: 0.12, words: 1 },
-  { id: 'wordbox', name: 'Word box', style: { fontFamily: 'Inter', fontSize: 76, bold: true, color: '#ffffff', strokeWidth: 0, shadow: true, background: null, highlight: '#6d4cff', highlightBox: true }, y: 0.18, words: 4 },
-  { id: 'neon', name: 'Neon', style: { fontFamily: 'Montserrat', fontSize: 78, bold: true, color: '#7df9ff', strokeColor: '#00323d', strokeWidth: 4, shadow: true, background: null, highlight: '#ff4fd8', uppercase: true }, y: 0.16, words: 3 },
+  { id: 'punch', name: tk('Punch'), style: { fontFamily: 'Montserrat', fontSize: 84, bold: true, color: '#ffffff', strokeColor: '#000000', strokeWidth: 8, shadow: false, background: null, highlight: '#ffd24d', uppercase: true, pop: true }, y: 0.16, words: 3 },
+  { id: 'oneword', name: tk('One word'), style: { fontFamily: 'Bebas Neue', fontSize: 170, bold: false, color: '#ffffff', strokeColor: '#000000', strokeWidth: 9, shadow: true, background: null, highlight: '#3ccf91', uppercase: true, pop: true }, y: 0.12, words: 1 },
+  { id: 'wordbox', name: tk('Word box'), style: { fontFamily: 'Inter', fontSize: 76, bold: true, color: '#ffffff', strokeWidth: 0, shadow: true, background: null, highlight: '#6d4cff', highlightBox: true }, y: 0.18, words: 4 },
+  { id: 'neon', name: tk('Neon'), style: { fontFamily: 'Montserrat', fontSize: 78, bold: true, color: '#7df9ff', strokeColor: '#00323d', strokeWidth: 4, shadow: true, background: null, highlight: '#ff4fd8', uppercase: true }, y: 0.16, words: 3 },
 ];
 
 /**

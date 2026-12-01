@@ -8,6 +8,7 @@ import { Inspector } from './Inspector';
 import { LeftPanel } from './LeftPanel';
 import { Preview } from './Preview';
 import { Timeline } from './Timeline';
+import { t } from '../lib/i18n';
 
 const isTyping = () => {
   const el = document.activeElement as HTMLElement | null;
@@ -52,7 +53,7 @@ export function Editor() {
         setSaveState('saved');
       } catch (e) {
         setSaveState('error');
-        useStore.getState().toast(`Autosave failed: ${(e as Error).message}`, 'error');
+        useStore.getState().toast(t("Autosave failed: {message}", { message: (e as Error).message }), 'error');
       }
     };
     const unsub = useStore.subscribe((s, prev) => {
@@ -155,24 +156,24 @@ export function Editor() {
             useStore.getState().close();
           }}
           data-testid="back"
-        ><IconBack /> Projects</button>
-        <button className="icon-btn" title="Undo (Ctrl+Z)" disabled={!canUndo} onClick={() => useStore.getState().undo()}><IconUndo /></button>
-        <button className="icon-btn" title="Redo (Ctrl+Shift+Z)" disabled={!canRedo} onClick={() => useStore.getState().redo()}><IconRedo /></button>
+        ><IconBack />  {t("Projects")}</button>
+        <button className="icon-btn" title={t("Undo (Ctrl+Z)")} disabled={!canUndo} onClick={() => useStore.getState().undo()}><IconUndo /></button>
+        <button className="icon-btn" title={t("Redo (Ctrl+Shift+Z)")} disabled={!canRedo} onClick={() => useStore.getState().redo()}><IconRedo /></button>
         <div className="title">
           <input
             type="text"
             defaultValue={name}
-            aria-label="Project name"
+            aria-label={t("Project name")}
             onBlur={(e) => {
               const v = e.currentTarget.value.trim();
               if (v && v !== name) A.updateProject((p) => ({ ...p, name: v }));
             }}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
-          <span className="saved" data-testid="save-state">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}</span>
+          <span className="saved" data-testid="save-state">{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? t("Not saved") : t("Saved")}</span>
         </div>
-        <button className="btn ghost" onClick={() => setSavingTpl(true)} title="Save this edit as a reusable template" data-testid="save-template">Save as template</button>
-        <button className="btn primary" onClick={() => setExporting(true)} data-testid="export"><IconExport /> Export</button>
+        <button className="btn ghost" onClick={() => setSavingTpl(true)} title={t("Save this edit as a reusable template")} data-testid="save-template">{t("Save as template")}</button>
+        <button className="btn primary" onClick={() => setExporting(true)} data-testid="export"><IconExport />  {t("Export")}</button>
       </header>
       <div className="workspace">
         <LeftPanel />
@@ -188,23 +189,23 @@ export function Editor() {
 }
 
 function SaveTemplateDialog({ onClose }: { onClose: () => void }) {
-  const [name, setName] = useState(`${useStore.getState().project!.name} template`);
+  const [name, setName] = useState(t("{name} template", { name: useStore.getState().project!.name }));
   const save = async () => {
-    await A.saveAsTemplate(name.trim() || 'My template');
+    await A.saveAsTemplate(name.trim() || t("My template"));
     onClose();
   };
   return (
     <div className="scrim" onMouseDown={onClose}>
-      <div className="modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label="Save as template">
-        <h2>Save as template</h2>
+      <div className="modal" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={t("Save as template")}>
+        <h2>{t("Save as template")}</h2>
         <div className="row">
-          <label htmlFor="tpl-name">Name</label>
+          <label htmlFor="tpl-name">{t("Name")}</label>
           <input id="tpl-name" type="text" value={name} autoFocus onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
-          <div className="note">Your photos and videos become empty slots; text, effects, transitions and timing are kept.</div>
+          <div className="note">{t("Your photos and videos become empty slots; text, effects, transitions and timing are kept.")}</div>
         </div>
         <div className="actions">
-          <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" onClick={save} data-testid="save-template-confirm">Save</button>
+          <button className="btn" onClick={onClose}>{t("Cancel")}</button>
+          <button className="btn primary" onClick={save} data-testid="save-template-confirm">{t("Save")}</button>
         </div>
       </div>
     </div>

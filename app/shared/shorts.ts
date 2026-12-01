@@ -3,6 +3,7 @@
 // loudness), and builds each chosen moment into its own vertical project. Pure: the renderer supplies loudness
 // and does the reframing.
 import { sentences } from './autoedit';
+import { tk } from './tk';
 import { CAPTION_STYLES, captionStyle, presetLayout, rechunkCaptions } from './captions';
 import { assetOf, finalize, newProject, projectDuration } from './timeline';
 import { rippleDeleteRange, transcriptWords, type TWord } from './transcript';
@@ -14,9 +15,9 @@ export interface ShortsOptions {
   maxMs: number;
 }
 export const SHORT_LENGTHS = {
-  short: { label: '15–30 s', minMs: 15000, maxMs: 30000 },
-  medium: { label: '30–60 s', minMs: 30000, maxMs: 60000 },
-  long: { label: '60–90 s', minMs: 60000, maxMs: 90000 },
+  short: { label: tk('15–30 s'), minMs: 15000, maxMs: 30000 },
+  medium: { label: tk('30–60 s'), minMs: 30000, maxMs: 60000 },
+  long: { label: tk('60–90 s'), minMs: 60000, maxMs: 90000 },
 } as const;
 export type ShortLength = keyof typeof SHORT_LENGTHS;
 export const SHORT_ASPECTS = {
@@ -73,11 +74,11 @@ export function findMoments(p: Project, opts: ShortsOptions, energy?: (a: number
       // hook: the first sentence decides whether people keep watching
       if (/\?["')\]]*$/.test(first)) {
         raw += 2;
-        reasons.push('Opens with a question');
+        reasons.push(tk('Opens with a question'));
       }
       if (HOOK.test(firstClean)) {
         raw += 2;
-        reasons.push('Strong opening line');
+        reasons.push(tk('Strong opening line'));
       }
       if (ss[i].length <= 12) raw += 0.5;
       if (DANGLING.test(firstClean)) break; // never open mid-thought
@@ -86,7 +87,7 @@ export function findMoments(p: Project, opts: ShortsOptions, energy?: (a: number
       const last = ss[j][ss[j].length - 1].text;
       if (/[.!?]["')\]]*$/.test(last)) {
         raw += 1;
-        reasons.push('Ends on a full sentence');
+        reasons.push(tk('Ends on a full sentence'));
       }
       if (j + 1 < ss.length && DANGLING.test(clean(join(ss[j + 1])))) raw -= 1; // the next line continues the thought
       // delivery: steady talking, little dead air
@@ -95,19 +96,19 @@ export function findMoments(p: Project, opts: ShortsOptions, energy?: (a: number
       const deadFrac = dead / d;
       const wps = ws.length / (d / 1000);
       raw += Math.max(0, 1 - Math.abs(wps - 3) / 2) - deadFrac * 4;
-      if (wps >= 2.4 && deadFrac < 0.08) reasons.push('Lively, no dead air');
+      if (wps >= 2.4 && deadFrac < 0.08) reasons.push(tk('Lively, no dead air'));
       // emotion: exclamations, strong words, laughter
       const excl = ws.filter((w) => /!["')\]]*$/.test(w.text)).length;
       const strong = ws.filter((w) => STRONG.test(clean(w.text))).length;
       const laughing = laughs.filter((e) => e.start < end && e.end > start).length;
       raw += Math.min(1.5, (excl + strong) * 0.4) + Math.min(2, laughing * 1.2);
-      if (laughing) reasons.push('Laughter');
-      else if (excl + strong >= 2) reasons.push('Strong words');
+      if (laughing) reasons.push(tk('Laughter'));
+      else if (excl + strong >= 2) reasons.push(tk('Strong words'));
       // loudness compared with the whole video
       if (energy) {
         const rel = energy(start, end) / meanEnergy;
         raw += Math.max(-1, Math.min(1, (rel - 1) * 3));
-        if (rel > 1.12) reasons.push('Louder, more energy');
+        if (rel > 1.12) reasons.push(tk('Louder, more energy'));
       }
       raw += 0.5 * (1 - Math.abs(d - target) / (opts.maxMs - opts.minMs + 1));
       cands.push({ id: `m:${ss[i][0].id}:${ss[j][0].id}`, start, end, score: 0, title: first.length > 90 ? `${first.slice(0, 87)}…` : first, reasons, raw });

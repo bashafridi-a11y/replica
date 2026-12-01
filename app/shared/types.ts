@@ -267,6 +267,8 @@ export interface Settings {
   hardwareEncoding: boolean;
   proxies: 'auto' | 'off';
   defaultFps: number;
+  /** interface language code, or 'auto' to follow the computer */
+  language?: string;
 }
 
 export interface EncoderInfo {
@@ -323,7 +325,7 @@ export interface Api {
   clearCache(): Promise<void>;
   captionEngines(): Promise<CaptionEngineInfo[]>;
   downloadModel(id: string): Promise<void>;
-  transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean }): Promise<Transcript>;
+  transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean; translate?: boolean }): Promise<Transcript>;
   cancelTranscribe(): Promise<void>;
   pickSrt(): Promise<string | null>;
   saveText(defaultName: string, ext: string, text: string): Promise<string | null>;

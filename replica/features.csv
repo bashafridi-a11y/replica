@@ -68,7 +68,7 @@ Export presets per platform (TikTok Reels Shorts YouTube),export,could,yes,yes,w
 Shortcut presets (Premiere / Final Cut-style),settings,could,yes,no,S15
 Account sign-in and subscription,account,could,yes,no,S14 needed only to sell Pro
 Cloud project sync,account,could,yes,no,S14
-Multi-language UI,settings,could,yes,no,S13
+Multi-language UI,settings,could,yes,yes,"10 languages + English; RTL for Arabic and Urdu; completeness test"
 Royalty-free music and SFX library,audio,could,no,no,license your own catalogue
 CapCut music and sound effects library,library,skip,yes,skip,licensed catalogue owned by CapCut/its partners
 CapCut effects filters transitions stickers as designed,library,skip,yes,skip,their assets; build original presets

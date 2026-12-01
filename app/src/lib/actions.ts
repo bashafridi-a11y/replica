@@ -29,6 +29,7 @@ import {
 import type { MediaAsset, Project, TextStyle } from '../../shared/types';
 import { api } from './api';
 import { useStore } from './store';
+import { t, tk } from './i18n';
 
 const S = () => useStore.getState();
 const P = () => S().project!;
@@ -42,7 +43,7 @@ export function split() {
     return h && playheadMs > h.clip.startMs && playheadMs < h.clip.startMs + h.clip.durationMs;
   });
   const res = splitAt(p, playheadMs, ids);
-  if (!res.created.length) return S().toast('Put the playhead over a clip, then split');
+  if (!res.created.length) return S().toast(t("Put the playhead over a clip, then split"));
   S().commit(() => res.project);
 }
 
@@ -78,7 +79,7 @@ export function paste() {
 }
 
 export function selectAll() {
-  S().select(P().tracks.flatMap((t) => (t.locked ? [] : t.clips.map((c) => c.id))));
+  S().select(P().tracks.flatMap((tr_) => (tr_.locked ? [] : tr_.clips.map((c) => c.id))));
 }
 
 export function detachAudio() {
@@ -86,7 +87,7 @@ export function detachAudio() {
   if (!id) return;
   const before = P();
   const next = extractAudio(before, id);
-  if (next === before) return S().toast('Select a video clip with sound to extract its audio');
+  if (next === before) return S().toast(t("Select a video clip with sound to extract its audio"));
   S().commit(() => next);
 }
 
@@ -125,7 +126,8 @@ export function addAsset(a: MediaAsset, atMs = S().playheadMs, trackId?: string)
 }
 
 export function addText(style: Partial<TextStyle> = {}, atMs = S().playheadMs, trackId?: string) {
-  const clip = baseClip({ kind: 'text', durationMs: DEFAULT_TEXT_MS, text: { ...defaultTextStyle(), ...style } });
+  const text = { ...defaultTextStyle(), ...style };
+  const clip = baseClip({ kind: 'text', durationMs: DEFAULT_TEXT_MS, text: { ...text, content: t(text.content) } });
   S().commit((p) => placeClips(p, [clip], atMs, trackId), [clip.id]);
 }
 
@@ -154,15 +156,15 @@ export async function relink(a: MediaAsset) {
   try {
     const next = await api.relinkMedia(P().id, a, file);
     S().patchAsset(next);
-    S().toast(`Relinked ${a.name}`, 'success');
+    S().toast(t("Relinked {name}", { name: a.name }), 'success');
   } catch (e) {
     S().toast((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
   }
 }
 
 export function removeMedia(a: MediaAsset) {
-  const used = P().tracks.some((t) => t.clips.some((c) => c.assetId === a.id));
-  if (used && !window.confirm(`"${a.name}" is used on the timeline. Remove it and its clips?`)) return;
+  const used = P().tracks.some((tr_) => tr_.clips.some((c) => c.assetId === a.id));
+  if (used && !window.confirm(t("\"{name}\" is used on the timeline. Remove it and its clips?", { name: a.name }))) return;
   S().commit((p) => removeAsset(p, a.id));
 }
 
@@ -183,9 +185,9 @@ const selectedClip = () => {
 function targetMainClip() {
   const sel = selectedClip();
   if (sel && sel.track.kind === 'main') return sel;
-  const t = S().playheadMs;
+  const tr_ = S().playheadMs;
   const m = mainTrack(P());
-  const c = m.clips.find((c) => t >= c.startMs && t < c.startMs + c.durationMs);
+  const c = m.clips.find((c) => tr_ >= c.startMs && tr_ < c.startMs + c.durationMs);
   return c ? { track: m, clip: c, index: m.clips.indexOf(c) } : null;
 }
 
@@ -200,7 +202,7 @@ export function applyFilter(id: string | null) {
     const h = findClip(p, cid);
     return h && h.clip.kind !== 'effect' && h.track.kind !== 'audio';
   });
-  if (!ids.length) return S().toast('Select a clip on the timeline to apply a filter');
+  if (!ids.length) return S().toast(t("Select a clip on the timeline to apply a filter"));
   S().commit((pp) => ids.reduce((acc, cid) => updateClip(acc, cid, (c) => {
     if (id) c.filter = { id, intensity: c.filter?.intensity ?? 0.8 };
     else delete c.filter;
@@ -209,17 +211,17 @@ export function applyFilter(id: string | null) {
 
 export function applyTransition(type: TransitionType | null) {
   const hit = targetMainClip();
-  if (!hit) return S().toast('Select a clip on the main track first');
-  if (hit.index === hit.track.clips.length - 1) return S().toast('Transitions go between two clips: pick a clip that has one after it');
+  if (!hit) return S().toast(t("Select a clip on the main track first"));
+  if (hit.index === hit.track.clips.length - 1) return S().toast(t("Transitions go between two clips: pick a clip that has one after it"));
   S().commit((p) => setTransitionOp(p, hit.clip.id, type ? { type, durationMs: hit.clip.transition?.durationMs ?? 500 } : null), [hit.clip.id]);
 }
 
 export function toggleMarker() {
-  const t = Math.round(S().playheadMs);
+  const tr_ = Math.round(S().playheadMs);
   S().commit((p) => {
     const m = p.markers ?? [];
-    const near = m.find((x) => Math.abs(x - t) < 1000 / p.canvas.fps);
-    return { ...p, markers: near !== undefined ? m.filter((x) => x !== near) : [...m, t].sort((a, b) => a - b) };
+    const near = m.find((x) => Math.abs(x - tr_) < 1000 / p.canvas.fps);
+    return { ...p, markers: near !== undefined ? m.filter((x) => x !== near) : [...m, tr_].sort((a, b) => a - b) };
   });
 }
 
@@ -236,36 +238,36 @@ export function setVariantFlag(kind: VariantKind, on: boolean) {
   }));
   if (on && !a.variants?.[kind]) {
     void api.requestVariant(P().id, a, kind);
-    S().toast(kind === 'reversed' ? 'Reversing… the preview updates when it is ready' : kind === 'stabilized' ? 'Stabilising… this can take a while' : 'Reducing noise…');
+    S().toast(kind === 'reversed' ? t("Reversing… the preview updates when it is ready") : kind === 'stabilized' ? t("Stabilising… this can take a while") : t("Reducing noise…"));
   }
 }
 
 export async function freezeFrame() {
   const sel = selectedClip();
-  const t = S().playheadMs;
-  const hit = sel && t >= sel.clip.startMs && t < sel.clip.startMs + sel.clip.durationMs ? sel : (() => {
-    const v = visibleAt(P(), t).reverse().find(({ clip }) => assetOf(P(), clip)?.kind === 'video');
+  const tr_ = S().playheadMs;
+  const hit = sel && tr_ >= sel.clip.startMs && tr_ < sel.clip.startMs + sel.clip.durationMs ? sel : (() => {
+    const v = visibleAt(P(), tr_).reverse().find(({ clip }) => assetOf(P(), clip)?.kind === 'video');
     return v ? findClip(P(), v.clip.id) : null;
   })();
   const a = hit && assetOf(P(), hit.clip);
-  if (!hit || !a || a.kind !== 'video') return S().toast('Put the playhead over a video clip to freeze a frame');
-  const src = sourceTime(hit.clip, t - hit.clip.startMs);
+  if (!hit || !a || a.kind !== 'video') return S().toast(t("Put the playhead over a video clip to freeze a frame"));
+  const src = sourceTime(hit.clip, tr_ - hit.clip.startMs);
   try {
     const still = await api.freezeFrame(P().id, a, src, !!hit.clip.reversed);
     const img = { ...clipFromAsset(still), transform: { ...hit.clip.transform }, crop: { ...hit.clip.crop } };
     S().commit((p) => {
       let pp = addAssets(p, [still]);
-      pp = splitAt(pp, t, [hit.clip.id]).project;
-      return placeClips(pp, [img], t, hit.track.kind === 'main' ? mainTrack(pp).id : undefined);
+      pp = splitAt(pp, tr_, [hit.clip.id]).project;
+      return placeClips(pp, [img], tr_, hit.track.kind === 'main' ? mainTrack(pp).id : undefined);
     }, [img.id]);
   } catch (e) {
-    S().toast(`Couldn't freeze: ${(e as Error).message}`, 'error');
+    S().toast(t("Couldn't freeze: {message}", { message: (e as Error).message }), 'error');
   }
 }
 
 /** Beats from the waveform: onsets of energy above the local average. */
 export async function detectBeats(a: MediaAsset) {
-  if (!a.waveformPath) return S().toast('Waveform still processing, try again in a moment');
+  if (!a.waveformPath) return S().toast(t("Waveform still processing, try again in a moment"));
   const peaks = await loadPeaks(a.waveformPath);
   const n = peaks.length;
   const env = new Float32Array(n);
@@ -284,7 +286,7 @@ export async function detectBeats(a: MediaAsset) {
     if (flux[i] > thr && flux[i] >= flux[i - 1] && flux[i] >= flux[i + 1] && (!beats.length || i * 10 - beats[beats.length - 1] >= 250)) beats.push(i * 10);
   }
   S().patchAsset({ ...a, beats });
-  S().toast(beats.length ? `Found ${beats.length} beats: clips now snap to them` : 'No clear beats found', beats.length ? 'success' : 'info');
+  S().toast(beats.length ? t("Found {length} beats: clips now snap to them", { length: beats.length }) : t("No clear beats found"), beats.length ? 'success' : 'info');
 }
 
 /**
@@ -299,10 +301,10 @@ export async function autoDuck(clipId: string, level = 0.25) {
   const BIN = 100;
   const bins = Math.ceil(c.durationMs / BIN);
   const active = new Uint8Array(bins);
-  for (const t of p.tracks) {
-    if (t.kind !== 'main' && t.kind !== 'video') continue;
-    if (t.muted) continue;
-    for (const v of t.clips) {
+  for (const tr_ of p.tracks) {
+    if (tr_.kind !== 'main' && tr_.kind !== 'video') continue;
+    if (tr_.muted) continue;
+    for (const v of tr_.clips) {
       const a = assetOf(p, v);
       if (!a?.hasAudio || !a.waveformPath || v.volume <= 0 || v.speed?.curve) continue;
       const peaks = await loadPeaks(a.waveformPath);
@@ -335,7 +337,7 @@ export async function autoDuck(clipId: string, level = 0.25) {
     kfs.push({ t: Math.max(0, s - RAMP), v: base, ease: 'easeInOut' }, { t: s, v: base * level, ease: 'linear' }, { t: Math.min(c.durationMs, end), v: base * level, ease: 'easeInOut' }, { t: Math.min(c.durationMs, end + RAMP), v: base, ease: 'linear' });
     b = e;
   }
-  if (!kfs.length) return S().toast('No voice found under this clip');
+  if (!kfs.length) return S().toast(t("No voice found under this clip"));
   const clean = kfs.filter((k, i) => i === 0 || k.t > kfs[i - 1].t).sort((x, y) => x.t - y.t);
   S().commit((pp) => updateClip(pp, clipId, (cc) => {
     cc.keyframes = { ...(cc.keyframes ?? {}), volume: clean };
@@ -353,7 +355,7 @@ export async function importLut() {
       for (const id of ids) pp = updateClip(pp, id, (c: Clip) => { if (c.kind !== 'effect') c.lut = { id: lut.id, intensity: 1 }; });
       return pp;
     });
-    S().toast(`Imported LUT "${lut.name}"`, 'success');
+    S().toast(t("Imported LUT \"{name}\"", { name: lut.name }), 'success');
   } catch (e) {
     S().toast((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
   }
@@ -361,7 +363,7 @@ export async function importLut() {
 
 // ---------- phase 3 ----------
 
-export const captionTrack = (p: Project) => p.tracks.find((t) => t.captions);
+export const captionTrack = (p: Project) => p.tracks.find((tr_) => tr_.captions);
 
 /** Replace the caption track with these lines, all in one style. */
 /** Replace the caption track; `events` are the sounds heard with them (laughter), kept for auto-edit. */
@@ -379,7 +381,7 @@ export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: n
   });
   if (preset.words) clips = rechunkCaptions(clips, style, preset.words);
   S().commit((pp) => {
-    const tracks = pp.tracks.filter((t) => !t.captions);
+    const tracks = pp.tracks.filter((tr_) => !tr_.captions);
     const track = { ...newTrack('text'), captions: true, captionWords: preset.words, clips };
     return finalize({ ...pp, tracks: [...tracks, track], soundEvents: events });
   });
@@ -387,10 +389,10 @@ export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: n
 
 function editCaptions(fn: (c: Clip) => void, coalesce?: string) {
   S().commit((p) => {
-    const t = captionTrack(p);
-    if (!t) return p;
+    const tr_ = captionTrack(p);
+    if (!tr_) return p;
     let out = p;
-    for (const c of t.clips) out = updateClip(out, c.id, fn);
+    for (const c of tr_.clips) out = updateClip(out, c.id, fn);
     return out;
   }, undefined, coalesce);
 }
@@ -399,8 +401,8 @@ export function applyCaptionStyle(styleId: string) {
   const preset = CAPTION_STYLES.find((s) => s.id === styleId) ?? CAPTION_STYLES[0];
   const lay = presetLayout(preset, P().canvas);
   const st = { ...captionStyle(preset.id), maxWidth: lay.maxWidth };
-  const t = captionTrack(P());
-  if (t && (t.captionWords ?? 0) !== (preset.words ?? 0)) {
+  const tr_ = captionTrack(P());
+  if (tr_ && (tr_.captionWords ?? 0) !== (preset.words ?? 0)) {
     // a different words-per-line: rebuild the lines from their words, in the new style
     S().commit((p) => {
       const tr = captionTrack(p);
@@ -428,11 +430,11 @@ export function setCaptionPatch(patch: Partial<TextStyle>) {
 
 export function mergeCaptionWithNext(clipId: string) {
   S().commit((p) => {
-    const t = captionTrack(p);
-    if (!t) return p;
-    const i = t.clips.findIndex((c) => c.id === clipId);
-    const a = t.clips[i];
-    const b = t.clips[i + 1];
+    const tr_ = captionTrack(p);
+    if (!tr_) return p;
+    const i = tr_.clips.findIndex((c) => c.id === clipId);
+    const a = tr_.clips[i];
+    const b = tr_.clips[i + 1];
     if (!a || !b) return p;
     const end = b.startMs + b.durationMs;
     const wa = wordsFor(a);
@@ -464,16 +466,16 @@ export function splitCaption(clipId: string) {
       cc.caption = { words: w.slice(0, k) };
     });
     out = structuredClone(out);
-    out.tracks.find((t) => t.id === hit.track.id)!.clips.push(right);
+    out.tracks.find((tr_) => tr_.id === hit.track.id)!.clips.push(right);
     return finalize(out);
   });
 }
 
 export async function exportSrt() {
-  const t = captionTrack(P());
-  if (!t?.clips.length) return S().toast('There are no captions to export');
-  const file = await api.saveText(P().name, 'srt', toSrt(t.clips));
-  if (file) S().toast(`Saved ${file}`, 'success');
+  const tr_ = captionTrack(P());
+  if (!tr_?.clips.length) return S().toast(t("There are no captions to export"));
+  const file = await api.saveText(P().name, 'srt', toSrt(tr_.clips));
+  if (file) S().toast(t("Saved {file}", { file: file }), 'success');
 }
 
 export async function importSrt(styleId = 'classic') {
@@ -482,7 +484,7 @@ export async function importSrt(styleId = 'classic') {
   try {
     const lines = parseSrt(text).map((l) => ({ ...l, words: [] }));
     setCaptionTrack(lines, styleId);
-    S().toast(`Imported ${lines.length} captions`, 'success');
+    S().toast(t("Imported {length} captions", { length: lines.length }), 'success');
   } catch (e) {
     S().toast((e as Error).message, 'error');
   }
@@ -491,12 +493,12 @@ export async function importSrt(styleId = 'classic') {
 /** Speak a text clip with the computer's voice and put the audio under it. */
 export async function makeVoiceOver(clipId: string, voice: string, rate: number) {
   const hit = findClip(P(), clipId);
-  if (!hit?.clip.text?.content.trim()) return S().toast('Type some text first');
+  if (!hit?.clip.text?.content.trim()) return S().toast(t("Type some text first"));
   try {
     const a = await api.ttsSpeak({ projectId: P().id, text: hit.clip.text.content, voice, rate });
     const clip = clipFromAsset(a);
     S().commit((p) => placeClips(addAssets(p, [a]), [clip], hit.clip.startMs), [clip.id]);
-    S().toast('Voice-over added on an audio track', 'success');
+    S().toast(t("Voice-over added on an audio track"), 'success');
   } catch (e) {
     S().toast((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
   }
@@ -509,22 +511,22 @@ export async function makeVoiceOver(clipId: string, voice: string, rate: number)
 export async function planReframe(p: Project, clipId: string): Promise<{ scale: number; kfs: Keyframe[] } | string> {
   const hit = findClip(p, clipId);
   const a = hit && assetOf(p, hit.clip);
-  if (!hit || !a || a.kind !== 'video') return 'Select a video clip to reframe';
+  if (!hit || !a || a.kind !== 'video') return tk('Select a video clip to reframe');
   const c = hit.clip;
   const fit = Math.min(p.canvas.width / a.width, p.canvas.height / a.height);
   const cover = Math.max(p.canvas.width / a.width, p.canvas.height / a.height);
   const scale = cover / fit;
   const boxW = a.width * fit * scale;
   const slack = Math.max(0, (boxW - p.canvas.width) / 2);
-  if (slack < 1) return 'This clip already fills the frame sideways; nothing to reframe';
+  if (slack < 1) return tk('This clip already fills the frame sideways; nothing to reframe');
   const step = Math.max(400, Math.min(1000, c.durationMs / 12));
   const times: number[] = [];
-  for (let t = 0; t <= c.durationMs; t += step) times.push(t);
-  const frames = await api.sampleFrames(a, times.map((t) => sourceTime(c, t)), 256);
+  for (let tr_ = 0; tr_ <= c.durationMs; tr_ += step) times.push(tr_);
+  const frames = await api.sampleFrames(a, times.map((tr_) => sourceTime(c, tr_)), 256);
   const xs: (number | null)[] = [];
   for (const f of frames) xs.push((await subjectCenter(f))?.x ?? null);
   const found = xs.filter((x): x is number => x !== null);
-  if (!found.length) return 'No person found in this clip; it stays centred';
+  if (!found.length) return tk('No person found in this clip; it stays centred');
   // fill gaps with the nearest detection, then smooth
   const filled = xs.map((x, i) => x ?? found[Math.min(found.length - 1, Math.round((i / xs.length) * found.length))]);
   const smooth = filled.map((_, i) => {
@@ -547,9 +549,9 @@ export function withReframe(p: Project, clipId: string, r: { scale: number; kfs:
 /** Point the canvas at the person: cover-scale the clip and keyframe its x to follow them. */
 export async function autoReframe(clipId: string) {
   const r = await planReframe(P(), clipId);
-  if (typeof r === 'string') return S().toast(r, /No person/.test(r) ? 'info' : undefined);
+  if (typeof r === 'string') return S().toast(t(r), /No person/.test(r) ? 'info' : undefined);
   S().commit((pp) => withReframe(pp, clipId, r));
-  S().toast(`Reframed: follows the person across ${r.kfs.length} keyframes`, 'success');
+  S().toast(t("Reframed: follows the person across {length} keyframes", { length: r.kfs.length }), 'success');
 }
 
 /** Rasterise an SVG sticker to PNG and drop it on an overlay track at the playhead. */
@@ -570,5 +572,5 @@ export async function addSticker(svg: string, name: string) {
 
 export async function saveAsTemplate(name: string) {
   await api.saveTemplate(P(), name);
-  S().toast(`Saved template "${name}"`, 'success');
+  S().toast(t("Saved template \"{name}\"", { name: name }), 'success');
 }

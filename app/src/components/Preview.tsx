@@ -11,6 +11,7 @@ import { useStore } from '../lib/store';
 import { coveredText, SAFE_ZONES, type SafeZone } from '../../shared/safezones';
 import { measureText } from '../lib/text';
 import { IconPause, IconPlay } from './icons';
+import { t, tk, tn } from '../lib/i18n';
 
 /** On-canvas box of a drawn layer (canvas px, before rotation), matching the compositor. */
 function layerBox(p: Project, l: LayerDesc): { w: number; h: number; cx: number; cy: number; rot: number } | null {
@@ -27,7 +28,7 @@ function layerBox(p: Project, l: LayerDesc): { w: number; h: number; cx: number;
   return { w: sw * fit * l.scale, h: sh * fit * l.scale, cx: l.cx, cy: l.cy, rot: l.rotation };
 }
 
-const layersAt = (p: Project, t: number) => frameLayers(describeFrame(p, t));
+const layersAt = (p: Project, tr_: number) => frameLayers(describeFrame(p, tr_));
 const localTime = (clipId: string) => {
   const s = useStore.getState();
   const c = findClip(s.project!, clipId)?.clip;
@@ -42,6 +43,8 @@ function hit(box: NonNullable<ReturnType<typeof layerBox>>, x: number, y: number
   const ly = dx * Math.sin(a) + dy * Math.cos(a);
   return Math.abs(lx) <= box.w / 2 && Math.abs(ly) <= box.h / 2;
 }
+
+const WHERE = { top: tk('top'), bottom: tk('bottom'), left: tk('left'), right: tk('right') };
 
 export function Preview() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -100,20 +103,20 @@ export function Preview() {
       const s = useStore.getState();
       const p = s.project;
       if (p) {
-        let t = s.playheadMs;
+        let tr_ = s.playheadMs;
         if (s.playing) {
           const now = performance.now();
-          if (!clock || Math.abs(clock.last - t) > 1) clock = { t0: t, wall0: now, last: t }; // started or user seeked
-          t = clock.t0 + (now - clock.wall0);
+          if (!clock || Math.abs(clock.last - tr_) > 1) clock = { t0: tr_, wall0: now, last: tr_ }; // started or user seeked
+          tr_ = clock.t0 + (now - clock.wall0);
           const dur = projectDuration(p);
-          if (t >= dur) {
-            t = dur;
+          if (tr_ >= dur) {
+            tr_ = dur;
             s.setPlaying(false);
           }
-          s.setPlayhead(t);
+          s.setPlayhead(tr_);
           clock.last = useStore.getState().playheadMs;
         } else clock = null;
-        engine.frame(p, t, s.playing);
+        engine.frame(p, tr_, s.playing);
       }
       raf = requestAnimationFrame(loop);
     };
@@ -149,7 +152,7 @@ export function Preview() {
     if (e.target !== canvasRef.current && e.target !== stageRef.current) return;
     const p = s.project!;
     const pt = toCanvas(e);
-    const locked = new Set(p.tracks.filter((t) => t.locked).flatMap((t) => t.clips.map((c) => c.id)));
+    const locked = new Set(p.tracks.filter((tr_) => tr_.locked).flatMap((tr_) => tr_.clips.map((c) => c.id)));
     const under = layersAt(p, s.playheadMs).reverse().find((l) => {
       if (locked.has(l.clipId)) return false;
       const b = layerBox(p, l);
@@ -323,7 +326,7 @@ function Handles(props: {
           onPointerDown={(e) => props.onScale(e, clip.id, b.cx, b.cy)}
         />
       ))}
-      <div className="rot" title="Rotate" onPointerDown={(e) => props.onRotate(e, clip.id, b.cx, b.cy)} />
+      <div className="rot" title={t("Rotate")} onPointerDown={(e) => props.onRotate(e, clip.id, b.cx, b.cy)} />
     </div>
   );
 }
@@ -337,7 +340,7 @@ function SafeZoneOverlay({ zone, box }: { zone: SafeZone; box: { w: number; h: n
       {band({ left: 0, right: 0, bottom: 0, height: `${zone.bottom * 100}%` })}
       {band({ right: 0, top: `${zone.top * 100}%`, bottom: `${zone.bottom * 100}%`, width: `${zone.right * 100}%` })}
       {band({ left: 0, top: `${zone.top * 100}%`, bottom: `${zone.bottom * 100}%`, width: `${zone.left * 100}%` })}
-      <span className="sz-label">{zone.name} covers the shaded areas (approximate)</span>
+      <span className="sz-label">{zone.name}  {t("covers the shaded areas (approximate)")}</span>
     </div>
   );
 }
@@ -346,34 +349,34 @@ function Transport({ zone, setZone }: { zone: SafeZone | null; setZone: (z: Safe
   const project = useStore((s) => s.project!);
   const covered = zone ? coveredText(project, zone) : [];
   const quality = useStore((s) => s.previewQuality);
-  const t = useStore((s) => s.playheadMs);
+  const tr_ = useStore((s) => s.playheadMs);
   const playing = useStore((s) => s.playing);
   const fps = useStore((s) => s.project!.canvas.fps);
   const dur = useStore((s) => projectDuration(s.project!));
   return (
     <div className="transport">
-      <span className="timecode" data-testid="timecode"><b>{timecode(t, fps)}</b> / {timecode(dur, fps)}</span>
-      <button className="play" onClick={A.togglePlay} title="Play/Pause (Space)" data-testid="play">{playing ? <IconPause /> : <IconPlay />}</button>
+      <span className="timecode" data-testid="timecode"><b>{timecode(tr_, fps)}</b> / {timecode(dur, fps)}</span>
+      <button className="play" onClick={A.togglePlay} title={t("Play/Pause (Space)")} data-testid="play">{playing ? <IconPause /> : <IconPlay />}</button>
       <div className="right">
         {zone && covered.length > 0 && (
-          <span className="sz-warn" data-testid="safe-zone-warning" title={covered.map((c) => `“${c.text}” is under the ${c.where} of ${zone.name}`).join('\n')}>
-            {covered.length} {covered.length === 1 ? 'text is' : 'texts are'} under {zone.name}'s buttons
+          <span className="sz-warn" data-testid="safe-zone-warning" title={covered.map((c) => t("“{text}” is under the {where} of {name}", { text: c.text, where: t(WHERE[c.where]), name: zone.name })).join('\n')}>
+            {tn(covered.length, "{n} text is under {app}'s buttons", "{n} texts are under {app}'s buttons", { app: zone.name })}
           </span>
         )}
         <select
           value={zone?.id ?? ''}
-          title="Show where TikTok, Reels or Shorts put their buttons and text over your video"
-          aria-label="Safe zones"
+          title={t("Show where TikTok, Reels or Shorts put their buttons and text over your video")}
+          aria-label={t("Safe zones")}
           data-testid="safe-zones"
           onChange={(e) => setZone(SAFE_ZONES.find((z) => z.id === e.target.value) ?? null)}
         >
-          <option value="">Safe zones: off</option>
+          <option value="">{t("Safe zones: off")}</option>
           {SAFE_ZONES.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
         </select>
         <select
           value={quality}
-          title="Preview quality: lower it if playback stutters. Exports are always full quality."
-          aria-label="Preview quality"
+          title={t("Preview quality: lower it if playback stutters. Exports are always full quality.")}
+          aria-label={t("Preview quality")}
           data-testid="preview-quality"
           onChange={async (e) => {
             const q = e.target.value as 'full' | 'half' | 'quarter';
@@ -382,9 +385,9 @@ function Transport({ zone, setZone }: { zone: SafeZone | null; setZone: (z: Safe
             await api.setSettings({ ...s, previewQuality: q });
           }}
         >
-          <option value="full">Full</option>
-          <option value="half">Half</option>
-          <option value="quarter">Quarter</option>
+          <option value="full">{t("Full")}</option>
+          <option value="half">{t("Half")}</option>
+          <option value="quarter">{t("Quarter")}</option>
         </select>
       </div>
     </div>

@@ -341,3 +341,8 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .ai-status.done { color: var(--success, #5c9); }
 .ai-status.error { color: var(--danger, #e66); }
 .ai-status.waiting { color: var(--accent, #7ad); }
+/* right-to-left languages: panels mirror, but time still runs left to right and the canvas keeps its geometry */
+[dir='rtl'] .timeline, [dir='rtl'] .preview, [dir='rtl'] .speed-curve, [dir='rtl'] .ctx, [dir='rtl'] .text-presets, [dir='rtl'] .filmstrip { direction: ltr; }
+[dir='rtl'] .timeline .track-head, [dir='rtl'] .preview .transport { direction: rtl; }
+[dir='rtl'] .ai-task-detail, [dir='rtl'] .ai-task-opts { margin-left: 0; margin-right: 21px; }
+[dir='rtl'] .ai-status { margin-left: 0; margin-right: auto; }

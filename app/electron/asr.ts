@@ -149,7 +149,7 @@ async function voiceWav(project: Project, includeMusic: boolean, dir: string): P
   return wav;
 }
 
-export async function transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean }, onProgress: (p: number) => void): Promise<Transcript> {
+export async function transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean; translate?: boolean }, onProgress: (p: number) => void): Promise<Transcript> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-asr-'));
   try {
     let words: Word[];
@@ -159,6 +159,7 @@ export async function transcribe(args: { project: Project; engine: string; langu
       const raw = fs.readFileSync(fx, 'utf8');
       words = fx.endsWith('.jsonl') || raw.trim().startsWith('{"b"') ? parsePocketsphinx(raw) : parseWhisperJson(JSON.parse(raw));
     } else if (args.engine === 'basic') {
+      if (args.translate) throw new Error('The basic engine can only write English captions of English speech. Pick a Whisper engine to translate.');
       const bin = sphinxBin();
       if (!bin) throw new Error('The basic engine is not installed in this build.');
       const wav = await voiceWav(args.project, args.includeMusic, dir);
@@ -176,7 +177,8 @@ export async function transcribe(args: { project: Project; engine: string; langu
       const outBase = path.join(dir, 'out');
       const r = await runTracked(
         bin,
-        ['-m', model, '-f', wav, '-l', args.language || 'auto', '-ojf', '-of', outBase, '-pp', '-t', String(Math.max(1, Math.min(8, os.cpus().length - 1)))],
+        // -tr: Whisper's own translation, any spoken language into English captions, still offline
+        ['-m', model, '-f', wav, '-l', args.language || 'auto', ...(args.translate ? ['-tr'] : []), '-ojf', '-of', outBase, '-pp', '-t', String(Math.max(1, Math.min(8, os.cpus().length - 1)))],
         (s) => {
           const mm = [...s.matchAll(/progress\s*=\s*(\d+)%/g)].pop();
           if (mm) onProgress(Number(mm[1]) / 100);

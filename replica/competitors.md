@@ -66,13 +66,13 @@ Each row says how we'd build it:
 | D2 | Motion title templates with editable fields (MOGRT-style) | Pr, FCP | build (extend our templates) |
 | D3 | 3D titles | FCP | build, later |
 | D4 | Caption formats: VTT, SCC, burnt-in or as a selectable track in the MP4 | Pr, FCP | build (SRT exists) |
-| D5 | Translate captions | Pr, CC | build: Whisper translates to English offline; other languages via cloud |
+| D5 | Translate captions | Pr, CC | into English **done** (Whisper, offline); into other languages: offline model download, next |
 | D6 | Teleprompter | CC | build |
 
 ### E. AI
 | # | Feature | Has it | Plan |
 |---|---|---|---|
-| E1 | Long video → short clips | CC | build (task #25, next) |
+| E1 | Long video → short clips | CC | **done** (AI tab, batch with other tasks) |
 | E2 | Auto montage to the music's beat | CC | build (task #24) |
 | E3 | Object and face tracking: pin text, stickers or blur to a moving thing | Pr, FCP, CC | build |
 | E4 | Object mask: isolate any object over time | Pr, FCP | build (person-only today) |
@@ -93,7 +93,7 @@ Each row says how we'd build it:
 | F5 | Post to TikTok, YouTube and Instagram after a copyright check | CC | task #27 |
 | F6 | Cloud sync of projects across devices | CC | cloud, opt-in |
 | F7 | Review and approval links, team projects | Pr (Frame.io), FCP | cloud, later |
-| F8 | Interface in other languages | Pr, FCP, CC | build |
+| F8 | Interface in other languages | Pr, FCP, CC | **done**: 10 languages + English, right-to-left for Arabic and Urdu |
 | F9 | 360° / VR and spatial (Vision Pro) video | Pr, FCP | build, later |
 | F10 | Phone and tablet apps | Pr, FCP (iPad), CC | finish `mobile/` |
 

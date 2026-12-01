@@ -21,7 +21,7 @@ export async function runExport(
   handle: { cancelled: boolean },
 ): Promise<{ outPath: string; encoder: string }> {
   await ensureFonts();
-  await loadGlyphs(project.tracks.flatMap((t) => t.clips).filter((c) => c.text).map((c) => c.text!));
+  await loadGlyphs(project.tracks.flatMap((tr_) => tr_.clips).filter((c) => c.text).map((c) => c.text!));
   const job = await api.exportBegin({ project, outPath, settings });
   if (job.frames === 0) {
     // audio only

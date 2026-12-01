@@ -1,6 +1,7 @@
 // Pure timeline operations. Every edit is (project, args) => project.
 // Callers pass drafts from Immer or plain objects; functions never mutate inputs.
 
+import { tk } from './tk';
 import { durationForSpan, shiftKeyframes, sourceSpan, sourceTime, avgSpeed } from './anim';
 import {
   Clip,
@@ -45,7 +46,7 @@ export function newTrack(kind: TrackKind): Track {
 }
 
 export const defaultTextStyle = (): TextStyle => ({
-  content: 'Your text',
+  content: tk('Your text'),
   fontFamily: 'Inter',
   fontSize: 96,
   color: '#ffffff',

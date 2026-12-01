@@ -6,12 +6,15 @@ import { Toasts } from './components/Toasts';
 import { api } from './lib/api';
 import { ensureFonts } from './lib/fonts';
 import { useStore } from './lib/store';
+import { setLanguage, tn, useLanguage } from './lib/i18n';
 
 export function App() {
   const project = useStore((s) => s.project);
   const [ready, setReady] = useState(false);
+  const lang = useLanguage();
   useEffect(() => {
-    void ensureFonts().finally(() => setReady(true));
+    // the interface language first, so nothing shows in the wrong language
+    void api.getSettings().then((st) => setLanguage(st.language), () => setLanguage('auto')).finally(() => void ensureFonts().finally(() => setReady(true)));
   }, []);
 
   const openProject = async (id: string) => {
@@ -20,7 +23,7 @@ export function App() {
       useStore.getState().open(p);
       const offline = await api.checkMedia(p);
       useStore.getState().setAssetsOffline(offline);
-      if (offline.length) useStore.getState().toast(`Can't find ${offline.length} file${offline.length === 1 ? '' : 's'}. Use Relink in the Media panel to point to ${offline.length === 1 ? 'it' : 'them'}.`, 'error');
+      if (offline.length) useStore.getState().toast(tn(offline.length, "Can't find {n} file. Use Relink in the Media panel to point to it.", "Can't find {n} files. Use Relink in the Media panel to point to them."), 'error');
     } catch (e) {
       useStore.getState().toast(`Couldn't open project: ${(e as Error).message}`, 'error');
     }
@@ -29,8 +32,10 @@ export function App() {
   if (!ready) return null;
   return (
     <>
-      {project ? <Editor key={project.id} /> : <Home onOpen={openProject} />}
-      <Toasts />
+      <div key={lang} style={{ display: 'contents' }}>
+        {project ? <Editor key={project.id} /> : <Home onOpen={openProject} />}
+        <Toasts />
+      </div>
     </>
   );
 }

@@ -1,6 +1,7 @@
 // Templates: a project whose media clips point at "slot:N" placeholders.
 // Built-in templates are original designs built with the normal timeline operations.
 
+import { tk } from './tk';
 import { addAssets, baseClip, clipFromAsset, defaultTextStyle, finalize, mainTrack, newProject, placeClips, setTransition, uid, updateClip } from './timeline';
 import type { Clip, MediaAsset, Project, TemplateInfo, TextStyle, TransitionType } from './types';
 
@@ -42,7 +43,7 @@ function mainSequence(p: Project, n: number, ms: number, transition: TransitionT
 const timelineEnd = (p: Project) => Math.max(...p.tracks.flatMap((t) => t.clips.map((c) => c.startMs + c.durationMs)));
 
 export const BUILT_IN_TEMPLATES: TemplateInfo[] = [
-  build('Three-shot reel', 'Three quick shots with zoom-ins, a dissolve between each and a bold title.', 1080, 1920,
+  build(tk('Three-shot reel'), tk('Three quick shots with zoom-ins, a dissolve between each and a bold title.'), 1080, 1920,
     [0, 1, 2].map((i) => ({ kind: 'video', durationMs: 2500, label: `Shot ${i + 1}` })),
     (p) => {
       p = mainSequence(p, 3, 2500, 'dissolve', (c) => {
@@ -56,7 +57,7 @@ export const BUILT_IN_TEMPLATES: TemplateInfo[] = [
       p = placeClips(p, [baseClip({ kind: 'effect', durationMs: timelineEnd(p), effect: { type: 'grain', intensity: 0.35 } })], 0);
       return p;
     }),
-  build('Quick intro', 'One clip with a film look, a flash and a typewriter headline.', 1920, 1080,
+  build(tk('Quick intro'), tk('One clip with a film look, a flash and a typewriter headline.'), 1920, 1080,
     [{ kind: 'video', durationMs: 5000, label: 'Background clip' }],
     (p) => {
       p = mainSequence(p, 1, 5000, null, (c) => {
@@ -72,7 +73,7 @@ export const BUILT_IN_TEMPLATES: TemplateInfo[] = [
       p = placeClips(p, [baseClip({ kind: 'effect', durationMs: 600, effect: { type: 'flash', intensity: 0.9 } })], 0);
       return p;
     }),
-  build('Before / After', 'Two clips stacked in a vertical split screen with labels.', 1080, 1920,
+  build(tk('Before / After'), tk('Two clips stacked in a vertical split screen with labels.'), 1080, 1920,
     [
       { kind: 'video', durationMs: 5000, label: 'Before', region: { x: 0, y: 0, w: 1, h: 0.5 } },
       { kind: 'video', durationMs: 5000, label: 'After', region: { x: 0, y: 0.5, w: 1, h: 0.5 } },
@@ -89,7 +90,7 @@ export const BUILT_IN_TEMPLATES: TemplateInfo[] = [
       p = placeClips(p, [lbl('AFTER', 120)], 0);
       return p;
     }),
-  build('Photo slideshow', 'Five photos that push into each other with a gentle pulse and a caption.', 1080, 1080,
+  build(tk('Photo slideshow'), tk('Five photos that push into each other with a gentle pulse and a caption.'), 1080, 1080,
     [0, 1, 2, 3, 4].map((i) => ({ kind: 'image', durationMs: 2000, label: `Photo ${i + 1}` })),
     (p) => {
       p = mainSequence(p, 5, 2000, 'pushLeft', (c) => {

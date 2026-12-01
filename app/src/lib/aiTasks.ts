@@ -7,6 +7,7 @@ import * as A from './actions';
 import { api } from './api';
 import { loadPeaks } from './peaks';
 import { useStore } from './store';
+import { t } from './i18n';
 
 const P = () => useStore.getState().project!;
 
@@ -15,9 +16,9 @@ export async function ensureCaptions(style = 'pop'): Promise<boolean> {
   if (transcriptWords(P()).length) return false;
   const engines = await api.captionEngines();
   const engine = engines.find((e) => e.ready && e.languages === 'many') ?? engines.find((e) => e.ready);
-  if (!engine) throw new Error('No caption engine is ready. Open the Captions tab to download one.');
+  if (!engine) throw new Error(t("No caption engine is ready. Open the Captions tab to download one."));
   const { lines, events } = await api.transcribe({ project: P(), engine: engine.id, language: 'auto', includeMusic: false });
-  if (!lines.length) throw new Error('No speech was found in this video.');
+  if (!lines.length) throw new Error(t("No speech was found in this video."));
   A.setCaptionTrack(lines, style, undefined, events);
   return true;
 }
@@ -53,8 +54,8 @@ export async function timelineEnergy(p: Project): Promise<((a: number, b: number
       const hi = Math.min(b, c.startMs + c.durationMs);
       const d = c.assetId ? peaks.get(c.assetId) : undefined;
       if (hi <= lo || !d?.length) continue;
-      for (let t = lo; t < hi; t += 10) {
-        const i = Math.floor((c.inMs + (t - c.startMs)) / 10);
+      for (let tr_ = lo; tr_ < hi; tr_ += 10) {
+        const i = Math.floor((c.inMs + (tr_ - c.startMs)) / 10);
         if (i < d.length) {
           sum += d[i];
           n++;
@@ -75,12 +76,12 @@ export async function makeShorts(src: Project, moments: Moment[], aspect: ShortA
   const size = SHORT_ASPECTS[aspect];
   const made: { id: string; name: string; durationMs: number }[] = [];
   for (const [i, m] of moments.entries()) {
-    const base = await api.createProject({ name: `${src.name} – short ${i + 1}`, ...size, fps: src.canvas.fps });
+    const base = await api.createProject({ name: t("{name} – short {v1}", { name: src.name, v1: i + 1 }), ...size, fps: src.canvas.fps });
     let s = buildShort(src, m, size, { id: base.id, name: base.name });
     s = tighten(s);
     s = (await reframeAll(s)).project;
     await api.saveProject(s);
-    made.push({ id: s.id, name: s.name, durationMs: Math.max(...s.tracks.flatMap((t) => t.clips.map((c) => c.startMs + c.durationMs)), 0) });
+    made.push({ id: s.id, name: s.name, durationMs: Math.max(...s.tracks.flatMap((tr_) => tr_.clips.map((c) => c.startMs + c.durationMs)), 0) });
     onProgress(i + 1);
   }
   return made;
