@@ -9,6 +9,10 @@ on:
         description: Create a draft GitHub release with the installers
         type: boolean
         default: false
+      mac_arm64_on_intel:
+        description: Build the Apple Silicon Mac app on the Intel Mac runner (use when GitHub has no Apple Silicon runners; its speech test is skipped)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -25,7 +29,7 @@ jobs:
       matrix:
         include:
           # GitHub retires Mac images over time (macos-13 and macos-14 are gone); macos-15-intel is its last Intel image
-          - { runner: macos-latest, os: mac, arch: arm64, eb: --mac --arm64 }
+          - { runner: "${{ inputs.mac_arm64_on_intel && 'macos-15-intel' || 'macos-latest' }}", os: mac, arch: arm64, eb: --mac --arm64 }
           - { runner: macos-15-intel, os: mac, arch: x64, eb: --mac --x64 }
           - { runner: windows-2022, os: win, arch: x64, eb: --win --x64 }
           - { runner: ubuntu-24.04, os: linux, arch: x64, eb: --linux --x64 }
@@ -66,8 +70,11 @@ jobs:
         run: KF_OS=win KF_ARCH=x64 scripts/ci/build-engines.sh
       - name: Unit tests
         run: npm test
+      - name: Note when the engines were cross-built
+        if: matrix.arch == 'arm64' && runner.arch == 'X64'
+        run: echo "::warning::The ${{ matrix.os }}-arm64 engines were cross-built on an Intel runner and could not be run here. Open the app on an Apple Silicon Mac and make captions and an export before shipping it."
       - name: Real speech engines on real speech
-        if: matrix.os != 'win'
+        if: matrix.os != 'win' && !(matrix.arch == 'arm64' && runner.arch == 'X64')
         run: |
           # the model that ships in the installer
           WHISPER_CLI=resources/bin/${{ matrix.os }}-${{ matrix.arch }}/whisper-cli WHISPER_MODEL=resources/models/whisper/ggml-base-q5_1.bin \

@@ -12,11 +12,26 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="$ROOT/resources/bin/$OS-$ARCH"; WORK="$(mktemp -d)"; mkdir -p "$OUT" "$ROOT/resources/models/pocketsphinx"
 EXE=""; [ "$OS" = win ] && EXE=".exe"
 JOBS=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+case "$(uname -m)" in x86_64|amd64) HOST=x64 ;; arm64|aarch64) HOST=arm64 ;; *) HOST=unknown ;; esac
+# Cross-building is supported on macOS only (Apple's clang targets either chip with -arch). It's used when GitHub has
+# no Apple Silicon runners: the Intel runner builds the arm64 engines. They can't be run here, so tests skip them.
+CROSS=0
+if [ "$HOST" != "$ARCH" ]; then
+  [ "$OS" = mac ] || { echo "cross-building $OS-$ARCH on $HOST is not supported" >&2; exit 1; }
+  CROSS=1
+fi
+MAC_ARCH=""; [ "$OS" = mac ] && MAC_ARCH=$([ "$ARCH" = arm64 ] && echo arm64 || echo x86_64)
+CMAKE_ARCH=(); [ "$OS" = mac ] && CMAKE_ARCH=(-DCMAKE_OSX_ARCHITECTURES="$MAC_ARCH")
+echo "engines: building $OS-$ARCH on a $HOST runner$([ $CROSS = 1 ] && echo ' (cross-compiling)')"
 cd "$WORK"
 
 # --- OpenH264 (static) ---
 curl -fsSL "https://github.com/cisco/openh264/archive/refs/tags/v$OPENH264_VER.tar.gz" | tar xz
-make -C "openh264-$OPENH264_VER" -j"$JOBS" PREFIX="$WORK/prefix" install-static
+if [ "$CROSS" = 1 ]; then
+  make -C "openh264-$OPENH264_VER" -j"$JOBS" PREFIX="$WORK/prefix" ARCH="$MAC_ARCH" CC="clang -arch $MAC_ARCH" CXX="clang++ -arch $MAC_ARCH" install-static
+else
+  make -C "openh264-$OPENH264_VER" -j"$JOBS" PREFIX="$WORK/prefix" install-static
+fi
 
 # --- FFmpeg, LGPL only ---
 curl -fsSL "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VER.tar.xz" | tar xJ
@@ -27,11 +42,16 @@ case "$OS" in
   win) EXTRA+=(--enable-mediafoundation --enable-d3d11va --target-os=mingw32) ;;
   linux) EXTRA+=(--enable-vaapi) ;;
 esac
+if [ "$CROSS" = 1 ]; then
+  EXTRA+=(--enable-cross-compile --target-os=darwin --arch="$([ "$ARCH" = arm64 ] && echo aarch64 || echo x86_64)" --cc="clang -arch $MAC_ARCH" --cxx="clang++ -arch $MAC_ARCH")
+fi
 PKG_CONFIG_PATH="$WORK/prefix/lib/pkgconfig" ./configure --prefix="$WORK/ff" --disable-gpl --disable-nonfree --disable-doc --disable-ffplay \
   --enable-libopenh264 --pkg-config-flags=--static --extra-cflags="-I$WORK/prefix/include" --extra-ldflags="-L$WORK/prefix/lib" "${EXTRA[@]}"
 make -j"$JOBS" && make install
 cp "$WORK/ff/bin/ffmpeg$EXE" "$WORK/ff/bin/ffprobe$EXE" "$OUT/"
-"$OUT/ffmpeg$EXE" -hide_banner -buildconf | grep -q -- '--disable-gpl' || { echo "ffmpeg is not an LGPL build" >&2; exit 1; }
+# LGPL check from the build config (works when cross-compiling too), and from the binary when it can run here
+grep -q '#define CONFIG_GPL 0' config.h || { echo "ffmpeg is not an LGPL build" >&2; exit 1; }
+if [ "$CROSS" = 0 ]; then "$OUT/ffmpeg$EXE" -hide_banner -buildconf | grep -q -- '--disable-gpl' || { echo "ffmpeg is not an LGPL build" >&2; exit 1; }; fi
 cd "$WORK"
 
 # --- whisper.cpp ---
@@ -40,13 +60,15 @@ git clone --depth 1 --branch "$WHISPER_VER" https://github.com/ggerganov/whisper
 # CI saw Whisper loop for 170 s on a 3 s clip and return garbage. The CPU path (AVX2) is reliable there.
 WHISPER_GPU=()
 if [ "$OS" = mac ] && [ "$ARCH" = x64 ]; then WHISPER_GPU=(-DGGML_METAL=OFF); fi
-cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF ${WHISPER_GPU[@]+"${WHISPER_GPU[@]}"}
+# no -march=native when the binary is for another chip
+[ "$CROSS" = 1 ] && WHISPER_GPU+=(-DGGML_NATIVE=OFF)
+cmake -S whisper.cpp -B whisper.cpp/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF ${CMAKE_ARCH[@]+"${CMAKE_ARCH[@]}"} ${WHISPER_GPU[@]+"${WHISPER_GPU[@]}"}
 cmake --build whisper.cpp/build --config Release -j"$JOBS" --target whisper-cli
 find whisper.cpp/build -name "whisper-cli$EXE" -type f -exec cp {} "$OUT/" \;
 
 # --- pocketsphinx + en-US model ---
 git clone --depth 1 --branch "$SPHINX_VER" https://github.com/cmusphinx/pocketsphinx
-cmake -S pocketsphinx -B pocketsphinx/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF
+cmake -S pocketsphinx -B pocketsphinx/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF ${CMAKE_ARCH[@]+"${CMAKE_ARCH[@]}"}
 cmake --build pocketsphinx/build --config Release -j"$JOBS"
 find pocketsphinx/build -name "pocketsphinx$EXE" -type f -perm -u+x -exec cp {} "$OUT/" \; || find pocketsphinx/build -name "pocketsphinx$EXE" -exec cp {} "$OUT/" \;
 cp -R pocketsphinx/model/en-us/* "$ROOT/resources/models/pocketsphinx/"
@@ -67,4 +89,12 @@ echo "whisper model: $SIZE bytes, sha256 $SHA"
 [ "$SIZE" -gt 40000000 ] && [ "$SIZE" -lt 90000000 ] || { echo "unexpected model size $SIZE"; exit 1; }
 if [ -n "${WHISPER_MODEL_SHA256:-}" ] && [ "$SHA" != "$WHISPER_MODEL_SHA256" ]; then echo "model checksum mismatch"; exit 1; fi
 
+# every engine must be for the target chip: a wrong-chip binary would install fine and then fail to start
+if [ "$OS" = mac ]; then
+  for f in ffmpeg ffprobe whisper-cli pocketsphinx; do
+    got=$(lipo -archs "$OUT/$f")
+    [ "$got" = "$MAC_ARCH" ] || { echo "$f is built for '$got', expected $MAC_ARCH" >&2; exit 1; }
+  done
+  echo "engines are $MAC_ARCH"
+fi
 ls -la "$OUT"

@@ -61,7 +61,9 @@ The build checks that the model is a real ggml file of the expected size, and th
 | Linux arm64 | **pass**: AppImage + .deb, packaged-app test passed |
 | Windows x64 | **pass**: NSIS installer, **unsigned** (no Windows certificate yet) |
 | macOS x64 (Intel) | **pass**: **signed with Developer ID and notarised by Apple**. Whisper runs on the CPU here (Metal is off for Intel Macs) and transcribes in seconds |
-| macOS arm64 | **not run**: GitHub had no Apple Silicon runner capacity and cancelled the job. Re-run it. |
+| macOS arm64 | **not run**: GitHub had no Apple Silicon runner capacity and cancelled the job three times |
+
+**If Apple Silicon runners stay unavailable:** run the workflow with **"Build the Apple Silicon Mac app on the Intel Mac runner"** ticked. The Intel runner then cross-compiles every engine for arm64, checks each one is arm64 (`lipo`) and LGPL (from ffmpeg's build config), and signs and notarises the app. Its speech test is skipped because an Intel machine can't run arm64 code, and the run shows a warning saying so. **Before shipping that build, open it on an Apple Silicon Mac and make captions and an export.**
 
 ### Bugs CI found that local tests couldn't
 
