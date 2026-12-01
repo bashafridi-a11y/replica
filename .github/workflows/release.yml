@@ -37,6 +37,9 @@ jobs:
       - name: Tools (Linux)
         if: matrix.os == 'linux'
         run: sudo apt-get update && sudo apt-get install -y nasm cmake espeak-ng libva-dev xvfb ffmpeg
+      - name: fpm for the .deb (Linux ARM; electron-builder's own copy is x86-only)
+        if: matrix.os == 'linux' && matrix.arch == 'arm64'
+        run: sudo apt-get install -y ruby ruby-dev build-essential && sudo gem install fpm --no-document && fpm --version
       - name: Tools (macOS)
         if: matrix.os == 'mac'
         run: brew install nasm cmake espeak-ng ffmpeg
@@ -75,6 +78,8 @@ jobs:
           # Windows signing (a code-signing certificate as base64 .pfx)
           WIN_CSC_LINK: ${{ secrets.WIN_CERT_PFX_BASE64 }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+          # Linux ARM: use the fpm installed above
+          USE_SYSTEM_FPM: ${{ matrix.os == 'linux' && matrix.arch == 'arm64' && 'true' || '' }}
         run: |
           # refuse to package without this job's engines (an installer without ffmpeg can't import or export)
           for f in ffmpeg ffprobe whisper-cli pocketsphinx; do
