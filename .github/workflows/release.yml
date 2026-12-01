@@ -78,8 +78,6 @@ jobs:
           # Windows signing (a code-signing certificate as base64 .pfx)
           WIN_CSC_LINK: ${{ secrets.WIN_CERT_PFX_BASE64 }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
-          # Linux ARM: use the fpm installed above
-          USE_SYSTEM_FPM: ${{ matrix.os == 'linux' && matrix.arch == 'arm64' && 'true' || '' }}
         run: |
           # refuse to package without this job's engines (an installer without ffmpeg can't import or export)
           for f in ffmpeg ffprobe whisper-cli pocketsphinx; do
@@ -87,6 +85,8 @@ jobs:
           done
           ls resources/models/whisper/ggml-base-q5_1.bin >/dev/null || { echo "missing Whisper model"; exit 1; }
           npm run build
+          # Linux ARM only: use the fpm installed above (electron-builder treats the variable being set at all as "on")
+          if [ "${{ matrix.os }}-${{ matrix.arch }}" = "linux-arm64" ]; then export USE_SYSTEM_FPM=true; fi
           npx electron-builder ${{ matrix.eb }} --publish never $([ -n "${APPLE_ID:-}" ] && echo "-c.mac.notarize=true")
       - name: Smoke test the packaged app (Linux)
         if: matrix.os == 'linux'
