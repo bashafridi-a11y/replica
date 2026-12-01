@@ -38,11 +38,13 @@ describe.skipIf(!process.env.WHISPER_CLI)('whisper.cpp on real speech', () => {
     const base = path.join(tmp, 'out');
     execFileSync(process.env.WHISPER_CLI!, ['-m', process.env.WHISPER_MODEL!, '-f', speech('Hello world, this is a test of the captions.'), '-l', 'en', '-ojf', '-of', base]);
     const w = parseWhisperJson(JSON.parse(fs.readFileSync(`${base}.json`, 'utf8')));
-    // the tiny model on a robot voice gets most words, not all ("hello" came back as "the low" in CI)
+    // espeak's robot voice: every model hears its "hello" as "the low", and small words vary run to run
+    // (CI: "the low world this is a test on the caption", "the low world is in a test on caption").
+    // So check the content words a voice can't blur; accuracy on real voices is a manual check.
     const heard = new Set(words(w.map((x) => x.text).join(' ')).map((x) => (x === 'captions' ? 'caption' : x)));
-    const want = ['hello', 'world', 'this', 'is', 'test', 'of', 'the', 'caption'];
-    const got = want.filter((x) => heard.has(x));
-    expect(got.length, `whisper heard: ${[...heard].join(' ')}`).toBeGreaterThanOrEqual(6);
+    const msg = `whisper heard: ${[...heard].join(' ')}`;
+    for (const x of ['world', 'test', 'caption']) expect(heard.has(x), msg).toBe(true);
+    for (let i = 1; i < w.length; i++) expect(w[i].start).toBeGreaterThanOrEqual(w[i - 1].start);
     const fr = path.join(tmp, 'fr');
     execFileSync('espeak-ng', ['-v', 'fr', '-w', path.join(tmp, 'fr.wav'), 'Le café est très célèbre à Genève']);
     execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', path.join(tmp, 'fr.wav'), '-ac', '1', '-ar', '16000', path.join(tmp, 'fr16k.wav')]);

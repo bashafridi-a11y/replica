@@ -53,7 +53,7 @@ describe('project packages', () => {
     await packProject(p, pkg, (x) => seen.push(x));
     expect(seen[seen.length - 1]).toBeCloseTo(1);
     // standard tar tools understand it
-    expect(execFileSync('tar', ['-tf', pkg]).toString().trim().split(/\r?\n/)).toEqual(['keepframe.json', 'project.json', 'media/ast_1.mp4', 'luts/lut_1.cube']);
+    expect(execFileSync('tar', ['-tf', path.basename(pkg)], { cwd: path.dirname(pkg) }) /* no drive letter: Git Bash's tar reads "D:" as a host */.toString().trim().split(/\r?\n/)).toEqual(['keepframe.json', 'project.json', 'media/ast_1.mp4', 'luts/lut_1.cube']);
     const q = await unpackProject(pkg, path.join(OUT, 'projects'));
     expect(q.id).not.toBe(p.id);
     expect(q.name).toBe('Trip (imported)');
