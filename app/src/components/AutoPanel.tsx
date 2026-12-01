@@ -5,7 +5,8 @@ import { useMemo, useRef, useState } from 'react';
 import { applyAutoEdit, autoEdit, DEFAULT_AUTO_EDIT, PACING, planAutoEdit, type AutoEditOptions, type AutoEditPlan, type AutoEditReport, type Pacing, type PlanItem } from '../../shared/autoedit';
 import { SHORT_ASPECTS, SHORT_LENGTHS, type Moment, type ShortAspect, type ShortLength } from '../../shared/shorts';
 import type { Project } from '../../shared/types';
-import { ensureCaptions, makeShorts, openOther, reframeAll, shortMoments } from '../lib/aiTasks';
+import { ensureCaptions, makeShorts, musicBeats, openOther, reframeAll, shortMoments } from '../lib/aiTasks';
+import { buildMontage, MONTAGE_PACE, type MontagePace } from '../../shared/montage';
 import { useStore } from '../lib/store';
 import { t, tk, tn } from '../lib/i18n';
 
@@ -13,10 +14,11 @@ const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const clean = (e: unknown) => String((e as Error).message ?? e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 const KIND: Record<PlanItem['kind'], string> = { filler: tk('Filler'), retake: tk('Retake'), pause: tk('Silence'), beat: tk('Beat kept') };
 
-type TaskId = 'captions' | 'autoedit' | 'reframe' | 'shorts';
+type TaskId = 'captions' | 'autoedit' | 'montage' | 'reframe' | 'shorts';
 const TASKS: { id: TaskId; name: string; detail: string }[] = [
   { id: 'captions', name: tk('Make captions'), detail: tk('Transcribe the speech (skipped if there are captions already)') },
   { id: 'autoedit', name: tk('Auto-edit talking'), detail: tk('Cut umms, stumbles and silences; keep your best take; punch-in zooms') },
+  { id: 'montage', name: tk('Montage to music'), detail: tk('Cut your videos and photos together on the beat of a song (replaces the main track; undo restores it)') },
   { id: 'reframe', name: tk('Auto reframe'), detail: tk('Fill this canvas and follow the person in every video clip') },
   { id: 'shorts', name: tk('Long video → shorts'), detail: tk('Find the best moments and make each one its own vertical project') },
 ];
@@ -25,8 +27,9 @@ const ICON: Record<Status['state'], string> = { idle: '', running: '…', waitin
 
 export function AutoPanel() {
   const project = useStore((s) => s.project!);
-  const hasVideo = project.tracks.some((tr_) => tr_.kind === 'main' && tr_.clips.length);
-  const [selected, setSelected] = useState<Record<TaskId, boolean>>({ captions: true, autoedit: true, reframe: false, shorts: false });
+  const onTimeline = project.tracks.some((tr_) => tr_.kind === 'main' && tr_.clips.length);
+  const hasMedia = project.assets.some((a) => a.kind === 'video' || a.kind === 'image');
+  const [selected, setSelected] = useState<Record<TaskId, boolean>>({ captions: true, autoedit: true, montage: false, reframe: false, shorts: false });
   const [status, setStatus] = useState<Partial<Record<TaskId, Status>>>({});
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,6 +39,12 @@ export function AutoPanel() {
   const [reviewing, setReviewing] = useState(false);
   const [keep, setKeep] = useState<Set<string>>(new Set());
   const [report, setReport] = useState<AutoEditReport | null>(null);
+  // montage
+  const musics = project.assets.filter((x) => x.kind === 'audio');
+  const [musicId, setMusicId] = useState<string>('');
+  const [pace, setPace] = useState<MontagePace>('medium');
+  const [montageLen, setMontageLen] = useState(0); // 0: the whole song
+  const [bump, setBump] = useState(true);
   // shorts
   const [count, setCount] = useState(3);
   const [length, setLength] = useState<ShortLength>('medium');
@@ -58,6 +67,8 @@ export function AutoPanel() {
   const stopPlay = useRef<(() => void) | null>(null);
   const set = (id: TaskId, s: Status) => setStatus((st) => ({ ...st, [id]: s }));
   const ticked = TASKS.filter((tr_) => selected[tr_.id]);
+  // a montage builds the timeline from the media, so it only needs media; the rest work on what is on the timeline
+  const hasVideo = onTimeline || (selected.montage && hasMedia);
 
   // the review list follows the project, the options and what the user unticked, so it is always what Apply does
   const plan = useMemo<AutoEditPlan | null>(() => {
@@ -117,6 +128,15 @@ export function AutoPanel() {
             r = commitAutoEdit(planAutoEdit(useStore.getState().project!, opts));
           }
           set(tr_.id, r ? { state: 'done', note: r.removedMs > 0 ? t("{v0} shorter", { v0: secs(r.removedMs) }) : t("Already tight") } : { state: 'skipped', note: t("Skipped") });
+        } else if (tr_.id === 'montage') {
+          const p = useStore.getState().project!;
+          const song = p.assets.find((x) => x.id === musicId) ?? p.assets.find((x) => x.kind === 'audio');
+          if (!song) throw new Error(t('Import a song first (Media tab): the montage follows its beat.'));
+          const { beats, bpm } = await musicBeats(song);
+          const media = p.assets.filter((x) => x.kind === 'video' || x.kind === 'image');
+          const { project: next, report } = buildMontage(p, { music: song, media, beats, pace, maxMs: montageLen || undefined, bump });
+          useStore.getState().commit(() => next, []);
+          set(tr_.id, { state: 'done', note: bpm ? t('{n} shots on the beat ({bpm} BPM)', { n: report.shots, bpm }) : tn(report.shots, '{n} shot', '{n} shots') });
         } else if (tr_.id === 'reframe') {
           const { project: next, clips } = await reframeAll(useStore.getState().project!);
           if (clips) useStore.getState().commit(() => next, []);
@@ -157,7 +177,7 @@ export function AutoPanel() {
       }
       useStore.getState().toast(t("AI tasks finished. Undo reverses them one at a time."), 'success');
     } catch (e) {
-      const msg = clean(e);
+      const msg = t(clean(e));
       if (current) set(current, { state: 'error', note: msg });
       setError(msg);
     } finally {
@@ -228,6 +248,33 @@ export function AutoPanel() {
                     {opts.pacing === 'beats' && t("For comedy and storytelling: only long silences go, and pauses for effect stay.")}
                   </div>
                   <label className="check"><input type="checkbox" checked={reviewCuts} onChange={() => setReviewCuts((v) => !v)} data-testid="ae-review" />  {t("Review the cuts before they're made")}</label>
+                </div>
+              )}
+              {selected[tr_.id] && tr_.id === 'montage' && (
+                <div className="ai-task-opts">
+                  {musics.length === 0 && <div className="note">{t('Import a song first (Media tab): the montage follows its beat.')}</div>}
+                  {musics.length > 0 && (
+                    <label className="field wide">
+                      <span>{t('Music')}</span>
+                      <select value={musicId || musics[0].id} onChange={(e) => setMusicId(e.target.value)} data-testid="mt-music">
+                        {musics.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  <label className="field wide">
+                    <span>{t('Pace')}</span>
+                    <select value={pace} onChange={(e) => setPace(e.target.value as MontagePace)} data-testid="mt-pace">
+                      {(Object.keys(MONTAGE_PACE) as MontagePace[]).map((k) => <option key={k} value={k}>{t(MONTAGE_PACE[k].label)}</option>)}
+                    </select>
+                  </label>
+                  <label className="field wide">
+                    <span>{t('Length')}</span>
+                    <select value={montageLen} onChange={(e) => setMontageLen(Number(e.target.value))} data-testid="mt-length">
+                      <option value={0}>{t('Whole song')}</option>
+                      {[15000, 30000, 60000].map((ms) => <option key={ms} value={ms}>{t('Up to {s} s', { s: ms / 1000 })}</option>)}
+                    </select>
+                  </label>
+                  <label className="check"><input type="checkbox" checked={bump} onChange={() => setBump((v) => !v)} data-testid="mt-bump" /> {t('Small zoom on every cut')}</label>
                 </div>
               )}
               {selected[tr_.id] && tr_.id === 'shorts' && (

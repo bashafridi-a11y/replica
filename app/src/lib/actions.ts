@@ -30,6 +30,7 @@ import type { MediaAsset, Project, TextStyle } from '../../shared/types';
 import { api } from './api';
 import { useStore } from './store';
 import { t, tk } from './i18n';
+import { onsets } from '../../shared/beats';
 
 const S = () => useStore.getState();
 const P = () => S().project!;
@@ -268,23 +269,7 @@ export async function freezeFrame() {
 /** Beats from the waveform: onsets of energy above the local average. */
 export async function detectBeats(a: MediaAsset) {
   if (!a.waveformPath) return S().toast(t("Waveform still processing, try again in a moment"));
-  const peaks = await loadPeaks(a.waveformPath);
-  const n = peaks.length;
-  const env = new Float32Array(n);
-  for (let i = 0; i < n; i++) env[i] = (peaks[i] + (peaks[i - 1] ?? peaks[i]) + (peaks[i + 1] ?? peaks[i])) / 3;
-  const flux = new Float32Array(n);
-  for (let i = 10; i < n; i++) {
-    let m = 0;
-    for (let j = i - 10; j < i; j++) m += env[j];
-    flux[i] = Math.max(0, env[i] - m / 10);
-  }
-  const mean = flux.reduce((x, y) => x + y, 0) / n;
-  const sd = Math.sqrt(flux.reduce((x, y) => x + (y - mean) ** 2, 0) / n);
-  const thr = mean + 1.5 * sd;
-  const beats: number[] = [];
-  for (let i = 1; i < n - 1; i++) {
-    if (flux[i] > thr && flux[i] >= flux[i - 1] && flux[i] >= flux[i + 1] && (!beats.length || i * 10 - beats[beats.length - 1] >= 250)) beats.push(i * 10);
-  }
+  const beats = onsets(await loadPeaks(a.waveformPath));
   S().patchAsset({ ...a, beats });
   S().toast(beats.length ? t("Found {length} beats: clips now snap to them", { length: beats.length }) : t("No clear beats found"), beats.length ? 'success' : 'info');
 }

@@ -89,3 +89,4 @@ Long-timeline A/V sync export test (30+ min),export,should,no,yes,"fixes.md #9; 
 Long video to short clips (moments scored on hook ending delivery laughter loudness; vertical projects),ai,should,yes,yes,"AI tab task; batch with captions/auto-edit/reframe"
 AI tasks run in one batch (tick tasks then run in order with review stops),ai,could,no,yes,"user request"
 Translate captions (offline; into English with Whisper; into 12 languages with Opus-MT),captions,should,yes,yes,"per-language model download; native + WebAssembly; real models tested in models workflow"
+Auto montage to music (cuts on the beat; tempo detection),ai,should,yes,yes,"AI tab task; one undo"

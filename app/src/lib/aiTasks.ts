@@ -6,6 +6,7 @@ import type { Project } from '../../shared/types';
 import * as A from './actions';
 import { api } from './api';
 import { loadPeaks } from './peaks';
+import { beatGrid, beatPeriod, bpm } from '../../shared/beats';
 import { useStore } from './store';
 import { t } from './i18n';
 
@@ -92,4 +93,12 @@ export async function openOther(id: string) {
   await api.saveProject(P());
   const p = await api.loadProject(id);
   useStore.getState().open(p);
+}
+
+/** The music's beats (ms into the song), from its waveform. */
+export async function musicBeats(a: import('../../shared/types').MediaAsset): Promise<{ beats: number[]; bpm: number | null }> {
+  if (!a.waveformPath) throw new Error(t('Waveform still processing, try again in a moment'));
+  const peaks = await loadPeaks(a.waveformPath);
+  const period = beatPeriod(peaks);
+  return { beats: beatGrid(peaks, a.durationMs), bpm: period ? bpm(period) : null };
 }
