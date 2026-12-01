@@ -37,8 +37,8 @@ jobs:
       - name: Tools (Linux)
         if: matrix.os == 'linux'
         run: sudo apt-get update && sudo apt-get install -y nasm cmake espeak-ng libva-dev xvfb ffmpeg
-      - name: fpm for the .deb (Linux ARM; electron-builder's own copy is x86-only)
-        if: matrix.os == 'linux' && matrix.arch == 'arm64'
+      - name: fpm for the .deb (Linux; electron-builder's downloaded copy is x86-only and its download can fail)
+        if: matrix.os == 'linux'
         run: sudo apt-get install -y ruby ruby-dev build-essential && sudo gem install fpm --no-document && fpm --version
       - name: Tools (macOS)
         if: matrix.os == 'mac'
@@ -85,8 +85,8 @@ jobs:
           done
           ls resources/models/whisper/ggml-base-q5_1.bin >/dev/null || { echo "missing Whisper model"; exit 1; }
           npm run build
-          # Linux ARM only: use the fpm installed above (electron-builder treats the variable being set at all as "on")
-          if [ "${{ matrix.os }}-${{ matrix.arch }}" = "linux-arm64" ]; then export USE_SYSTEM_FPM=true; fi
+          # Linux: use the fpm installed above (electron-builder treats the variable being set at all as "on")
+          if [ "${{ matrix.os }}" = "linux" ]; then export USE_SYSTEM_FPM=true; fi
           npx electron-builder ${{ matrix.eb }} --publish never $([ -n "${APPLE_ID:-}" ] && echo "-c.mac.notarize=true")
       - name: Smoke test the packaged app (Linux)
         if: matrix.os == 'linux'
