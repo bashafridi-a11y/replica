@@ -67,10 +67,21 @@ Run 46617609566 (Apple Silicon cross-built on Intel): Windows, Linux arm64, macO
 
 **If Apple Silicon runners stay unavailable:** run the workflow with **"Build the Apple Silicon Mac app on the Intel Mac runner"** ticked. The Intel runner then cross-compiles every engine for arm64, checks each one is arm64 (`lipo`) and LGPL (from ffmpeg's build config), and signs and notarises the app. Its speech test is skipped because an Intel machine can't run arm64 code, and the run shows a warning saying so. **Before shipping that build, open it on an Apple Silicon Mac and make captions and an export.**
 
-### Bugs CI found that local tests couldn't
+### Run 46629411763 (2026-12-01): all five green
+
+| job | engines | finished-app test | signing |
+| --- | --- | --- | --- |
+| Linux x64 | OS-only dependencies | pass | n/a |
+| Linux arm64 | OS-only dependencies | pass | n/a |
+| Windows x64 | OS-only, static runtime | **pass (first time)** | signed with whatever is in `WIN_CERT_*` |
+| macOS x64 | x86_64, macOS 11+, OS-only | **pass (first time)**, speech test pass | Developer ID, notarised |
+| macOS arm64 | arm64 (cross-built), macOS 11+, OS-only | not run (built on Intel) | Developer ID, notarised |
+
+### Bugs CI and the founder found that local tests couldn't
 
 - **BUG-5:** working files asked for x264, which the LGPL ffmpeg doesn't have. Background removal, proxies and reverse/stabilise would have failed in every installer.
 - **Wrong-chip installers:** each Linux and Mac job also built the other chip's installer, with no engines inside it. Each job now builds one chip only, and packaging refuses to run without the engines and the Whisper model.
+- **BUG-6, Macs on older macOS:** engines required macOS 15 and linked Homebrew's libxcb from the build machine, so nothing imported on a macOS 13 Intel Mac. Now built for macOS 11+, with only the libraries we name, and checked on every platform.
 - **Intel Macs:** Whisper on Metal looped for 170 s on a 3 s clip and returned garbage. Fixed by building it without Metal for x64.
 
 ## Your steps
