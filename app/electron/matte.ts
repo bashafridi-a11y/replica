@@ -6,6 +6,7 @@ import path from 'path';
 import { uid } from '../shared/timeline';
 import type { FrameLayer, MediaAsset } from '../shared/types';
 import { FrameReader } from './exporter';
+import { workingVideoArgs } from './encoders';
 import { FFMPEG } from './ffmpeg';
 import { decodeMatrix } from './media';
 
@@ -26,7 +27,7 @@ const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 export class MatteJobs {
   private jobs = new Map<string, Job>();
 
-  begin(asset: MediaAsset, dir: string) {
+  async begin(asset: MediaAsset, dir: string) {
     if (asset.kind !== 'video') throw new Error('Background removal works on video clips');
     fs.mkdirSync(dir, { recursive: true });
     const w = 384;
@@ -36,9 +37,10 @@ export class MatteJobs {
     const id = uid('mat');
     const out = path.join(dir, `${asset.id}.matte.mp4`);
     const tmp = `${out}.part.mp4`;
+    const video = await workingVideoArgs('matte', w, h, fps);
     const reader = new FrameReader(asset.path, 0, fps, w, h, decodeMatrix(asset));
     const enc = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'gray', '-s', `${w}x${h}`, '-r', String(fps), '-i', 'pipe:0',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-g', '15', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', tmp], { windowsHide: true });
+      ...video, '-movflags', '+faststart', tmp], { windowsHide: true });
     const job: Job = { reader, enc, done: new Promise((r) => enc.on('close', (c) => r(c ?? -1))), err: '', out, tmp, fps, w, h };
     enc.stderr!.on('data', (d: Buffer) => (job.err = (job.err + d.toString()).slice(-2000)));
     enc.stdin!.on('error', () => {});

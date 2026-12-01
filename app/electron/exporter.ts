@@ -10,9 +10,11 @@ import { buildAudio } from '../shared/audio';
 import { describeFrame, frameLayers, LayerDesc, sourceKey } from '../shared/frame';
 import { exportSize } from '../shared/layout';
 import { findClip, projectDuration, uid } from '../shared/timeline';
-import type { EncoderInfo, ExportSettings, FrameLayer, Project } from '../shared/types';
+import type { ExportSettings, FrameLayer, Project } from '../shared/types';
+import { detectEncoders } from './encoders';
 import { FFMPEG, FFPROBE, run } from './ffmpeg';
 import { decodeMatrix } from './media';
+export { detectEncoders };
 import { LOUDNESS_TARGETS, normalizeLoudness, STALL_MS, verifyExport, withTimeout, writeWithTimeout } from './verify';
 
 /** Sequential decoder of one file from a start time, at a fixed rate and size. */
@@ -125,33 +127,6 @@ async function videoSize(file: string) {
 }
 
 // ---------- encoders ----------
-
-const HW: Record<string, { h264: string[]; hevc: string[] }> = {
-  darwin: { h264: ['h264_videotoolbox'], hevc: ['hevc_videotoolbox'] },
-  win32: { h264: ['h264_nvenc', 'h264_qsv', 'h264_amf', 'h264_mf'], hevc: ['hevc_nvenc', 'hevc_qsv', 'hevc_amf', 'hevc_mf'] },
-  linux: { h264: ['h264_nvenc', 'h264_qsv'], hevc: ['hevc_nvenc', 'hevc_qsv'] },
-};
-
-let encoderCache: Promise<EncoderInfo> | null = null;
-/** Encoders that actually work on this machine (a 1-frame test encode each), hardware first. */
-export function detectEncoders(): Promise<EncoderInfo> {
-  encoderCache ??= (async () => {
-    const works = async (enc: string) =>
-      (await run(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=256x256:d=0.2', '-pix_fmt', 'yuv420p', '-c:v', enc, '-f', 'null', '-']).catch(() => ({ code: -1 }))).code === 0;
-    const hw = HW[process.platform] ?? { h264: [], hevc: [] };
-    const out: EncoderInfo = { h264: [], hevc: [] };
-    for (const c of ['h264', 'hevc'] as const) {
-      for (const e of hw[c]) if (await works(e)) out[c].push(e);
-      // software fallbacks, best first. Installers ship an LGPL ffmpeg, which has OpenH264 (Cisco, BSD) but not x264/x265 (GPL)
-      for (const sw of c === 'h264' ? ['libx264', 'libopenh264'] : ['libx265']) if (await works(sw)) {
-        out[c].push(sw);
-        break;
-      }
-    }
-    return out;
-  })();
-  return encoderCache;
-}
 
 const isSoftware = (enc: string) => enc === 'libx264' || enc === 'libx265' || enc === 'libopenh264';
 

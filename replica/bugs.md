@@ -49,3 +49,12 @@ Only reproduced bugs are listed. Severity: S1 data loss, security or core flow b
 
 - Very large imports (hundreds of files) at once: the job queue is bounded, but UI responsiveness hasn't been measured.
 - Projects with 1,000+ clips: timeline rendering isn't virtualised.
+
+## BUG-5 (S2): background removal, proxies, reverse and stabilise fail in the installers
+
+- **Found by:** the packaged-app smoke test in the release workflow, which runs the shipped LGPL ffmpeg.
+- **Steps:** install a release build, add a clip, then Video → Remove background (or reverse/stabilise a clip, or import 4K, which makes a proxy).
+- **Expected:** the working file is made.
+- **Actual:** nothing happens and the test times out. `electron/matte.ts` and `electron/media.ts` asked for `libx264` by name, and the LGPL ffmpeg in the installers doesn't include it (GPL). Local tests passed because they used the machine's ffmpeg, which does include x264.
+- **Fix:** `electron/encoders.ts` picks the working-file encoder from what actually works: x264, else OpenH264 (shipped), else a hardware H.264 encoder. OpenH264 and hardware encoders get a bitrate sized to the picture. Unit tests in `tests/encoders.test.ts`; the CI packaged test checks the real shipped ffmpeg.
+- **Status:** fixed, pending the next CI run for confirmation on the shipped ffmpeg.

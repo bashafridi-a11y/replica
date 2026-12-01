@@ -369,9 +369,9 @@ function registerIpc() {
     }
     throw new Error('The background removal model is missing from this build');
   });
-  handle('matte:begin', (projectId: string, asset: MediaAsset) => {
+  handle('matte:begin', async (projectId: string, asset: MediaAsset) => {
     const live = assets.get(asset.id)?.asset ?? asset;
-    const r = mattes.begin(live, path.join(store.cache(projectId), 'variants'));
+    const r = await mattes.begin(live, path.join(store.cache(projectId), 'variants'));
     mergeAsset(projectId, asset.id, (a) => ({ ...a, pendingVariants: [...new Set([...(a.pendingVariants ?? []), 'matte' as VariantKind])] }));
     return r;
   });

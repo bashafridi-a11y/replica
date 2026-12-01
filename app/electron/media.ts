@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { FILMSTRIP_TILE_W, MediaAsset, VariantKind, WAVEFORM_RATE } from '../shared/types';
 import { uid } from '../shared/timeline';
+import { workingVideoArgs } from './encoders';
 import { FFMPEG, FFPROBE, run } from './ffmpeg';
 
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif', '.tif', '.tiff', '.heic']);
@@ -87,11 +88,12 @@ export async function makeProxy(a: MediaAsset, cacheDir: string): Promise<string
   }
   const out = path.join(cacheDir, `${a.id}.proxy.mp4`);
   const tmp = `${out}.part.mp4`;
+  const pw = Math.min(1280, a.width || 1280);
+  const ph = Math.round((pw * (a.height || 720)) / (a.width || 1280));
   const r = await run(FFMPEG(), [
     '-hide_banner', '-y', '-loglevel', 'error', '-i', a.path,
-    '-vf', `scale='min(1280,iw)':-2`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
-    '-g', '15', // short GOP so scrubbing is snappy
-    '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', tmp,
+    '-vf', `scale='min(1280,iw)':-2`, ...(await workingVideoArgs('proxy', pw, ph, a.fps || 30)),
+    '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', tmp,
   ]);
   if (r.code !== 0) throw new Error(r.stderr);
   fs.renameSync(tmp, out);
@@ -195,7 +197,11 @@ const hasFilter = async (name: string) => {
   return new RegExp(`\\s${name}\\s`).test(await filterCache);
 };
 
-const VARIANT_VIDEO = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-g', '15', '-pix_fmt', 'yuv420p'];
+/** Encoder args for a derived clip at the source's size (capped at 4K wide, like the filters below). */
+const variantVideo = (a: MediaAsset) => {
+  const w = Math.min(3840, a.width || 1920);
+  return workingVideoArgs('variant', w, Math.round((w * (a.height || 1080)) / (a.width || 1920)), a.fps || 30);
+};
 
 async function ff(args: string[]) {
   const r = await run(FFMPEG(), ['-hide_banner', '-y', '-loglevel', 'error', '-nostdin', ...args]);
@@ -217,7 +223,7 @@ async function makeReversed(a: MediaAsset, dir: string): Promise<string> {
     const seg = path.join(tmp, `seg${String(i).padStart(5, '0')}.mp4`);
     const vf = ['reverse', ...(a.width > 3840 ? ['scale=3840:-2'] : [])].join(',');
     await ff(['-ss', (i * segSec).toFixed(3), '-t', segSec.toFixed(3), '-i', a.path, '-vf', vf,
-      ...(a.hasAudio ? ['-af', 'areverse', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : ['-an']), ...VARIANT_VIDEO, seg]);
+      ...(a.hasAudio ? ['-af', 'areverse', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : ['-an']), ...(await variantVideo(a)), seg]);
     parts.unshift(seg); // last segment first
   }
   const list = path.join(tmp, 'list.txt');
@@ -235,10 +241,10 @@ async function makeStabilized(a: MediaAsset, dir: string): Promise<string> {
     const trfEsc = trf.replace(/\\/g, '/').replace(/:/g, '\\:');
     await ff(['-i', a.path, '-vf', `vidstabdetect=shakiness=6:accuracy=12:result='${trfEsc}'`, '-f', 'null', '-']);
     const scale = a.width > 3840 ? ',scale=3840:-2' : '';
-    await ff(['-i', a.path, '-vf', `vidstabtransform=input='${trfEsc}':smoothing=18:zoom=4:interpol=bicubic${scale}`, ...audio, ...VARIANT_VIDEO, '-movflags', '+faststart', out]);
+    await ff(['-i', a.path, '-vf', `vidstabtransform=input='${trfEsc}':smoothing=18:zoom=4:interpol=bicubic${scale}`, ...audio, ...(await variantVideo(a)), '-movflags', '+faststart', out]);
     fs.rmSync(trf, { force: true });
   } else {
-    await ff(['-i', a.path, '-vf', `deshake${a.width > 3840 ? ',scale=3840:-2' : ''}`, ...audio, ...VARIANT_VIDEO, '-movflags', '+faststart', out]);
+    await ff(['-i', a.path, '-vf', `deshake${a.width > 3840 ? ',scale=3840:-2' : ''}`, ...audio, ...(await variantVideo(a)), '-movflags', '+faststart', out]);
   }
   return out;
 }
