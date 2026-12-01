@@ -45,7 +45,7 @@ cd "ffmpeg-$FFMPEG_VER"
 # (the Intel Mac build picked up Homebrew's libxcb, so ffprobe wouldn't start on users' Macs). zlib is for PNG.
 EXTRA=(--disable-autodetect --enable-zlib)
 case "$OS" in
-  mac) EXTRA+=(--enable-videotoolbox --enable-audiotoolbox --enable-bzlib --enable-iconv) ;;
+  mac) EXTRA+=(--enable-videotoolbox --enable-audiotoolbox --enable-bzlib) ;; # no iconv: only for legacy subtitle charsets, and it needs extra link flags
   win) EXTRA+=(--enable-mediafoundation --enable-d3d11va --target-os=mingw32 --extra-ldflags=-static) ;;
   linux) ;; # no libva: it would make ffmpeg fail to start on desktops without it; OpenH264 encodes instead
 esac
