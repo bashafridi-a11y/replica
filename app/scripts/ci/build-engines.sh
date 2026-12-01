@@ -48,7 +48,7 @@ find pocketsphinx/build -name "pocketsphinx$EXE" -type f -perm -u+x -exec cp {} 
 cp -R pocketsphinx/model/en-us/* "$ROOT/resources/models/pocketsphinx/"
 
 # --- Whisper base model (quantised), shipped so good captions work offline with no download ---
-# Pin its SHA-256 in WHISPER_MODEL_SHA256 once known (printed below); until then it is checked for shape and size.
+# Checked for shape and size, and against WHISPER_MODEL_SHA256 (pinned in .github/workflows/release.yml).
 MODEL_DIR="$ROOT/resources/models/whisper"; mkdir -p "$MODEL_DIR"
 MODEL="$MODEL_DIR/ggml-base-q5_1.bin"
 if [ ! -s "$MODEL" ]; then

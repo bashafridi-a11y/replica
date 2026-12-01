@@ -13,6 +13,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # The Whisper model that ships in the installers (ggml-base-q5_1.bin, 59707625 bytes), pinned from the first
+  # CI download. A different file fails the build instead of shipping. Change it only on purpose.
+  WHISPER_MODEL_SHA256: 422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898
+
 jobs:
   build:
     strategy:

@@ -41,7 +41,7 @@ Date: 2026-11-30. Keepframe is a desktop app, so "deploy" means signed installer
 
 The installers include the quantised Whisper base model (`ggml-base-q5_1.bin`, about 57 MB, MIT). It's the default caption engine, needs no download, and handles 99 languages. The installers grow by that much. The basic engine (pocketsphinx) stays as a last resort; CI showed it's rough on synthetic speech.
 
-The build checks the model is a real ggml file of the expected size and prints its SHA-256 in the "Build ffmpeg…" step log (`whisper model: … sha256 …`). **Pin it:** add that value to the workflow as `WHISPER_MODEL_SHA256` (an env on the build-engines steps), so a changed upstream file fails the build instead of shipping.
+The build checks that the model is a real ggml file of the expected size, and that its SHA-256 matches the one pinned in the workflow (`WHISPER_MODEL_SHA256`, `422f1ae4…8898`, 59,707,625 bytes, taken from the first CI download on 2026-12-01). If the file on the model host ever changes, the build fails instead of shipping the new file.
 
 ## What runs in CI
 
