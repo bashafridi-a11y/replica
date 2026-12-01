@@ -129,7 +129,7 @@ The brief wants seamless cloud sync. Keepframe promised *no account, private by 
 - Text/image-to-video B-roll (cloud, expensive, uncanny risk; last)
 - Keepframe Sync + handoff (a backend product: see §2)
 
-**Recommended order:** long-to-short → beat-synced montage (casual + creators) → **mobile AI v1** → brand kit + variant builder → cloud AI (opt-in) → music/sharing → Sync.
+**Recommended order** (updated in §6): auto-edit v2 (pause-aware + review) → face-aware captions + custom vocabulary → long-to-short → library search → beat-synced montage → **mobile AI v1** → brand kit + variant builder → cloud AI (opt-in) → music/sharing → Sync.
 
 ---
 
@@ -163,6 +163,47 @@ Rules:
 3. **Cloud allowances in plain units** ("50 smart clips/month"), not abstract credits, with remaining usage always visible.
 
 ---
+
+## 6. Second brief: review-backed requirements, checked
+
+The second brief adds requirements it presents as coming from user reviews. **Our own review research (`replica/fixes.md`) didn't surface most of these.** Treat them as plausible, not proven, until a fresh review study (`/replica-entrepreneur`) confirms them. Each one is checked against the code below.
+
+| Requirement | Keepframe today | What's missing | Fix | Runs on | Priority |
+| --- | --- | --- | --- | --- | --- |
+| **Semantic footage search** ("find where I talk about pricing" across hours of clips) | ❌ (transcript search per project only) | Library-wide transcript index + meaning search | Transcribe every imported clip in the background (Whisper, on device); search words instantly; meaning search with a small on-device text-embedding model | Device | **High:** a podcaster differentiator, cheap once transcripts exist |
+| **Smart silence removal that keeps comedic/dramatic pauses** | ⚠️ Auto-edit trims every silence over 0.7 s, so **it can cut a beat after a punchline** | Pause awareness + review | (1) **Pacing presets:** Tight / Natural / Keep beats. (2) Protect pauses after `?`/`!`, before a sentence starting *so/and then/but*, and around laughter. (3) **Review list before applying:** every proposed cut as a row with play/keep, and a "kept on purpose" reason | Device | **Highest:** a flaw in a shipped feature |
+| **Laughter/emotion preserved** | ❌ Whisper's `[laughter]`/`(laughs)` tags are **thrown away** by the caption parser | Keep non-speech events | Keep them as timed events (not caption text); never cut inside or right after laughter; offer them as optional captions ("[laughs]") for accessibility | Device | High (with the row above) |
+| **Caption accuracy on fast speech, slang, accents** | ✅ Whisper base ships; larger models downloadable. ❌ No custom words | Vocabulary + easy fixing | **Custom vocabulary** (names, slang, brand terms) passed as Whisper's initial prompt; "fix once, fix everywhere" for repeated mis-hearings; a low-confidence word highlight to speed proofreading | Device | High |
+| **Captions never cover faces** | ⚠️ Safe zones avoid app buttons; **faces are not checked** | Face-aware placement | Keepframe already tracks faces (retouch). Move each caption line above/below the face box when they'd overlap, and warn in the safe-zone overlay | Device | **High:** cheap, built on existing tracking |
+| **One-click AI dubbing/translation with lip-sync** | ❌ (Whisper can transcribe 99 languages; no translation) | Translate → voice → lip-sync | Translated captions first (cheap: a text model). Dubbed voice needs voice synthesis (cloud); **lip-sync needs a video model (cloud, expensive, uncanny risk)**. Require consent for cloning someone's voice | Cloud | Phase 2: captions first, dubbing later |
+| **Voice isolation / echo removal that keeps emotion** | ⚠️ Denoise (classic DSP) only | Separation model + gentle control | An on-device speech-separation model with a **Mix slider** (blend some room back), never on by default at 100%; A/B toggle on the clip | Device | Medium–High |
+| **Text-based voice regeneration** (fix a misspoken word by typing) | ❌ | Voice cloning | Cloud voice model; **only the user's own voice, with a recorded consent step**; mark regenerated words on the timeline | Cloud | Phase 2 (trust and consent heavy) |
+| **Smart music auto-ducking** | ✅ Ducking exists | Speech-aware ducking | Duck from the transcript's speech ranges (already timed), with lead-in/out | Device | Low (mostly done) |
+| **Generative B-roll with continuity** (characters, clothes, lighting across shots) | ❌ | Generation + reference control | Cloud only. A "look" reference (character/style images) reused across generations; generations land as normal clips on the timeline | Cloud | Phase 2–3 |
+| **Multi-model flexibility in one workspace** | ❌ | Provider choice | Same panel, pick the provider per job, prices shown per job. Don't build until there's a first cloud feature | Cloud | Phase 3 |
+| **Background removal / in-scene object erasure** | ✅ Both, on device | Object *swap* | Swap = erase + generate (cloud) | Mixed | Phase 2 |
+| **Every AI result editable on a multi-track timeline** | ✅ Auto-edit, captions, eraser, retouch, reframe are all ordinary, undoable edits | — | Keep this as a hard rule for every new AI feature | — | ✅ |
+| **Brand kits** | ❌ | Fonts, colours, logos, caption style | Saved kit applied to captions, titles, templates and export end cards | Device | High (marketers) |
+| **No dual-credit traps / failed generations** | ✅ No credits exist yet | Policy | **A failed or unusable generation costs nothing:** automatic refund on failure, and a one-tap "this didn't work" refund for the first retry. Price shown before running | — | Launch policy |
+| **No aggressive watermarks** | ✅ None, ever | — | Keep the promise public | — | ✅ |
+| **Smooth 4K playback** | ✅ Proxies + preview quality setting | Mobile | Same approach on mobile | Device | With mobile |
+| **No hogging mobile storage on handoff** | ❌ (no sync yet) | Proxy-first sync | Phones get 720p proxies; originals stay where they were shot or on desktop; export fetches originals only when needed | Cloud (sync) | With Sync |
+
+### The five complaints, and Keepframe's concrete answer
+
+1. **Robotic audio cleanup that kills laughter and emotion:** voice isolation is a **slider, not a switch**, defaulting to about 70%. Laughter and breaths detected by Whisper are protected from gating. Every clip has a one-tap A/B "before/after".
+2. **AI cuts that ruin comedic timing:** pacing presets, protected beats (after questions, punchlines, laughter), and a **review list**: every proposed cut is listed with a play button and a keep checkbox before anything changes. One undo still reverts the lot.
+3. **Inconsistent generated B-roll:** don't ship generation until it can take reference images. Every generated shot is a normal clip, so it can be replaced, trimmed or graded to match.
+4. **AI interfaces that hide the timeline:** a hard rule, already followed. Every AI action produces visible, editable cuts, keyframes and clips. Express mode always has "Open in Studio".
+5. **Inaccurate captions and text over faces:** custom vocabulary, low-confidence highlighting, fix-everywhere, and **face-aware caption placement**, using the face tracking that already exists.
+
+### What this changes in the build order
+
+Two cheap fixes jump the queue, because they improve features users will touch first:
+1. **Auto-edit v2:** pacing presets, protected pauses and laughter, and a cut review list.
+2. **Face-aware caption placement + custom vocabulary.**
+
+Then, as before: long → short clips (now with **library-wide search** right after it), beat-synced montage, mobile AI, brand kit + variants, then opt-in cloud: translation, prompt-to-edit, and later dubbing, voice fixes and B-roll.
 
 ## What I'd do next (in this repo)
 
