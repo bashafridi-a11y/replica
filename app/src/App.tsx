@@ -32,7 +32,8 @@ export function App() {
   if (!ready) return null;
   return (
     <>
-      <div key={lang} style={{ display: 'contents' }}>
+      {/* `lang` re-renders everything below in the new language, without remounting (open dialogs stay open) */}
+      <div data-lang={lang} style={{ display: 'contents' }}>
         {project ? <Editor key={project.id} /> : <Home onOpen={openProject} />}
         <Toasts />
       </div>

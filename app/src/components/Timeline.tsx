@@ -27,7 +27,7 @@ import {
 import { DRAG_ASSET, DRAG_EFFECT, DRAG_TEXT, TEXT_PRESETS } from './LeftPanel';
 import { EFFECTS } from '../../shared/looks';
 import type { EffectType } from '../../shared/types';
-import { t } from '../lib/i18n';
+import { t, useLanguage } from '../lib/i18n';
 
 const PAD = 12; // left padding in px before time 0
 const RULER_H = 26;
@@ -468,6 +468,7 @@ const ClipView = memo(function ClipView(props: {
   onTrim: (e: React.PointerEvent, c: Clip, edge: 'start' | 'end') => void;
   onMenu: (e: React.MouseEvent) => void;
 }) {
+  useLanguage(); // re-render tooltips when the interface language changes
   const { clip, track, asset, pxPerMs } = props;
   const isAudio = track.kind === 'audio' || clip.audioOnly || asset?.kind === 'audio';
   const kind = clip.kind === 'text' ? 'text' : clip.kind === 'effect' ? 'effect' : isAudio ? 'audio' : 'video';
