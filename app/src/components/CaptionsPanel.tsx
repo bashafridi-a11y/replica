@@ -62,10 +62,10 @@ export function CaptionsPanel() {
     if (track?.clips.length && !window.confirm('Replace the existing captions?')) return;
     setBusy({ kind: 'transcribe', p: 0 });
     try {
-      const lines = await api.transcribe({ project, engine, language: current?.languages === 'en' ? 'en' : lang, includeMusic: music });
+      const { lines, events } = await api.transcribe({ project, engine, language: current?.languages === 'en' ? 'en' : lang, includeMusic: music });
       if (!lines.length) setError('No speech was found.');
       else {
-        A.setCaptionTrack(lines, style);
+        A.setCaptionTrack(lines, style, undefined, events);
         useStore.getState().toast(`Added ${lines.length} captions`, 'success');
       }
     } catch (e) {

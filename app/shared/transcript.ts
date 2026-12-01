@@ -129,7 +129,15 @@ export function rippleDeleteRange(project: Project, a: number, b: number): Proje
     return { ...t, clips };
   });
   p.markers = (p.markers ?? []).filter((m) => m < a || m >= b).map((m) => (m >= b ? m - (b - a) : m));
+  if (p.soundEvents?.length) p.soundEvents = shiftEvents(p.soundEvents, a, b);
   return finalize(p);
+}
+
+/** Sound events after removing [a, b): later ones move back, overlapping ones shrink, ones inside go. */
+export function shiftEvents<T extends { start: number; end: number }>(events: T[], a: number, b: number): T[] {
+  const d = b - a;
+  const at = (t: number) => (t <= a ? t : t >= b ? t - d : a);
+  return events.map((e) => ({ ...e, start: at(e.start), end: at(e.end) })).filter((e) => e.end - e.start >= 50);
 }
 
 /** Apply several cuts, latest first so earlier times stay valid. */

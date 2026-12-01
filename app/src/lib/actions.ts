@@ -1,7 +1,7 @@
 import { sourceTime } from '../../shared/anim';
 import { CAPTION_STYLES, captionStyle, lineToClip, parseSrt, presetLayout, rechunkCaptions, toSrt, wordsFor } from '../../shared/captions';
 import { finalize, newTrack } from '../../shared/timeline';
-import type { CaptionLine } from '../../shared/types';
+import type { CaptionLine, SoundEvent } from '../../shared/types';
 import { subjectCenter } from './segment';
 import { assetOf, setTransition as setTransitionOp, updateClip, visibleAt } from '../../shared/timeline';
 import type { Clip, EffectType, Keyframe, TransitionType, VariantKind } from '../../shared/types';
@@ -364,7 +364,8 @@ export async function importLut() {
 export const captionTrack = (p: Project) => p.tracks.find((t) => t.captions);
 
 /** Replace the caption track with these lines, all in one style. */
-export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: number) {
+/** Replace the caption track; `events` are the sounds heard with them (laughter), kept for auto-edit. */
+export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: number, events: SoundEvent[] = []) {
   const p = P();
   const preset = CAPTION_STYLES.find((s) => s.id === styleId) ?? CAPTION_STYLES[0];
   const lay = presetLayout(preset, p.canvas);
@@ -380,7 +381,7 @@ export function setCaptionTrack(lines: CaptionLine[], styleId: string, yFrac?: n
   S().commit((pp) => {
     const tracks = pp.tracks.filter((t) => !t.captions);
     const track = { ...newTrack('text'), captions: true, captionWords: preset.words, clips };
-    return finalize({ ...pp, tracks: [...tracks, track] });
+    return finalize({ ...pp, tracks: [...tracks, track], soundEvents: events });
   });
 }
 

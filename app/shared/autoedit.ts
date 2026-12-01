@@ -3,7 +3,7 @@
 // Pure: the UI generates captions first when there are none.
 import { setKeyframe } from './anim';
 import { assetOf, mainTrack } from './timeline';
-import { cutRanges, pauseRanges, rangesForWords, transcriptWords, type TWord } from './transcript';
+import { cutRanges, transcriptWords, type TWord } from './transcript';
 import type { Project } from './types';
 
 export interface AutoEditOptions {
@@ -11,15 +11,17 @@ export interface AutoEditOptions {
   retakes: boolean; // false starts and repeated phrases: keep the last take
   pauses: boolean; // silences longer than pauseMs
   zooms: boolean; // alternate a gentle zoom-in at each new sentence (jump-cut "punch-ins")
-  pauseMs?: number;
+  pacing?: Pacing;
+  pauseMs?: number; // overrides the pacing's threshold
   zoom?: number; // scale for punched-in sentences
 }
-export const DEFAULT_AUTO_EDIT: AutoEditOptions = { fillers: true, retakes: true, pauses: true, zooms: true, pauseMs: 700, zoom: 1.12 };
+export const DEFAULT_AUTO_EDIT: AutoEditOptions = { fillers: true, retakes: true, pauses: true, zooms: true, pacing: 'natural', zoom: 1.12 };
 
 export interface AutoEditReport {
   fillers: number; // words removed
   retakes: number; // words removed as repeats or abandoned takes
   pauses: number; // silences shortened
+  beats: number; // pauses kept on purpose (after a question, a punchline, laughter)
   zooms: number; // punch-ins added
   removedMs: number; // how much shorter the timeline got
   plannedMs: number; // total length of the cut ranges (equal to removedMs unless cuts fall past the end)
@@ -102,57 +104,166 @@ export function addPunchIns(p: Project, zoom: number, gapMs = 700, minMs = 1500)
   if (ss.length < 2) return { project: p, zooms: 0 };
   const q = structuredClone(p);
   const main = mainTrack(q);
-  let zooms = 0;
-  const level = (t: number) => {
+  const zoomed = new Set<number>(); // sentences that got a punch-in
+  const sentenceAt = (t: number) => {
     let idx = 0;
     for (let i = 0; i < ss.length; i++) if (ss[i][0].start <= t + 1) idx = i;
-    return idx % 2 === 1 ? zoom : 1;
+    return idx;
   };
+  const level = (t: number) => (sentenceAt(t) % 2 === 1 ? zoom : 1);
   for (const c of main.clips) {
     const a = assetOf(q, c);
     if (a?.kind !== 'video' || c.keyframes?.scale?.length) continue; // leave clips the user already animated
     const base = c.transform.scale;
     let kfs = setKeyframe(undefined, 0, base * level(c.startMs), 'hold');
+    if (level(c.startMs) !== 1) zoomed.add(sentenceAt(c.startMs));
     for (const s of ss) {
       const t = s[0].start - c.startMs;
       if (t <= 50 || t >= c.durationMs - 50) continue;
       const v = base * level(s[0].start);
       kfs = setKeyframe(kfs, t, v, 'hold');
-      if (v !== base) zooms++;
+      if (v !== base) zoomed.add(sentenceAt(s[0].start));
     }
     if (kfs.length > 1 || kfs[0].v !== base) c.keyframes = { ...(c.keyframes ?? {}), scale: kfs };
   }
-  return { project: q, zooms };
+  return { project: q, zooms: zoomed.size };
 }
 
-export function autoEdit(p: Project, opts: AutoEditOptions = DEFAULT_AUTO_EDIT): { project: Project; report: AutoEditReport } {
+export type Pacing = 'tight' | 'natural' | 'beats';
+/**
+ * How much room each pacing leaves. A silence longer than pauseMs is cut down to `air`. A beat (a pause after a
+ * question, an exclamation, a trailing "…", or around laughter) is the timing of a joke or a point: it is kept
+ * whole up to beatMs, and only trimmed down to beatMs when it is longer.
+ */
+export const PACING: Record<Pacing, { label: string; pauseMs: number; air: number; beatMs: number }> = {
+  tight: { label: 'Tight', pauseMs: 450, air: 240, beatMs: 600 },
+  natural: { label: 'Natural', pauseMs: 700, air: 300, beatMs: 1000 },
+  beats: { label: 'Keep beats', pauseMs: 1200, air: 500, beatMs: 1600 },
+};
+
+export type PlanKind = 'filler' | 'retake' | 'pause' | 'beat';
+export interface PlanItem {
+  id: string;
+  kind: PlanKind;
+  start: number; // timeline ms, what the item is about (for playing it)
+  end: number;
+  /** what will be removed; empty for a beat that is kept whole */
+  range: [number, number] | null;
+  cut: boolean; // false if the user chose to keep it, or for a beat kept whole
+  text: string; // the words, or the words either side of the pause
+  reason: string;
+  words?: string[]; // word ids (filler / retake)
+}
+export interface AutoEditPlan {
+  items: PlanItem[];
+  pacing: Pacing;
+  air: number;
+}
+
+const BEAT_END = /(\?|!|…|\.\.\.|—|-)["')\]]*$/;
+const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+/**
+ * Everything auto-edit would do, as a list the user can review. `keep` holds ids of items the user unticked:
+ * they stay listed, not cut, and the pauses around kept words are worked out with those words in place.
+ */
+export function planAutoEdit(p: Project, opts: AutoEditOptions = DEFAULT_AUTO_EDIT, keep: Set<string> = new Set()): AutoEditPlan {
   const words = transcriptWords(p);
   if (!words.length) throw new Error('Make captions first: auto-edit works from what is said.');
-  const beforeMs = Math.max(...p.tracks.flatMap((t) => t.clips.map((c) => c.startMs + c.durationMs)), 0);
+  const pacing = opts.pacing ?? 'natural';
+  const pc = PACING[pacing];
+  const pauseMs = opts.pauseMs ?? pc.pauseMs;
+  const items: PlanItem[] = [];
+
+  // 1. words: fillers and retakes, grouped into runs of the same kind
   const fillerIds = new Set(opts.fillers ? words.filter((w) => STRICT_FILLER.test(norm(w.text))).map((w) => w.id) : []);
   const retakeIds = opts.retakes ? retakeWords(words) : new Set<string>();
-  const remove = new Set([...fillerIds, ...retakeIds]);
-  // two passes: cut the words, then trim the silences that are left, so every kept pause keeps its air
-  // (in one pass, a removed take inside a long silence swallowed the breathing room after it)
-  const wordRanges = rangesForWords(words, remove);
-  let project = wordRanges.length ? cutRanges(p, wordRanges) : p;
-  const pauses = opts.pauses ? pauseRanges(transcriptWords(project), opts.pauseMs ?? 700, 150) : [];
-  if (pauses.length) project = cutRanges(project, pauses);
+  const kindOf = (id: string): PlanKind | null => (retakeIds.has(id) ? 'retake' : fillerIds.has(id) ? 'filler' : null);
+  const removed = new Set<string>();
+  for (let i = 0; i < words.length; i++) {
+    const k = kindOf(words[i].id);
+    if (!k) continue;
+    let j = i;
+    while (j + 1 < words.length && kindOf(words[j + 1].id) === k) j++;
+    const run = words.slice(i, j + 1);
+    const id = `w:${run[0].id}`;
+    const cut = !keep.has(id);
+    if (cut) run.forEach((w) => removed.add(w.id));
+    items.push({
+      id, kind: k, start: run[0].start, end: run[run.length - 1].end, range: [Math.round(run[0].start), Math.round(run[run.length - 1].end)], cut,
+      text: run.map((w) => w.text).join(' '), words: run.map((w) => w.id),
+      reason: k === 'filler' ? 'Filler sound' : run.length > 2 ? 'Earlier take: you said it again after' : 'Repeated word',
+    });
+    i = j;
+  }
+
+  // 2. the silences between the words that stay; removed words count as silence
+  const kept = words.filter((w) => !removed.has(w.id));
+  // a cut word run takes the short silence after it up to the next kept word (no slivers of video between cuts);
+  // after a long silence it leaves a breath. A run at the very start also opens the video on speech.
+  for (const it of items) {
+    if (!it.cut || !it.range) continue;
+    const next = kept.find((w) => w.start >= it.end - 1);
+    it.range = [it.range[0], Math.round(next && (next.start - it.end < 1000 || it.end <= kept[0].start + 1) ? next.start : it.end + 120)];
+  }
+  const laughs = p.soundEvents?.filter((e) => e.kind === 'laugh') ?? [];
+  for (let i = 0; i + 1 < kept.length; i++) {
+    const a = kept[i];
+    const b = kept[i + 1];
+    const inside = items.filter((it) => it.cut && it.range && it.start >= a.end - 1 && it.end <= b.start + 1);
+    const silence = b.start - a.end - inside.reduce((sum, it) => sum + (it.range![1] - it.range![0]), 0);
+    if (!opts.pauses || silence <= pauseMs) continue;
+    const laugh = laughs.some((e) => e.start < b.start + 200 && e.end > a.end - 200);
+    const why = laugh ? 'laughter' : /\?["')\]]*$/.test(a.text) ? 'after a question' : /(…|\.\.\.)["')\]]*$/.test(a.text) ? 'after a trailing pause' : BEAT_END.test(a.text) ? 'after an exclamation' : null;
+    const around = `“${a.text} … ${b.text}”`;
+    const room = why ? pc.beatMs : pc.air;
+    if (why && silence <= pc.beatMs) {
+      items.push({ id: `b:${a.id}`, kind: 'beat', start: a.end, end: b.start, range: null, cut: false, text: around, reason: `Kept ${secs(silence)} ${why}` });
+      continue;
+    }
+    const id = `p:${a.id}`;
+    const gap = b.start - a.end;
+    const range: [number, number] = [Math.round(a.end + room / 2), Math.round(b.start - room / 2)];
+    if (range[1] - range[0] < 20) continue;
+    // a cut pause swallows the removed words inside it
+    if (!keep.has(id)) inside.forEach((it) => (it.range = null));
+    items.push({
+      id, kind: 'pause', start: a.end, end: b.start, range, cut: !keep.has(id), text: around,
+      reason: why ? `${secs(gap)} silence ${why}: shortened, keeping a ${secs(room)} beat` : `${secs(gap)} silence, leaving ${secs(room)}`,
+    });
+  }
+  items.sort((x, y) => x.start - y.start);
+  return { items, pacing, air: pc.air };
+}
+
+/** Make the planned cuts (the ticked items) and the punch-ins. Pure; the caller commits it as one undo step. */
+export function applyAutoEdit(p: Project, plan: AutoEditPlan, opts: AutoEditOptions = DEFAULT_AUTO_EDIT): { project: Project; report: AutoEditReport } {
+  const beforeMs = Math.max(...p.tracks.flatMap((t) => t.clips.map((c) => c.startMs + c.durationMs)), 0);
+  const cuts = plan.items.filter((it) => it.cut && it.range);
+  const ranges = cuts.map((it) => it.range!);
+  let project = ranges.length ? cutRanges(p, ranges) : p;
   let zooms = 0;
-  // after trimming, a kept pause is ~300 ms of air: treat that as a sentence break (the basic engine has no punctuation)
-  if (opts.zooms) ({ project, zooms } = addPunchIns(project, opts.zoom ?? 1.12, opts.pauses ? 280 : 700));
+  // after trimming, a kept pause is about `air` long: treat that as a sentence break (the basic engine has no punctuation)
+  if (opts.zooms) ({ project, zooms } = addPunchIns(project, opts.zoom ?? 1.12, opts.pauses ? Math.min(280, plan.air - 30) : 700));
   const afterMs = Math.max(...project.tracks.flatMap((t) => t.clips.map((c) => c.startMs + c.durationMs)), 0);
+  const count = (k: PlanKind) => plan.items.filter((it) => it.kind === k && it.cut).reduce((n, it) => n + (it.words?.length ?? 1), 0);
   return {
     project,
     report: {
-      fillers: [...fillerIds].filter((id) => !retakeIds.has(id)).length,
-      retakes: retakeIds.size,
-      pauses: pauses.length,
+      fillers: count('filler'),
+      retakes: count('retake'),
+      pauses: count('pause'),
+      beats: plan.items.filter((it) => it.kind === 'beat').length,
       zooms,
       removedMs: Math.round(beforeMs - afterMs),
-      plannedMs: Math.round(mergedLength(wordRanges) + mergedLength(pauses)),
+      plannedMs: Math.round(mergedLength(ranges)),
       beforeMs,
       afterMs,
     },
   };
+}
+
+/** Plan and apply in one go, with every suggestion accepted. */
+export function autoEdit(p: Project, opts: AutoEditOptions = DEFAULT_AUTO_EDIT): { project: Project; report: AutoEditReport } {
+  return applyAutoEdit(p, planAutoEdit(p, opts), opts);
 }

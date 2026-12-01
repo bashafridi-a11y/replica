@@ -8,8 +8,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { buildAudio } from '../shared/audio';
-import { buildLines, parsePocketsphinx, parseWhisperJson, Word } from '../shared/captions';
-import type { CaptionEngineInfo, CaptionLine, Project } from '../shared/types';
+import { buildLines, parsePocketsphinx, parseWhisperJson, splitSoundEvents, Word } from '../shared/captions';
+import type { CaptionEngineInfo, Project, Transcript } from '../shared/types';
 import { FFMPEG, run } from './ffmpeg';
 
 const exe = (n: string) => (process.platform === 'win32' ? `${n}.exe` : n);
@@ -149,7 +149,7 @@ async function voiceWav(project: Project, includeMusic: boolean, dir: string): P
   return wav;
 }
 
-export async function transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean }, onProgress: (p: number) => void): Promise<CaptionLine[]> {
+export async function transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean }, onProgress: (p: number) => void): Promise<Transcript> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-asr-'));
   try {
     let words: Word[];
@@ -186,7 +186,8 @@ export async function transcribe(args: { project: Project; engine: string; langu
       words = parseWhisperJson(JSON.parse(fs.readFileSync(`${outBase}.json`, 'utf8')));
     }
     onProgress(1);
-    return buildLines(words);
+    const { words: spoken, events } = splitSoundEvents(words);
+    return { lines: buildLines(spoken), events };
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

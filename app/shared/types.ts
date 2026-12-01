@@ -232,6 +232,14 @@ export interface Project {
   tracks: Track[]; // index 0 is drawn at the bottom
   luts?: Lut[];
   markers?: number[]; // timeline ms
+  /** Non-speech sounds the recogniser heard (laughter), in timeline ms; moved by cuts like captions are. */
+  soundEvents?: SoundEvent[];
+}
+
+export interface SoundEvent {
+  start: number;
+  end: number;
+  kind: 'laugh';
 }
 
 export interface ProjectSummary {
@@ -315,7 +323,7 @@ export interface Api {
   clearCache(): Promise<void>;
   captionEngines(): Promise<CaptionEngineInfo[]>;
   downloadModel(id: string): Promise<void>;
-  transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean }): Promise<CaptionLine[]>;
+  transcribe(args: { project: Project; engine: string; language: string; includeMusic: boolean }): Promise<Transcript>;
   cancelTranscribe(): Promise<void>;
   pickSrt(): Promise<string | null>;
   saveText(defaultName: string, ext: string, text: string): Promise<string | null>;
@@ -373,6 +381,11 @@ export interface TemplateInfo {
   height: number;
   slots: { kind: 'video' | 'image'; durationMs: number; label: string; region?: { x: number; y: number; w: number; h: number } }[];
   project: Project; // media clips reference assets with ids "slot:0", "slot:1", …
+}
+
+export interface Transcript {
+  lines: CaptionLine[];
+  events: SoundEvent[];
 }
 
 export interface CaptionLine {

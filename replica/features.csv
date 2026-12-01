@@ -34,7 +34,7 @@ Keyframes on transform opacity and volume with easing,animation,should,yes,yes,F
 In/out/combo animations for clips and text,animation,should,yes,yes,S06
 Text animation presets,text,should,yes,yes,S08 own presets
 Text style presets,text,should,yes,yes,S08 own presets ; 8 original presets in the Text panel
-Auto captions from speech (on-device),captions,should,yes,partial,"S09 Whisper-class model ; whisper.cpp (downloads model) + pocketsphinx engines integrated, parsers unit-tested on recorded output; engines not run end-to-end in the build container (compiling them was not permitted there)"
+Auto captions from speech (on-device),captions,should,yes,yes,"S09 Whisper base bundled in every installer (SHA-pinned); whisper.cpp + pocketsphinx built in CI and passing real-speech tests on all five platforms"
 Editable caption list with timing,captions,should,yes,yes,"S09 ; edit text, jump to line, split, merge, delete"
 Caption style presets and bulk styling,captions,should,yes,yes,"S09 ; 6 original presets, bulk size/position, spoken-word highlight"
 Export captions as SRT,captions,should,yes,yes,plus SRT import

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { propAt } from '../shared/anim';
-import { addPunchIns, autoEdit, retakeWords, sentences } from '../shared/autoedit';
-import { buildLines, captionStyle, lineToClip } from '../shared/captions';
+import { addPunchIns, applyAutoEdit, autoEdit, planAutoEdit, retakeWords, sentences } from '../shared/autoedit';
+import { buildLines, captionStyle, lineToClip, parseWhisperJson, splitSoundEvents } from '../shared/captions';
 import { addAssets, clipFromAsset, finalize, mainTrack, newProject, newTrack, placeClips, projectDuration } from '../shared/timeline';
-import { transcriptWords } from '../shared/transcript';
+import { rippleDeleteRange, transcriptWords } from '../shared/transcript';
 import type { MediaAsset, Project } from '../shared/types';
 
 const vid = (id: string, ms: number): MediaAsset => ({ id, kind: 'video', path: `/m/${id}`, name: id, durationMs: ms, width: 1920, height: 1080, fps: 30, hasAudio: true, hasVideo: true, codec: 'h264', sizeBytes: 1, status: 'ok' });
@@ -108,5 +108,111 @@ describe('punch-ins without punctuation', () => {
     const plain = SCRIPT.map(([t, a, b]) => [t.replace(/[.,!?]/g, ''), a, b] as [string, number, number]);
     const { report } = autoEdit(talk(plain, 12000));
     expect(report.zooms).toBeGreaterThanOrEqual(1);
+  });
+});
+
+// A joke: set-up question, a beat, the punchline, the audience laughs, then the next line.
+const JOKE: [string, number, number][] = [
+  ['Want', 0, 250], ['to', 250, 350], ['know', 350, 600], ['the', 600, 700], ['secret?', 700, 1300],
+  ['Nothing.', 2250, 2900], // 950 ms beat after the question
+  ['Anyway', 4300, 4700], ['moving', 4700, 5000], ['on.', 5000, 5400], // 1.4 s of laughter before this
+  ['So', 7000, 7200], ['the', 7200, 7300], ['plan', 7300, 7700], ['is', 7700, 7900], ['simple.', 7900, 8500], // 1.6 s plain silence
+];
+const joke = () => ({ ...talk(JOKE, 9000), soundEvents: [{ start: 3000, end: 4200, kind: 'laugh' as const }] });
+const gapAfter = (p: Project, word: string) => {
+  const w = transcriptWords(p);
+  const i = w.findIndex((x) => x.text === word);
+  return w[i + 1].start - w[i].end;
+};
+
+describe('auto-edit pacing keeps comic timing', () => {
+  it('natural: keeps the beat after a question and room for laughter, trims plain silence', () => {
+    const p = joke();
+    const plan = planAutoEdit(p, { fillers: true, retakes: true, pauses: true, zooms: false, pacing: 'natural' });
+    const beat = plan.items.find((i) => i.kind === 'beat')!;
+    expect(beat.text).toContain('secret?');
+    expect(beat.reason).toMatch(/question/);
+    const laugh = plan.items.find((i) => i.kind === 'pause' && /laughter/.test(i.reason))!;
+    expect(laugh.text).toContain('Nothing.');
+    const q = applyAutoEdit(p, plan, { fillers: true, retakes: true, pauses: true, zooms: false }).project;
+    expect(gapAfter(q, 'secret?')).toBe(950); // untouched
+    expect(gapAfter(q, 'Nothing.')).toBe(1000); // 1.4 s laughter trimmed to a 1 s beat
+    expect(gapAfter(q, 'on.')).toBe(300); // plain silence trimmed to air
+    // the laughter moved with the cuts and still sits in the gap after the punchline
+    const w = transcriptWords(q);
+    const n = w.find((x) => x.text === 'Nothing.')!;
+    expect(q.soundEvents![0].start).toBeGreaterThanOrEqual(n.end - 1);
+    expect(q.soundEvents![0].end).toBeLessThanOrEqual(w.find((x) => x.text === 'Anyway')!.start + 1);
+  });
+
+  it('keep beats: leaves the laughter whole; tight: shortens even beats', () => {
+    const p = joke();
+    const beats = applyAutoEdit(p, planAutoEdit(p, { fillers: true, retakes: true, pauses: true, zooms: false, pacing: 'beats' }), { fillers: true, retakes: true, pauses: true, zooms: false }).project;
+    expect(gapAfter(beats, 'secret?')).toBe(950);
+    expect(gapAfter(beats, 'Nothing.')).toBe(1400);
+    expect(gapAfter(beats, 'on.')).toBe(500);
+    const tight = applyAutoEdit(p, planAutoEdit(p, { fillers: true, retakes: true, pauses: true, zooms: false, pacing: 'tight' }), { fillers: true, retakes: true, pauses: true, zooms: false }).project;
+    expect(gapAfter(tight, 'secret?')).toBe(600);
+    expect(gapAfter(tight, 'on.')).toBe(240);
+  });
+
+  it('an unticked cut is listed but not applied, and nothing else changes', () => {
+    const p = talk(SCRIPT, 12000);
+    const all = planAutoEdit(p);
+    const um = all.items.find((i) => i.kind === 'filler')!;
+    const plan = planAutoEdit(p, undefined, new Set([um.id]));
+    expect(plan.items.find((i) => i.id === um.id)!.cut).toBe(false);
+    const { project: q, report } = applyAutoEdit(p, plan);
+    expect(said(q)).toBe('so today I want to show you um the new editor. It is fast and free.');
+    expect(report.fillers).toBe(0);
+    // the other cuts are the same as before
+    expect(plan.items.filter((i) => i.cut).map((i) => i.id)).toEqual(all.items.filter((i) => i.cut && i.id !== um.id).map((i) => i.id));
+  });
+
+  it('a pause the user unticks stays whole', () => {
+    const p = joke();
+    const opts = { fillers: true, retakes: true, pauses: true, zooms: false };
+    const plain = planAutoEdit(p, opts).items.find((i) => i.kind === 'pause' && i.text.includes('on.'))!;
+    const q = applyAutoEdit(p, planAutoEdit(p, opts, new Set([plain.id])), opts).project;
+    expect(gapAfter(q, 'on.')).toBe(1600);
+  });
+});
+
+describe('laughter from the recogniser', () => {
+  it('becomes a sound event, not a caption word', () => {
+    const words = [
+      { text: 'Nothing.', start: 0, end: 600 },
+      { text: '[laughter]', start: 700, end: 1500 },
+      { text: '(laughs)', start: 1600, end: 2000 },
+      { text: '[MUSIC]', start: 2100, end: 2500 },
+      { text: 'Anyway', start: 2600, end: 3000 },
+    ];
+    const { words: spoken, events } = splitSoundEvents(words);
+    expect(spoken.map((w) => w.text)).toEqual(['Nothing.', 'Anyway']);
+    expect(events).toEqual([{ start: 700, end: 2000, kind: 'laugh' }]);
+  });
+
+  it("keeps Whisper's [LAUGHTER] tag (with its timing) and still drops control tokens", () => {
+    const json = { transcription: [{ offsets: { from: 0, to: 3000 }, text: ' Nothing. [LAUGHTER] Anyway', tokens: [
+      { text: '[_BEG_]', offsets: { from: 0, to: 0 } },
+      { text: ' Nothing.', offsets: { from: 0, to: 600 } },
+      { text: ' [LAUGHTER]', offsets: { from: 700, to: 2000 } },
+      { text: ' Anyway', offsets: { from: 2100, to: 2600 } },
+      { text: '[_TT_150]', offsets: { from: 3000, to: 3000 } },
+    ] }] };
+    const { words, events } = splitSoundEvents(parseWhisperJson(json));
+    expect(words.map((w) => w.text)).toEqual(['Nothing.', 'Anyway']);
+    expect(events).toEqual([{ start: 700, end: 2000, kind: 'laugh' }]);
+  });
+
+  it('moves and trims with ripple cuts', () => {
+    let p = talk([['a', 0, 500], ['b', 5000, 5500]], 8000);
+    p = { ...p, soundEvents: [{ start: 1000, end: 2000, kind: 'laugh' }, { start: 3000, end: 4000, kind: 'laugh' }, { start: 6000, end: 7000, kind: 'laugh' }] };
+    const q = rippleDeleteRange(p, 1500, 3500);
+    expect(q.soundEvents).toEqual([
+      { start: 1000, end: 1500, kind: 'laugh' },
+      { start: 1500, end: 2000, kind: 'laugh' },
+      { start: 4000, end: 5000, kind: 'laugh' },
+    ]);
   });
 });

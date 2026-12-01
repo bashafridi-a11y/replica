@@ -1,6 +1,6 @@
 // Captions: engine output parsing, line building, SRT, styles. Pure.
 import { baseClip, defaultTextStyle } from './timeline';
-import type { CaptionWord, Clip, TextStyle } from './types';
+import type { CaptionWord, Clip, SoundEvent, TextStyle } from './types';
 
 export interface Word {
   start: number; // timeline ms
@@ -18,12 +18,39 @@ export interface Line {
  * whisper.cpp `--output-json-full`: transcription[].tokens[] with offsets (ms).
  * Tokens that start with a space begin a new word; special tokens ([_BEG_], [_TT_123]…) are dropped.
  */
+const LAUGH = /^\s*[\[(*]\s*(laugh\w*|chuckl\w*|giggl\w*)\s*[\])*]\s*$/i;
+/** A transcript word that is a sound tag, not speech: "[laughter]", "(laughs)", "*chuckles*". */
+const SOUND_TAG = /^[\[(*][^\])*]*[\])*][.,!?]*$/;
+
+/**
+ * Take sound tags out of the words: laughter becomes a timed event (auto-edit keeps the room for it), and no tag
+ * ends up in the captions as if it were said.
+ */
+export function splitSoundEvents(words: Word[]): { words: Word[]; events: SoundEvent[] } {
+  const events: SoundEvent[] = [];
+  const kept: Word[] = [];
+  for (const w of words) {
+    const t = w.text.trim();
+    if (!SOUND_TAG.test(t)) {
+      kept.push(w);
+      continue;
+    }
+    if (LAUGH.test(t.replace(/[.,!?]+$/, ''))) {
+      const last = events[events.length - 1];
+      if (last && w.start - last.end < 300) last.end = Math.max(last.end, w.end);
+      else events.push({ start: w.start, end: Math.max(w.end, w.start + 300), kind: 'laugh' });
+    }
+  }
+  return { words: kept, events };
+}
+
 export function parseWhisperJson(json: unknown, offsetMs = 0): Word[] {
   const doc = json as { transcription?: { offsets: { from: number; to: number }; text: string; tokens?: { text: string; offsets: { from: number; to: number } }[] }[] };
   const words: Word[] = [];
   for (const seg of doc.transcription ?? []) {
     const spelled = seg.text.trim().split(/\s+/).filter(Boolean);
-    const toks = (seg.tokens ?? []).filter((t) => !/^\s*\[_?[A-Z_0-9]+_?\]\s*$/.test(t.text) && !/^\[_/.test(t.text.trim()));
+    // drop Whisper's control tokens ([_BEG_], [BLANK_AUDIO]…) but keep sound tags like [LAUGHTER]: splitSoundEvents uses them
+    const toks = (seg.tokens ?? []).filter((t) => (!/^\s*\[_?[A-Z_0-9]+_?\]\s*$/.test(t.text) || LAUGH.test(t.text)) && !/^\[_/.test(t.text.trim()));
     const local: Word[] = [];
     for (const t of toks) {
       const txt = t.text.replace(/\s+/g, ' ');

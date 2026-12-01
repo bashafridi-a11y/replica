@@ -1,0 +1,187 @@
+{
+ "transcription": [
+  {
+   "offsets": {
+    "from": 0,
+    "to": 1300
+   },
+   "text": " Want to know the secret?",
+   "tokens": [
+    {
+     "text": "[_BEG_]",
+     "offsets": {
+      "from": 0,
+      "to": 0
+     }
+    },
+    {
+     "text": " Want",
+     "offsets": {
+      "from": 0,
+      "to": 250
+     }
+    },
+    {
+     "text": " to",
+     "offsets": {
+      "from": 250,
+      "to": 350
+     }
+    },
+    {
+     "text": " know",
+     "offsets": {
+      "from": 350,
+      "to": 600
+     }
+    },
+    {
+     "text": " the",
+     "offsets": {
+      "from": 600,
+      "to": 700
+     }
+    },
+    {
+     "text": " secret",
+     "offsets": {
+      "from": 700,
+      "to": 1200
+     }
+    },
+    {
+     "text": "?",
+     "offsets": {
+      "from": 1200,
+      "to": 1300
+     }
+    }
+   ]
+  },
+  {
+   "offsets": {
+    "from": 2250,
+    "to": 4200
+   },
+   "text": " Nothing. [LAUGHTER]",
+   "tokens": [
+    {
+     "text": " Nothing",
+     "offsets": {
+      "from": 2250,
+      "to": 2800
+     }
+    },
+    {
+     "text": ".",
+     "offsets": {
+      "from": 2800,
+      "to": 2900
+     }
+    },
+    {
+     "text": " [LAUGHTER]",
+     "offsets": {
+      "from": 3000,
+      "to": 4200
+     }
+    }
+   ]
+  },
+  {
+   "offsets": {
+    "from": 4300,
+    "to": 5400
+   },
+   "text": " Anyway moving on.",
+   "tokens": [
+    {
+     "text": " Anyway",
+     "offsets": {
+      "from": 4300,
+      "to": 4700
+     }
+    },
+    {
+     "text": " moving",
+     "offsets": {
+      "from": 4700,
+      "to": 5000
+     }
+    },
+    {
+     "text": " on",
+     "offsets": {
+      "from": 5000,
+      "to": 5300
+     }
+    },
+    {
+     "text": ".",
+     "offsets": {
+      "from": 5300,
+      "to": 5400
+     }
+    }
+   ]
+  },
+  {
+   "offsets": {
+    "from": 7000,
+    "to": 8500
+   },
+   "text": " So the plan is simple.",
+   "tokens": [
+    {
+     "text": " So",
+     "offsets": {
+      "from": 7000,
+      "to": 7200
+     }
+    },
+    {
+     "text": " the",
+     "offsets": {
+      "from": 7200,
+      "to": 7300
+     }
+    },
+    {
+     "text": " plan",
+     "offsets": {
+      "from": 7300,
+      "to": 7700
+     }
+    },
+    {
+     "text": " is",
+     "offsets": {
+      "from": 7700,
+      "to": 7900
+     }
+    },
+    {
+     "text": " simple",
+     "offsets": {
+      "from": 7900,
+      "to": 8400
+     }
+    },
+    {
+     "text": ".",
+     "offsets": {
+      "from": 8400,
+      "to": 8500
+     }
+    },
+    {
+     "text": "[_TT_425]",
+     "offsets": {
+      "from": 8500,
+      "to": 8500
+     }
+    }
+   ]
+  }
+ ]
+}
