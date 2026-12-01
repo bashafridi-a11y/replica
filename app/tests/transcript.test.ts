@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildLines, captionStyle, lineToClip } from '../shared/captions';
 import { cutRanges, isFiller, pauseRanges, rangesForWords, rippleDeleteRange, transcriptWords } from '../shared/transcript';
-import { addAssets, baseClip, clipFromAsset, finalize, mainTrack, newProject, newTrack, placeClips, projectDuration } from '../shared/timeline';
+import { addAssets, baseClip, clipFromAsset, finalize, mainTrack, newProject, newTrack, placeClips, projectDuration, splitAt } from '../shared/timeline';
 import type { MediaAsset, Project } from '../shared/types';
 
 const vid = (id: string, ms: number): MediaAsset => ({ id, kind: 'video', path: `/m/${id}`, name: id, durationMs: ms, width: 1920, height: 1080, fps: 30, hasAudio: true, hasVideo: true, codec: 'h264', sizeBytes: 1, status: 'ok' });
@@ -66,5 +66,21 @@ describe('edit by transcript', () => {
     const p = talk();
     const q = rippleDeleteRange(p, 4900, 6600);
     expect(transcriptWords(q).map((x) => x.text).join(' ')).toBe('so um this is great.');
+  });
+});
+
+describe('cuts near a clip edge stay in sync', () => {
+  it('a cut ending within 50 ms of a main clip edge removes the same time from video and captions', () => {
+    let p = talk();
+    // split the video at 3000, then cut [2000, 2960): 40 ms short of that edge
+    p = splitAt(p, 3000, [mainTrack(p).clips[0].id]).project;
+    const q = rippleDeleteRange(p, 2000, 2960);
+    const removedMain = projectDuration(p) - projectDuration(q);
+    // video and captions shift by the same amount: the word after the cut still sits over the same source frame
+    const m = mainTrack(q).clips;
+    const word = transcriptWords(q).find((w) => w.text === 'and')!;
+    const c = m.find((x) => word.start >= x.startMs && word.start < x.startMs + x.durationMs)!;
+    expect(c.inMs + (word.start - c.startMs)).toBe(5000);
+    expect(removedMain).toBe(1000); // snapped to the edge at 3000
   });
 });

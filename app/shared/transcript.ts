@@ -2,7 +2,7 @@
 // rippleDeleteRange removes a time range from every track and closes the gap, keeping captions in sync.
 import { avgSpeed, shiftKeyframes } from './anim';
 import { wordsFor } from './captions';
-import { deleteClips, finalize, mainTrack, splitAt, uid } from './timeline';
+import { deleteClips, finalize, mainTrack, MIN_CLIP_MS, splitAt, uid } from './timeline';
 import type { Clip, Project, Track } from './types';
 
 export interface TWord {
@@ -106,6 +106,12 @@ function cutClip(c: Clip, a: number, b: number, captions: boolean): Clip[] {
 export function rippleDeleteRange(project: Project, a: number, b: number): Project {
   if (b - a < 20) return project;
   let p = project;
+  // A main clip can't be split within MIN_CLIP_MS/2 of its edge, so a cut ending there would remove less video than
+  // captions/music and drift them apart. Snap such cut ends onto the clip edge, for every track alike.
+  const edges = mainTrack(p).clips.flatMap((c) => [c.startMs, c.startMs + c.durationMs]);
+  const snapTo = (t: number) => edges.find((e) => Math.abs(e - t) < MIN_CLIP_MS / 2 + 1) ?? t;
+  [a, b] = [snapTo(a), snapTo(b)];
+  if (b - a < 20) return project;
   // main track (and anything linked to it) via split + delete, so transitions and links stay valid
   const main = mainTrack(p);
   if (!main.locked) {

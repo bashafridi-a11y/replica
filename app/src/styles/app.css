@@ -298,3 +298,9 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .transcript .word.filler { color: var(--warning); }
 .transcript .word.now { box-shadow: inset 0 -2px 0 var(--accent); }
 .transcript .word.sel { background: rgba(255, 90, 95, 0.25); text-decoration: line-through; color: var(--text-dim); }
+
+/* AI tab */
+.auto .panel-title { font-size: var(--text-md, 15px); font-weight: 700; color: var(--text); margin: 0 0 6px; }
+.auto .note { margin-bottom: 10px; line-height: 1.45; }
+.ae-report { list-style: none; padding: 10px 12px; margin: 12px 0 0; background: var(--surface-2, #1d2026); border-radius: 8px; color: var(--text-dim); font-size: var(--text-sm); line-height: 1.7; }
+.ae-report b { color: var(--text); }
