@@ -2,6 +2,7 @@
 // (preview and export) and by the main process (which frames to decode for export).
 
 import { audioSilencedBySpeed, visualAt, sourceTime } from './anim';
+import { hasFigure, hasRetouch, type Figure, type Retouch } from './retouch';
 import { activeWord } from './captions';
 import { assetOf, clipEnd } from './timeline';
 import type { BlendMode, Chroma, Clip, ColorAdjust, Effect, MediaAsset, Mask, Project, Track, Transition } from './types';
@@ -33,6 +34,7 @@ export interface LayerDesc {
   mask?: Mask;
   chroma?: Chroma;
   matte?: { file: string; ms: number }; // background removal: alpha from a matte video
+  look?: { face?: { file: string; ms: number }; pose?: { file: string; ms: number }; retouch?: Retouch; figure?: Figure }; // face retouch, body shape
   activeWord?: number; // captions with a highlight colour
 }
 
@@ -101,9 +103,15 @@ function layerFor(p: Project, track: Track, c: Clip, t: number): LayerDesc | nul
   const { l, t: ct, r, b } = c.crop;
   // the matte is made from the original frames, so it can't follow a stabilised copy
   const matte = c.removeBg && a.variants?.matte && !c.stabilize && a.kind === 'video' ? { file: a.variants.matte, ms: sourceTime(c, local) } : undefined;
+  // face retouch and body shape read landmark tracks made from the original frames (like the matte)
+  const ms = a.kind === 'image' ? 0 : sourceTime(c, local);
+  const face = hasRetouch(c.retouch) && a.variants?.face && !c.stabilize ? { file: a.variants.face, ms } : undefined;
+  const pose = hasFigure(c.figure) && a.variants?.pose && !c.stabilize ? { file: a.variants.pose, ms } : undefined;
+  const look = face || pose ? { ...(face ? { face, retouch: c.retouch } : {}), ...(pose ? { pose, figure: c.figure } : {}) } : undefined;
   return {
     ...base,
     ...(matte ? { matte } : {}),
+    ...(look ? { look } : {}),
     kind: 'media',
     assetId: a.id,
     file: src.file,

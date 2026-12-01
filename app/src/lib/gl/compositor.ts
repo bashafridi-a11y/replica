@@ -1,5 +1,6 @@
 // WebGL2 compositor. The single renderer for both the preview and every exported frame.
 import type { FrameDesc, LayerDesc } from '../../../shared/frame';
+import { MAX_WARPS, retouchUniforms, trackAt, type LandmarkTrack } from '../../../shared/retouch';
 import { sourceKey } from '../../../shared/frame';
 import { FILTERS, parseCube } from '../../../shared/looks';
 import type { BlendMode, Project, TransitionType, EffectType } from '../../../shared/types';
@@ -17,6 +18,7 @@ const isRaw = (s: MediaSource): s is RawFrame => (s as RawFrame).data instanceof
 export interface Sources {
   media(l: LayerDesc): MediaSource | null;
   matte?(l: LayerDesc): MediaSource | null;
+  track?(file: string): LandmarkTrack | null; // landmark tracks for face retouch and body shape
 }
 export const matteKey = (l: LayerDesc) => `matte|${l.clipId}|${l.matte?.file}`;
 
@@ -267,6 +269,37 @@ export class Compositor {
   // ---------- drawing ----------
 
   /** Draw one layer into the bound framebuffer (GL blending must be set by the caller). */
+  /** Face retouch and body shape: warps, skin and teeth areas from the clip's landmark tracks at this moment. */
+  private setRetouch(u: (n: string) => WebGLUniformLocation | null, l: LayerDesc, sources: Sources) {
+    const gl = this.gl;
+    const look = l.kind === 'media' ? l.look : undefined;
+    const aspect = (l.srcW || 1) / (l.srcH || 1);
+    const face = look?.face && sources.track ? sources.track(look.face.file) : null;
+    const pose = look?.pose && sources.track ? sources.track(look.pose.file) : null;
+    const r = look
+      ? retouchUniforms(aspect, face && look.face ? trackAt(face, look.face.ms) : null, pose && look.pose ? trackAt(pose, look.pose.ms) : null, look.retouch, look.figure)
+      : null;
+    gl.uniform1f(u('uRtAspect'), aspect);
+    gl.uniform1i(u('uWarpN'), r ? r.warps.length : 0);
+    if (r && r.warps.length) {
+      const a = new Float32Array(MAX_WARPS * 4);
+      const b = new Float32Array(MAX_WARPS * 4);
+      r.warps.forEach((w, i) => {
+        a.set([w.x, w.y, w.r, w.s], i * 4);
+        b.set([w.dx, w.dy, w.mode, 0], i * 4);
+      });
+      gl.uniform4fv(u('uWarpA[0]'), a);
+      gl.uniform4fv(u('uWarpB[0]'), b);
+    }
+    gl.uniform2f(u('uLegs'), r?.legs ? r.legs.y : 2, r?.legs ? r.legs.stretch : 0);
+    const ell = (name: string, e: { x: number; y: number; rx: number; ry: number; angle: number; amount: number } | null) => {
+      gl.uniform4f(u(`${name}A`), e?.x ?? 0, e?.y ?? 0, e?.rx ?? 1, e?.ry ?? 1);
+      gl.uniform2f(u(`${name}B`), e?.angle ?? 0, e?.amount ?? 0);
+    };
+    ell('uSkin', r?.skin ?? null);
+    ell('uMouth', r?.mouth ?? null);
+  }
+
   private drawLayer(l: LayerDesc, project: Project, sources: Sources) {
     const gl = this.gl;
     let tex: Tex | null;
@@ -335,6 +368,7 @@ export class Compositor {
       gl.uniform3f(u('uKey'), r, g, b);
       gl.uniform3f(u('uChromaP'), l.chroma.similarity, l.chroma.smoothness, l.chroma.spill);
     }
+    this.setRetouch(u, l, sources);
     const matte = l.matte && sources.matte ? this.uploadMedia(l, sources.matte(l), matteKey(l)) : null;
     gl.uniform1i(u('uHasMatte'), matte ? 1 : 0);
     this.bindTex(2, matte ? matte.tex : this.blank, u('uMatte'));

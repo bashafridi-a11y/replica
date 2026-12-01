@@ -72,12 +72,45 @@ uniform vec3 uChromaP; // similarity, smoothness, spill
 uniform int uHasMatte;
 uniform sampler2D uMatte;
 // mask
+// face retouch and body shape (shared/retouch.ts computes these; q space = (u * aspect, v))
+uniform float uRtAspect;
+uniform int uWarpN;
+uniform vec4 uWarpA[6]; // centre.xy, radius, strength
+uniform vec4 uWarpB[6]; // direction.xy, mode (0 bulge, 1 push), unused
+uniform vec2 uLegs; // below y (source v) stretch the picture down by this factor
+uniform vec4 uSkinA; uniform vec2 uSkinB; // face ellipse (x, y, rx, ry) ; (angle, smoothing amount)
+uniform vec4 uMouthA; uniform vec2 uMouthB; // mouth ellipse ; (angle, whitening amount)
 uniform int uMaskShape; // 0 none, 1 linear, 2 mirror, 3 circle, 4 rect
 uniform vec4 uMaskA; // x, y, w, h (fractions of box)
 uniform vec4 uMaskB; // rotation(rad), feather, roundness, invert
 out vec4 outColor;
 ${COLOR_FNS}
 vec2 cbcr(vec3 c) { return vec2(-0.1146 * c.r - 0.3854 * c.g + 0.5 * c.b, 0.5 * c.r - 0.4542 * c.g - 0.0458 * c.b); }
+// same maths as warpSample() in shared/retouch.ts
+vec2 retouchWarp(vec2 suv) {
+  if (uWarpN == 0 && uLegs.y <= 0.0) return suv;
+  vec2 q = vec2(suv.x * uRtAspect, suv.y);
+  for (int i = 0; i < 6; i++) {
+    if (i >= uWarpN) break;
+    vec2 d = q - uWarpA[i].xy;
+    float r = uWarpA[i].z;
+    float l = length(d);
+    if (l >= r) continue;
+    float t = 1.0 - (l / r) * (l / r);
+    float k = t * t;
+    if (uWarpB[i].z < 0.5) q = uWarpA[i].xy + d * (1.0 - uWarpA[i].w * k);
+    else q -= uWarpB[i].xy * uWarpA[i].w * k;
+  }
+  if (uLegs.y > 0.0 && q.y > uLegs.x) q.y = uLegs.x + (q.y - uLegs.x) / (1.0 + uLegs.y);
+  return vec2(q.x / uRtAspect, q.y);
+}
+// 1 inside an ellipse (q space), fading to 0 at its edge
+float inEllipse(vec2 suv, vec4 e, float angle) {
+  vec2 q = vec2(suv.x * uRtAspect, suv.y) - e.xy;
+  float c = cos(-angle), s = sin(-angle);
+  q = vec2(q.x * c - q.y * s, q.x * s + q.y * c);
+  return 1.0 - smoothstep(0.75, 1.0, length(q / max(e.zw, vec2(1e-4))));
+}
 float maskAlpha() {
   if (uMaskShape == 0) return 1.0;
   vec2 q = (vUV - 0.5 - uMaskA.xy) * uBox;
@@ -101,7 +134,7 @@ void main() {
   vec2 uv = vUV;
   if (uFlip.x > 0.5) uv.x = 1.0 - uv.x;
   if (uFlip.y > 0.5) uv.y = 1.0 - uv.y;
-  vec2 suv = uCrop.xy + uv * uCrop.zw;
+  vec2 suv = retouchWarp(uCrop.xy + uv * uCrop.zw);
   vec4 tex = texture(uTex, suv);
   vec3 col = tex.a > 0.0 ? tex.rgb / tex.a : vec3(0.0); // work unpremultiplied
   float alpha = tex.a;
@@ -109,6 +142,34 @@ void main() {
     vec3 n = texture(uTex, suv + vec2(uTexel.x, 0.0)).rgb + texture(uTex, suv - vec2(uTexel.x, 0.0)).rgb
            + texture(uTex, suv + vec2(0.0, uTexel.y)).rgb + texture(uTex, suv - vec2(0.0, uTexel.y)).rgb;
     col = clamp(col + uSharpen * (col * 4.0 - n) * 0.6, 0.0, 1.0);
+  }
+  if (uSkinB.y > 0.0) {
+    // skin smoothing: an edge-preserving blur inside the face, only on skin-coloured pixels
+    float m = inEllipse(suv, uSkinA, uSkinB.x);
+    if (m > 0.0) {
+      vec2 st = vec2(uSkinA.z * 0.045 / uRtAspect, uSkinA.z * 0.045);
+      vec3 acc = col; float wsum = 1.0;
+      for (int i = 0; i < 12; i++) {
+        float a = float(i) * 0.5236;
+        vec2 o = vec2(cos(a), sin(a)) * st * (i < 6 ? 0.5 : 1.0);
+        vec3 c2 = texture(uTex, suv + o).rgb;
+        float w = exp(-dot(c2 - col, c2 - col) * 60.0);
+        acc += c2 * w; wsum += w;
+      }
+      vec2 cc = cbcr(col);
+      float skin = smoothstep(0.0, 0.03, cc.y) * (1.0 - smoothstep(0.02, 0.08, abs(cc.x + 0.06)));
+      col = mix(col, acc / wsum, clamp(uSkinB.y * m * skin * 1.2, 0.0, 1.0));
+    }
+  }
+  if (uMouthB.y > 0.0) {
+    // teeth whitening: bright, low-colour pixels in the mouth lose their yellow and lift a little
+    float m = inEllipse(suv, uMouthA, uMouthB.x);
+    if (m > 0.0) {
+      float l = luma(col);
+      vec2 cc = cbcr(col);
+      float teeth = smoothstep(0.35, 0.55, l) * (1.0 - smoothstep(0.06, 0.14, length(cc)));
+      col = mix(col, min(vec3(1.0), vec3(l * 1.08)), uMouthB.y * m * teeth * 0.85);
+    }
   }
   if (uHasChroma == 1) {
     float d = distance(cbcr(col), cbcr(uKey));

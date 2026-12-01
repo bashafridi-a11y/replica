@@ -1,5 +1,6 @@
 // Renders every frame with the same WebGL compositor as the preview and streams it to main.
 import { describeFrame, sourceKey } from '../../shared/frame';
+import { getTrack, loadTrack } from './landmarks';
 import type { ExportSettings, Project } from '../../shared/types';
 import { api } from './api';
 import { ensureFonts } from './fonts';
@@ -32,6 +33,8 @@ export async function runExport(
   try {
     comp.setSize(job.width, job.height, project.canvas.width);
     await comp.prepare(project);
+    // face retouch / body shape: every landmark track in the project, loaded before the first frame
+    await Promise.all(project.assets.flatMap((a) => [a.variants?.face, a.variants?.pose]).filter((f): f is string => !!f).map(loadTrack));
     const buf = new Uint8Array(job.width * job.height * 4);
     const t0 = performance.now();
     let next = api.exportFrame(job.jobId, 0);
@@ -40,7 +43,7 @@ export async function runExport(
       const layers = await next;
       if (n + 1 < job.frames) next = api.exportFrame(job.jobId, n + 1); // decode ahead while we render
       const desc = describeFrame(project, (n * 1000) / settings.fps);
-      comp.render(desc, project, { media: (l) => layers[sourceKey(l)] ?? null, matte: (l) => layers[matteKey(l)] ?? null }, false);
+      comp.render(desc, project, { media: (l) => layers[sourceKey(l)] ?? null, matte: (l) => layers[matteKey(l)] ?? null, track: (f) => getTrack(f) }, false);
       comp.readPixels(buf);
       await api.exportWrite(job.jobId, buf);
       if (n % 5 === 0) onProgress(n / job.frames, { encoder: job.encoder, fps: (n + 1) / ((performance.now() - t0) / 1000) });

@@ -8,7 +8,7 @@
 | whisper.cpp | MIT | separate executable `bin/whisper-cli` |
 | Whisper model weights | MIT (OpenAI), ggml conversion by the whisper.cpp project (MIT) | `models/whisper/ggml-base-q5_1.bin` ships with the app; other sizes download on first use from the whisper.cpp model repository |
 | pocketsphinx and its en-US model | BSD-2-Clause | separate executable `bin/pocketsphinx`, `models/pocketsphinx` |
-| MediaPipe Tasks Vision + selfie segmenter model | Apache-2.0 | background removal |
+| MediaPipe Tasks Vision + selfie segmenter, face landmarker and pose landmarker (lite) models | Apache-2.0 | background removal, face retouch, body shape |
 | React, Zustand, Immer | MIT | user interface |
 | Inter, Montserrat, Bebas Neue, Playfair Display, Permanent Marker, JetBrains Mono, Noto Sans (Arabic, Hebrew, Devanagari, Thai, JP, SC, KR) | SIL OFL 1.1 | bundled fonts |
 

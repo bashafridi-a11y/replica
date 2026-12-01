@@ -3,6 +3,7 @@
 // elements so speed, pitch, reverse and denoise variants all work the same way.
 
 import { propAt, speedAt, avgSpeed } from '../../shared/anim';
+import { getTrack } from './landmarks';
 import { audioSource, describeFrame, frameLayers, hasSound, LayerDesc, sourceKey } from '../../shared/frame';
 import { gainAt } from '../../shared/layout';
 import { assetOf, clipEnd } from '../../shared/timeline';
@@ -246,7 +247,7 @@ export class Engine {
     if (!playing && !this.needsDraw && this.last.project === p && this.last.t === t && this.last.w === size.w && this.last.h === size.h) return;
     this.needsDraw = false;
     this.last = { project: p, t, ...size };
-    this.gl.render(desc, p, { media: (l) => sources.get(sourceKey(l)) ?? null, matte: (l) => mattes.get(matteKey(l)) ?? null });
+    this.gl.render(desc, p, { media: (l) => sources.get(sourceKey(l)) ?? null, matte: (l) => mattes.get(matteKey(l)) ?? null, track: (f) => getTrack(f, () => this.invalidate()) });
     if (this.gl.pendingText) this.needsDraw = true;
     this.complete = complete && !playing && !this.gl.pendingText;
   }

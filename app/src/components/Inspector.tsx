@@ -6,6 +6,8 @@ import { AnimType, ASPECTS, BlendMode, Clip, ColorAdjust, KeyProp, Mask, Project
 import * as A from '../lib/actions';
 import { api } from '../lib/api';
 import { makeMatte } from '../lib/segment';
+import { trackClip } from '../lib/landmarks';
+import { hasFigure, hasRetouch, NO_FIGURE, NO_RETOUCH } from '../../shared/retouch';
 import { FONTS } from '../lib/fonts';
 import { ratioLabel, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -151,7 +153,7 @@ function ProjectSettings({ p }: { p: Project }) {
   );
 }
 
-type Tab = 'video' | 'color' | 'speed' | 'anim' | 'audio' | 'text';
+type Tab = 'video' | 'color' | 'look' | 'speed' | 'anim' | 'audio' | 'text';
 type Commit = (fn: (c: Clip) => void, coalesce?: string) => void;
 type Edit = (fn: (c: Clip, v: number) => void) => SetFn;
 
@@ -180,7 +182,7 @@ function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKi
     ? [['text', 'Text'], ['video', 'Transform'], ['anim', 'Animation']]
     : isAudio
       ? [['audio', 'Audio'], ['speed', 'Speed']]
-      : [['video', 'Video'], ['color', 'Color'], ...(isVideo ? ([['speed', 'Speed']] as [Tab, string][]) : []), ['anim', 'Animation'], ...(hasSound ? ([['audio', 'Audio']] as [Tab, string][]) : [])];
+      : [['video', 'Video'], ['color', 'Color'], ['look', 'Age & figure'], ...(isVideo ? ([['speed', 'Speed']] as [Tab, string][]) : []), ['anim', 'Animation'], ...(hasSound ? ([['audio', 'Audio']] as [Tab, string][]) : [])];
   const [tab, setTab] = useState<Tab>(tabs[0][0]);
 
   if (clip.kind === 'effect' && clip.effect) return <EffectInspector clip={clip} commit={commit} edit={edit} />;
@@ -220,6 +222,8 @@ function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKi
       )}
       {active === 'text' && clip.text && <TextSection text={clip.text} commit={commit} edit={edit} />}
       {active === 'text' && clip.text && <VoiceOverSection clipId={clip.id} />}
+
+      {active === 'look' && asset && <LookSection p={p} clip={clip} edit={edit} commit={commit} />}
 
       {active === 'video' && hasVisual && (
         <>
@@ -609,6 +613,68 @@ function VoiceOverSection({ clipId }: { clipId: string }) {
         </>
       )}
     </Section>
+  );
+}
+
+/** Age & figure: face retouch and body shape, from landmarks tracked once per clip. */
+function LookSection({ p, clip, edit, commit }: { p: Project; clip: Clip; edit: Edit; commit: Commit }) {
+  const asset = assetOf(p, clip)!;
+  const [job, setJob] = useState<{ kind: 'face' | 'pose'; p: number } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const cancelRef = useRef(false);
+  const track = async (kind: 'face' | 'pose') => {
+    setErr(null);
+    cancelRef.current = false;
+    setJob({ kind, p: 0 });
+    try {
+      useStore.getState().patchAsset(await trackClip(p.id, asset, kind, (x) => setJob({ kind, p: x }), () => cancelRef.current));
+    } catch (e) {
+      if ((e as Error).message !== 'cancelled') setErr(String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''));
+    } finally {
+      setJob(null);
+    }
+  };
+  const r = clip.retouch ?? NO_RETOUCH;
+  const f = clip.figure ?? NO_FIGURE;
+  const setR = (k: keyof typeof NO_RETOUCH) => edit((c, v) => { c.retouch = { ...(c.retouch ?? NO_RETOUCH), [k]: v }; });
+  const setF = (k: keyof typeof NO_FIGURE) => edit((c, v) => { c.figure = { ...(c.figure ?? NO_FIGURE), [k]: v }; });
+  const pct = { display: (v: number) => v * 100, parse: (v: number) => v / 100 };
+  const busy = (kind: 'face' | 'pose') =>
+    job?.kind === kind ? (
+      <>
+        <div className="progress"><div style={{ width: `${Math.round(job.p * 100)}%` }} /></div>
+        <div className="note">{kind === 'face' ? 'Finding the face' : 'Finding the body'} in every frame… {Math.round(job.p * 100)}%</div>
+        <button className="btn" onClick={() => (cancelRef.current = true)}>Cancel</button>
+      </>
+    ) : null;
+  return (
+    <>
+      <Section title="Face" onReset={asset.variants?.face ? () => commit((c) => { delete c.retouch; }) : undefined}>
+        {!asset.variants?.face ? (
+          busy('face') ?? <button className="btn primary" disabled={!!job} onClick={() => void track('face')} data-testid="track-face">Find the face (once per clip)</button>
+        ) : (
+          <>
+            <Field label="Smooth skin" value={r.smooth} min={0} max={100} {...pct} set={setR('smooth')} testId="rt-smooth" />
+            <Field label="Slim face" value={r.slimFace} min={0} max={100} {...pct} set={setR('slimFace')} testId="rt-slim" />
+            <Field label="Bigger eyes" value={r.eyes} min={0} max={100} {...pct} set={setR('eyes')} testId="rt-eyes" />
+            <Field label="Whiten teeth" value={r.whiten} min={0} max={100} {...pct} set={setR('whiten')} testId="rt-whiten" />
+          </>
+        )}
+      </Section>
+      <Section title="Body shape" onReset={asset.variants?.pose ? () => commit((c) => { delete c.figure; }) : undefined}>
+        {!asset.variants?.pose ? (
+          busy('pose') ?? <button className="btn primary" disabled={!!job} onClick={() => void track('pose')} data-testid="track-pose">Find the body (once per clip)</button>
+        ) : (
+          <>
+            <Field label="Slim waist" value={f.waist} min={0} max={100} {...pct} set={setF('waist')} testId="fg-waist" />
+            <Field label="Longer legs" value={f.legs} min={0} max={100} {...pct} set={setF('legs')} testId="fg-legs" />
+          </>
+        )}
+      </Section>
+      {clip.stabilize && (hasRetouch(clip.retouch) || hasFigure(clip.figure)) && <div className="insp-section note">Retouch and body shape are paused while Stabilize is on.</div>}
+      {err && <div className="insp-section"><div className="error-box">{err}</div></div>}
+      <div className="insp-section note">Runs on this computer. Gentle settings look natural; strong ones can bend the background near the person.</div>
+    </>
   );
 }
 

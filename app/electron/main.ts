@@ -11,6 +11,7 @@ import { ProjectStore } from './projects';
 import * as asr from './asr';
 import * as tts from './tts';
 import { MatteJobs } from './matte';
+import { TrackJobs } from './tracks';
 import { PACKAGE_EXT, packProject, unpackProject } from './pack';
 import { decodeMatrix } from './media';
 import { FFMPEG, run } from './ffmpeg';
@@ -31,6 +32,7 @@ const heavy = new Queue(1); // variants: reverse, stabilise, denoise
 let win: BrowserWindow | null = null;
 const exporter = new Exporter();
 const mattes = new MatteJobs();
+const tracks = new TrackJobs();
 const TEMPLATES_DIR = path.join(path.dirname(DATA), 'templates');
 const DIST = path.join(__dirname, '..', '..', 'dist');
 const RESOURCES = [path.join((process as NodeJS.Process & { resourcesPath?: string }).resourcesPath ?? '', 'models'), path.join(__dirname, '..', '..', 'resources', 'models')];
@@ -391,6 +393,23 @@ function registerIpc() {
     mattes.cancel(id);
     mergeAsset(projectId, assetId, (a) => ({ ...a, pendingVariants: (a.pendingVariants ?? []).filter((k) => k !== 'matte') }));
   });
+  // face retouch / body shape: landmark tracks
+  handle('vision:model', (name: 'face' | 'pose') => {
+    const file = name === 'face' ? 'face_landmarker.task' : 'pose_landmarker_lite.task';
+    for (const dir of RESOURCES) {
+      const f = path.join(dir, file);
+      if (fs.existsSync(f)) return new Uint8Array(fs.readFileSync(f));
+    }
+    throw new Error(`The ${name === 'face' ? 'face' : 'body'} tracking model is missing from this build`);
+  });
+  handle('track:begin', (asset: MediaAsset) => tracks.begin(assets.get(asset.id)?.asset ?? asset));
+  handle('track:frame', (id: string, n: number) => tracks.frame(id, n));
+  handle('track:save', (id: string, projectId: string, assetId: string, kind: 'face' | 'pose', json: string) => {
+    const file = tracks.save(id, path.join(store.cache(projectId), 'variants'), assetId, kind, json);
+    mergeAsset(projectId, assetId, (a) => ({ ...a, variants: { ...(a.variants ?? {}), [kind]: file } }));
+    return assets.get(assetId)!.asset;
+  });
+  handle('track:cancel', (id: string) => tracks.cancel(id));
   handle('frames:sample', async (asset: MediaAsset, times: number[], width: number) => {
     const w = Math.max(2, Math.round(width / 2) * 2);
     const h = Math.max(2, Math.round((w * asset.height) / asset.width / 2) * 2);

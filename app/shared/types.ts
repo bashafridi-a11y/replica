@@ -1,3 +1,4 @@
+import type { Figure, Retouch } from './retouch';
 // Canonical project schema. Persisted as JSON, versioned.
 
 export const PROJECT_VERSION = 2;
@@ -32,7 +33,7 @@ export interface MediaAsset {
   beats?: number[]; // source ms of detected beats
 }
 
-export type VariantKind = 'reversed' | 'stabilized' | 'denoised' | 'matte';
+export type VariantKind = 'reversed' | 'stabilized' | 'denoised' | 'matte' | 'face' | 'pose'; // face/pose: landmark tracks (JSON)
 
 export const WAVEFORM_RATE = 100;
 export const FILMSTRIP_TILE_W = 160;
@@ -112,6 +113,8 @@ export interface Clip {
   // phase 3
   caption?: { words: CaptionWord[] }; // a caption line: word timings relative to the clip start
   removeBg?: boolean; // uses the 'matte' variant as alpha
+  retouch?: Retouch; // face retouch, uses the 'face' landmark track
+  figure?: Figure; // body shape, uses the 'pose' landmark track
 }
 
 export interface CaptionWord {
@@ -316,6 +319,11 @@ export interface Api {
   ttsVoices(): Promise<{ id: string; name: string; lang: string }[]>;
   ttsSpeak(args: { projectId: string; text: string; voice: string; rate: number }): Promise<MediaAsset>;
   segmenterModel(): Promise<Uint8Array>;
+  visionModel(name: 'face' | 'pose'): Promise<Uint8Array>;
+  trackBegin(asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
+  trackFrame(jobId: string, n: number): Promise<FrameLayer | null>;
+  trackSave(jobId: string, projectId: string, assetId: string, kind: 'face' | 'pose', json: string): Promise<MediaAsset>;
+  trackCancel(jobId: string): Promise<void>;
   matteBegin(projectId: string, asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
   matteFrame(jobId: string, n: number): Promise<FrameLayer | null>;
   matteWrite(jobId: string, gray: Uint8Array): Promise<void>;
