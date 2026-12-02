@@ -37,15 +37,26 @@ jobs:
           repository: rhasspy/piper
           ref: ${{ env.PIPER_TAG }}
           path: piper-src
-      - name: onnxruntime headers and library (piper-phonemize downloads it but doesn't add its include folder on macOS)
+      # piper-phonemize downloads onnxruntime 1.14.1 for macOS, but those release files are gone (404). Use the
+      # library from the onnxruntime-node 1.20.1 npm package (Intel and Apple Silicon) and the headers of the same
+      # version from its source.
+      - name: onnxruntime 1.20.1 (library from npm, headers from source)
         run: |
           set -e
-          ORT=onnxruntime-osx-${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}-1.14.1
-          curl -sSL -o ort.tgz "https://github.com/microsoft/onnxruntime/releases/download/v1.14.1/$ORT.tgz"
-          tar xzf ort.tgz
-          echo "CPLUS_INCLUDE_PATH=$PWD/$ORT/include" >> "$GITHUB_ENV"
-          echo "LIBRARY_PATH=$PWD/$ORT/lib" >> "$GITHUB_ENV"
-          echo "ORT_LIB=$PWD/$ORT/lib" >> "$GITHUB_ENV"
+          V=1.20.1
+          npm pack "onnxruntime-node@$V" --silent
+          tar xzf "onnxruntime-node-$V.tgz"
+          mkdir -p ort/lib ort/include
+          cp "package/bin/napi-v3/darwin/${{ matrix.arch == 'x64' && 'x64' || 'arm64' }}/libonnxruntime.$V.dylib" ort/lib/
+          ln -sf "libonnxruntime.$V.dylib" ort/lib/libonnxruntime.dylib
+          curl -fsSL -o src.tgz "https://github.com/microsoft/onnxruntime/archive/refs/tags/v$V.tar.gz"
+          tar xzf src.tgz "onnxruntime-$V/include/onnxruntime/core/session"
+          cp onnxruntime-$V/include/onnxruntime/core/session/*.h ort/include/
+          ls ort/include ort/lib
+          file ort/lib/libonnxruntime.$V.dylib
+          echo "CPLUS_INCLUDE_PATH=$PWD/ort/include" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$PWD/ort/lib" >> "$GITHUB_ENV"
+          echo "ORT_LIB=$PWD/ort/lib" >> "$GITHUB_ENV"
       - name: Build
         working-directory: piper-src
         run: |
