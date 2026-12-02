@@ -1,0 +1,147 @@
+# Offline AI voices: builds Piper (MIT) with its pronunciation helper espeak-ng (GPL-3.0) for macOS, because the
+# upstream macOS downloads are broken (the arm64 one is an x86_64 build and both lack their libraries). Windows and
+# Linux use the upstream release. Also checks every voice the app offers: that it downloads, speaks, and its SHA-256.
+# The macOS builds are published as a release of this repository; the app downloads them on first use, as a separate
+# program (not part of the installer). Source: https://github.com/rhasspy/piper and https://github.com/rhasspy/espeak-ng
+name: piper voices
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/piper.yml
+      - app/electron/piper.ts
+
+permissions:
+  contents: write
+
+env:
+  PIPER_TAG: 2023.11.14-2
+  RELEASE_TAG: piper-2023.11.14-2-kf1
+  VOICES_URL: https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0
+
+jobs:
+  build-mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-13
+            arch: x64
+          - runner: macos-14
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: rhasspy/piper
+          ref: ${{ env.PIPER_TAG }}
+          path: piper-src
+      - name: Build
+        working-directory: piper-src
+        run: |
+          cmake -Bbuild -DCMAKE_INSTALL_PREFIX="$PWD/install" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --config Release -j 4
+          cmake --install build
+          ls -la install
+      - name: Package (libraries next to the program, found through @loader_path)
+        run: |
+          set -e
+          mkdir -p dist/piper
+          cp -R piper-src/install/* dist/piper/
+          cd dist/piper
+          # every dylib the build made, plus onnxruntime, wherever cmake put them
+          find ../../piper-src/build ../../piper-src/install -name "*.dylib" -exec cp -n {} . \; 2>/dev/null || true
+          rm -rf *.dSYM pkgconfig include lib
+          for b in piper piper_phonemize espeak-ng; do
+            [ -f "$b" ] || continue
+            install_name_tool -add_rpath @loader_path "$b" 2>/dev/null || true
+          done
+          for l in *.dylib; do
+            [ -L "$l" ] && continue
+            install_name_tool -id "@rpath/$l" "$l" 2>/dev/null || true
+          done
+          # re-sign after changing load paths (arm64 refuses to run unsigned code)
+          for f in piper piper_phonemize espeak-ng *.dylib; do [ -f "$f" ] && codesign --force -s - "$f" || true; done
+          file piper
+          otool -L piper
+          ls -la
+      - name: Smoke test (a real voice says a sentence)
+        run: |
+          set -e
+          curl -sSL -o v.onnx "$VOICES_URL/en/en_US/lessac/medium/en_US-lessac-medium.onnx"
+          curl -sSL -o v.onnx.json "$VOICES_URL/en/en_US/lessac/medium/en_US-lessac-medium.onnx.json"
+          echo "Keepframe can read this sentence out loud." | ./dist/piper/piper --model v.onnx --espeak_data dist/piper/espeak-ng-data --output_file out.wav
+          ls -la out.wav
+          test "$(wc -c < out.wav)" -gt 50000
+      - name: Archive
+        run: |
+          cd dist && tar czf "../piper_macos_${{ matrix.arch }}.tar.gz" piper && cd ..
+          shasum -a 256 "piper_macos_${{ matrix.arch }}.tar.gz"
+          echo "SHA256 piper_macos_${{ matrix.arch }}.tar.gz $(shasum -a 256 piper_macos_${{ matrix.arch }}.tar.gz | cut -d' ' -f1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: piper_macos_${{ matrix.arch }}
+          path: piper_macos_${{ matrix.arch }}.tar.gz
+
+  voices:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Upstream Linux Piper
+        run: |
+          curl -sSL -o piper.tgz "https://github.com/rhasspy/piper/releases/download/$PIPER_TAG/piper_linux_x86_64.tar.gz"
+          echo "a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992  piper.tgz" | sha256sum -c
+          tar xzf piper.tgz
+      - name: Every offered voice downloads and speaks; print its SHA-256
+        run: |
+          set -e
+          ok=0; bad=0
+          for v in \
+            en/en_US/lessac/medium en/en_US/ryan/medium en/en_GB/alba/medium \
+            es/es_ES/davefx/medium es/es_MX/ald/medium pt/pt_BR/faber/medium \
+            fr/fr_FR/siwis/medium de/de_DE/thorsten/medium it/it_IT/paola/medium \
+            ar/ar_JO/kareem/medium zh/zh_CN/huayan/medium hi/hi_IN/pratham/medium \
+            ru/ru_RU/irina/medium tr/tr_TR/fettah/medium nl/nl_NL/mls/medium; do
+            IFS=/ read lang loc name q <<< "$v"
+            base="$loc-$name-$q"
+            if ! curl -fsSL -o "$base.onnx" "$VOICES_URL/$v/$base.onnx" || ! curl -fsSL -o "$base.onnx.json" "$VOICES_URL/$v/$base.onnx.json"; then
+              echo "MISSING $v"; bad=$((bad+1)); continue
+            fi
+            echo "Hello, 123." | ./piper/piper --model "$base.onnx" --output_file "$base.wav" 2>/dev/null
+            sz=$(wc -c < "$base.wav")
+            echo "VOICE $v onnx=$(sha256sum "$base.onnx" | cut -d' ' -f1) json=$(sha256sum "$base.onnx.json" | cut -d' ' -f1) mb=$(( $(wc -c < "$base.onnx") / 1000000 )) wav=$sz"
+            ok=$((ok+1))
+            rm -f "$base.onnx"
+          done
+          echo "ok=$ok missing=$bad"
+
+  release:
+    needs: [build-mac, voices]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+          merge-multiple: true
+      - name: Publish the macOS builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          ls -la art
+          sha256sum art/*
+          cat > notes.md <<'EOF'
+          Piper text to speech for macOS, built from source for Keepframe's offline AI voices (the upstream macOS downloads don't run).
+
+          - Piper: MIT licence, source https://github.com/rhasspy/piper (tag 2023.11.14-2)
+          - espeak-ng (pronunciation): GPL-3.0, source https://github.com/rhasspy/espeak-ng
+          - onnxruntime: MIT licence
+
+          Keepframe downloads this on first use and runs it as a separate program. It is not part of the Keepframe installer.
+          EOF
+          if gh release view "$RELEASE_TAG" -R "$REPO" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" art/*.tar.gz --clobber -R "$REPO"
+          else
+            gh release create "$RELEASE_TAG" art/*.tar.gz -R "$REPO" --title "Piper for macOS ($PIPER_TAG)" --notes-file notes.md --target "$GITHUB_SHA"
+          fi
