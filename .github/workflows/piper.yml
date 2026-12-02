@@ -55,10 +55,22 @@ jobs:
           echo "CPLUS_INCLUDE_PATH=$PWD/ort/include" >> "$GITHUB_ENV"
           echo "LIBRARY_PATH=$PWD/ort/lib" >> "$GITHUB_ENV"
           echo "ORT_LIB=$PWD/ort/lib" >> "$GITHUB_ENV"
-      - name: Build
+      - uses: actions/checkout@v4
+        with:
+          repository: rhasspy/piper-phonemize
+          ref: 2023.11.14-4
+          path: pp-src
+      - name: Build piper-phonemize (with espeak-ng) against our onnxruntime
+        working-directory: pp-src
+        run: |
+          cmake -Bbuild -DONNXRUNTIME_DIR="$GITHUB_WORKSPACE/ort" -DCMAKE_INSTALL_PREFIX="$GITHUB_WORKSPACE/pp-install" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake --build build --config Release -j 4
+          cmake --install build
+          ls -la "$GITHUB_WORKSPACE/pp-install" "$GITHUB_WORKSPACE/pp-install/lib"
+      - name: Build Piper
         working-directory: piper-src
         run: |
-          cmake -Bbuild -DCMAKE_INSTALL_PREFIX="$PWD/install" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake -Bbuild -DPIPER_PHONEMIZE_DIR="$GITHUB_WORKSPACE/pp-install" -DCMAKE_INSTALL_PREFIX="$PWD/install" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
           cmake --build build --config Release -j 4
           cmake --install build
           ls -la install
@@ -67,9 +79,10 @@ jobs:
           set -e
           mkdir -p dist/piper
           cp -R piper-src/install/* dist/piper/
+          [ -d dist/piper/espeak-ng-data ] || cp -R pp-install/share/espeak-ng-data dist/piper/
           cd dist/piper
           # every dylib the build made, plus onnxruntime, wherever cmake put them
-          find ../../piper-src/build ../../piper-src/install "$ORT_LIB" -name "*.dylib" -exec cp -n {} . \; 2>/dev/null || true
+          find ../../piper-src/build ../../piper-src/install ../../pp-install "$ORT_LIB" -name "*.dylib" -exec cp -n {} . \; 2>/dev/null || true
           rm -rf *.dSYM pkgconfig include lib
           for b in piper piper_phonemize espeak-ng; do
             [ -f "$b" ] || continue
@@ -101,7 +114,8 @@ jobs:
         if: matrix.arch == 'x64'
         run: |
           tar czf piper-source-${{ env.PIPER_TAG }}.tar.gz --exclude='*.o' --exclude='*.a' --exclude='*.dylib' --exclude='CMakeFiles' \
-            piper-src/src piper-src/CMakeLists.txt piper-src/LICENSE.md piper-src/VERSION $(find piper-src/build -maxdepth 4 -type d -name '*_external' -path '*/src/*')
+            piper-src/src piper-src/CMakeLists.txt piper-src/LICENSE.md piper-src/VERSION pp-src/src pp-src/CMakeLists.txt pp-src/LICENSE.md \
+            $(find pp-src/build -maxdepth 4 -type d -name '*_external' -path '*/src/*')
           ls -la piper-source-*.tar.gz
       - uses: actions/upload-artifact@v4
         with:
