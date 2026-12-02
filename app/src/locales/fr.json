@@ -631,7 +631,6 @@
  "Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.": "Utilisez de la musique qui vous appartient ou dont vous avez la licence. MP3, WAV, M4A, FLAC, OGG.",
  "Use template": "Utiliser le modèle",
  "Use {title}": "Utiliser {title}",
- "Uses your computer's built-in voices.": "Utilise les voix intégrées de votre ordinateur.",
  "VHS": "VHS",
  "Vectorscope": "Vectorscope",
  "Versions": "Versions",
@@ -800,5 +799,12 @@
  "The first video you tick is angle 1 and gives the sound; you can change that later.": "La première vidéo cochée est l'angle 1 et fournit le son ; modifiable ensuite.",
  "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "Cochez les vidéos filmées au même moment. Elles sont alignées par le son : chacune doit l'avoir enregistré.",
  "no sound": "pas de son",
- "“{name}” has no sound, so it can’t be lined up by sound": "« {name} » n'a pas de son : impossible de l'aligner par le son"
+ "“{name}” has no sound, so it can’t be lined up by sound": "« {name} » n'a pas de son : impossible de l'aligner par le son",
+ "Download": "Télécharger",
+ "Natural voices (offline)": "Voix naturelles (hors ligne)",
+ "Natural voices aren't available for this kind of computer yet.": "Les voix naturelles ne sont pas encore disponibles pour ce type d'ordinateur.",
+ "Remove this voice": "Supprimer cette voix",
+ "Speaking…": "Lecture…",
+ "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "La première voix télécharge aussi le programme vocal (environ 25 Mo). Il fonctionne comme un programme séparé et inclut espeak-ng (GPL-3.0) pour la prononciation.",
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "Les voix ✦ naturelles fonctionnent hors ligne sur cet ordinateur ; les autres sont les voix intégrées du système."
 }

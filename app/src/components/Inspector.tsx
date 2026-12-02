@@ -693,13 +693,15 @@ function VoiceOverSection({ clipId }: { clipId: string }) {
   const [voice, setVoice] = useState('');
   const [rate, setRate] = useState(1);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
+  const [more, setMore] = useState(false);
+  const load = () => {
     voiceCache ??= api.ttsVoices().catch(() => []);
     void voiceCache.then((v) => {
       setVoices(v);
       setVoice((cur) => cur || (v.find((x) => /^en/i.test(x.lang)) ?? v[0])?.id || '');
     });
-  }, []);
+  };
+  useEffect(load, []);
   return (
     <Section title={t("Voice-over")}>
       {voices && voices.length === 0 ? (
@@ -718,12 +720,62 @@ function VoiceOverSection({ clipId }: { clipId: string }) {
             <span className="note">{rate.toFixed(2)}x</span>
           </div>
           <button className="btn" disabled={busy || !voices} onClick={async () => { setBusy(true); await A.makeVoiceOver(clipId, voice, rate); setBusy(false); }} data-testid="tts-make">
-            {busy ? 'Speaking…' : t("Read this text aloud")}
+            {busy ? t("Speaking…") : t("Read this text aloud")}
           </button>
-          <div className="note">{t("Uses your computer's built-in voices.")}</div>
+          <div className="note">{t("✦ natural voices run offline on this computer; the others are your computer's built-in voices.")}</div>
         </>
       )}
+      <button className="btn ghost" style={{ marginTop: 6 }} onClick={() => setMore(!more)} data-testid="natural-voices">{more ? '▾' : '▸'} {t("Natural voices (offline)")}</button>
+      {more && <NaturalVoices onChange={(id) => { voiceCache = null; load(); if (id) setVoice(`piper:${id}`); }} />}
     </Section>
+  );
+}
+
+/** Download natural offline voices (Piper). The voice program is downloaded once, with the first voice. */
+function NaturalVoices({ onChange }: { onChange: (readyId?: string) => void }) {
+  type St = Awaited<ReturnType<typeof api.piperStatus>>;
+  const [st, setSt] = useState<St | null>(null);
+  const [job, setJob] = useState<{ id: string; p: number } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const refresh = () => void api.piperStatus().then(setSt);
+  useEffect(refresh, []);
+  useEffect(() => api.onProgress((ch, p, info) => { if (ch === 'piper' && info) setJob({ id: info, p }); }), []);
+  if (!st) return <div className="note"><span className="spinner" /></div>;
+  if (!st.supported) return <div className="note">{t("Natural voices aren't available for this kind of computer yet.")}</div>;
+  const get = async (id: string) => {
+    setErr(null);
+    setJob({ id, p: 0 });
+    try {
+      await api.piperDownload(id);
+      onChange(id);
+    } catch (e) {
+      const m = String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+      if (m !== 'cancelled') setErr(m);
+    } finally {
+      setJob(null);
+      refresh();
+    }
+  };
+  return (
+    <div className="natural-voices" data-testid="natural-list">
+      {!st.program && <div className="note">{t("The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.")}</div>}
+      {st.voices.map((v) => (
+        <div key={v.id} className="nv-row">
+          <span className="nv-name">{v.name} <span className="note">{new Intl.DisplayNames([document.documentElement.lang || 'en'], { type: 'language' }).of(v.lang) ?? v.lang}</span></span>
+          {job?.id === v.id ? (
+            <>
+              <div className="progress" style={{ flex: 1 }}><div style={{ width: `${Math.round(job.p * 100)}%` }} /></div>
+              <button className="btn ghost" onClick={() => void api.piperCancel()} aria-label={t("Cancel")}>×</button>
+            </>
+          ) : v.ready ? (
+            <button className="btn ghost" title={t("Remove this voice")} onClick={async () => { await api.piperRemove(v.id); refresh(); onChange(); }} data-testid={`nv-remove-${v.id}`}>✓ 🗑</button>
+          ) : (
+            <button className="btn" disabled={!!job} onClick={() => void get(v.id)} data-testid={`nv-get-${v.id}`}>{t("Download")} · {v.mb} MB</button>
+          )}
+        </div>
+      ))}
+      {err && <div className="error-box">{err}</div>}
+    </div>
   );
 }
 

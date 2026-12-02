@@ -631,7 +631,6 @@
  "Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.": "Pakai musik milikmu atau yang kamu punya lisensinya. MP3, WAV, M4A, FLAC, OGG.",
  "Use template": "Pakai template",
  "Use {title}": "Pakai {title}",
- "Uses your computer's built-in voices.": "Memakai suara bawaan komputermu.",
  "VHS": "VHS",
  "Vectorscope": "Vectorscope",
  "Versions": "Versi",
@@ -800,5 +799,12 @@
  "The first video you tick is angle 1 and gives the sound; you can change that later.": "Video pertama yang dicentang menjadi sudut 1 dan sumber suara; bisa diubah nanti.",
  "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "Centang video yang direkam pada saat yang sama. Video diselaraskan lewat suaranya, jadi masing-masing harus merekam suara.",
  "no sound": "tanpa suara",
- "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” tidak bersuara, jadi tidak bisa diselaraskan lewat suara"
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” tidak bersuara, jadi tidak bisa diselaraskan lewat suara",
+ "Download": "Unduh",
+ "Natural voices (offline)": "Suara alami (offline)",
+ "Natural voices aren't available for this kind of computer yet.": "Suara alami belum tersedia untuk jenis komputer ini.",
+ "Remove this voice": "Hapus suara ini",
+ "Speaking…": "Berbicara…",
+ "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "Suara pertama juga mengunduh program suara (sekitar 25 MB). Program ini berjalan terpisah dan menyertakan espeak-ng (GPL-3.0) untuk pelafalan.",
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "Suara alami ✦ berjalan offline di komputer ini; yang lain adalah suara bawaan komputer Anda."
 }

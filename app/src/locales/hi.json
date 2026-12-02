@@ -631,7 +631,6 @@
  "Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.": "वही संगीत इस्तेमाल करें जो आपका है या जिसका लाइसेंस आपके पास है। MP3, WAV, M4A, FLAC, OGG.",
  "Use template": "टेम्पलेट इस्तेमाल करें",
  "Use {title}": "{title} इस्तेमाल करें",
- "Uses your computer's built-in voices.": "आपके कंप्यूटर की बिल्ट-इन आवाज़ें इस्तेमाल करता है।",
  "VHS": "VHS",
  "Vectorscope": "वेक्टरस्कोप",
  "Versions": "वर्शन",
@@ -800,5 +799,12 @@
  "The first video you tick is angle 1 and gives the sound; you can change that later.": "आप जो पहला वीडियो चुनेंगे वह कोण 1 होगा और उसी की आवाज़ होगी; बाद में बदल सकते हैं।",
  "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "एक ही समय फ़िल्माए गए वीडियो चुनें। ये आवाज़ से मिलाए जाते हैं, इसलिए हर एक में आवाज़ रिकॉर्ड होनी चाहिए।",
  "no sound": "आवाज़ नहीं",
- "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” में आवाज़ नहीं है, इसलिए आवाज़ से मिलाया नहीं जा सकता"
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” में आवाज़ नहीं है, इसलिए आवाज़ से मिलाया नहीं जा सकता",
+ "Download": "डाउनलोड",
+ "Natural voices (offline)": "प्राकृतिक आवाज़ें (ऑफ़लाइन)",
+ "Natural voices aren't available for this kind of computer yet.": "इस तरह के कंप्यूटर के लिए प्राकृतिक आवाज़ें अभी उपलब्ध नहीं हैं।",
+ "Remove this voice": "यह आवाज़ हटाएँ",
+ "Speaking…": "बोल रहा है…",
+ "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "पहली आवाज़ के साथ वॉइस प्रोग्राम (लगभग 25 MB) भी डाउनलोड होता है। यह अलग प्रोग्राम के रूप में चलता है और उच्चारण के लिए espeak-ng (GPL-3.0) शामिल करता है।",
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "✦ प्राकृतिक आवाज़ें इसी कंप्यूटर पर ऑफ़लाइन चलती हैं; बाकी आपके कंप्यूटर की अंतर्निहित आवाज़ें हैं।"
 }

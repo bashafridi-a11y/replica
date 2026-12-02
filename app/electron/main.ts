@@ -14,6 +14,7 @@ import { audioCodecOf, grabFrame, importOne, makeFilmstrip, makeProxy, makeVaria
 import { ProjectStore } from './projects';
 import * as asr from './asr';
 import * as tts from './tts';
+import * as piper from './piper';
 import { MatteJobs } from './matte';
 import { TrackJobs } from './tracks';
 import { makePlate } from './plate';
@@ -362,7 +363,16 @@ function registerIpc() {
     return r.filePath;
   });
 
-  handle('tts:voices', () => tts.voices());
+  // the computer's voices, then the natural (Piper) voices that are downloaded
+  handle('tts:voices', async () => {
+    const sys = await tts.voices().catch(() => []);
+    const nat = piper.piperStatus().voices.filter((v) => v.ready).map((v) => ({ id: `piper:${v.id}`, name: `✦ ${v.name}`, lang: v.lang }));
+    return [...nat, ...sys];
+  });
+  handle('piper:status', () => piper.piperStatus());
+  handle('piper:download', (id: string) => piper.downloadPiperVoice(id, (p) => progress('piper', p, id)));
+  handle('piper:cancel', () => piper.cancelPiper());
+  handle('piper:remove', (id: string) => piper.removePiperVoice(id));
   // a voice-over recorded in the app: kept with the project (not the cache), as AAC
   handle('rec:save', async (projectId: string, bytes: Uint8Array, name: string) => {
     const dir = path.join(DATA, projectId, 'recordings');
@@ -382,7 +392,8 @@ function registerIpc() {
   });
   handle('tts:speak', async (a: { projectId: string; text: string; voice: string; rate: number }) => {
     const out = path.join(store.cache(a.projectId), 'tts', `${uid('tts')}.wav`);
-    await tts.speak(a.text, a.voice, a.rate, out);
+    if (a.voice.startsWith('piper:')) await piper.piperSpeak(a.voice.slice(6), a.text, a.rate, out);
+    else await tts.speak(a.text, a.voice, a.rate, out);
     const meta = await probe(out);
     const words = a.text.trim().split(/\s+/).slice(0, 4).join(' ');
     const asset: MediaAsset = { ...meta, generated: 'voice', name: `Voice · ${words}${a.text.trim().split(/\s+/).length > 4 ? '…' : ''}`, id: uid('ast'), status: 'processing' };

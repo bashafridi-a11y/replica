@@ -631,7 +631,6 @@
  "Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.": "استخدم موسيقى تملكها أو لديك ترخيص لها. MP3 وWAV وM4A وFLAC وOGG.",
  "Use template": "استخدام القالب",
  "Use {title}": "استخدام {title}",
- "Uses your computer's built-in voices.": "يستخدم الأصوات المدمجة في حاسوبك.",
  "VHS": "VHS",
  "Vectorscope": "مقياس المتجهات",
  "Versions": "النسخ",
@@ -800,5 +799,12 @@
  "The first video you tick is angle 1 and gives the sound; you can change that later.": "أول فيديو تحدده هو الزاوية 1 ويُستخدم صوته؛ يمكنك تغيير ذلك لاحقاً.",
  "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "حدّد الفيديوهات المصوّرة في اللحظة نفسها. تُحاذى حسب صوتها، لذا يجب أن يكون كل منها قد سجّله.",
  "no sound": "بلا صوت",
- "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” بلا صوت، لذا لا يمكن محاذاته بالصوت"
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” بلا صوت، لذا لا يمكن محاذاته بالصوت",
+ "Download": "تنزيل",
+ "Natural voices (offline)": "أصوات طبيعية (دون اتصال)",
+ "Natural voices aren't available for this kind of computer yet.": "الأصوات الطبيعية غير متاحة لهذا النوع من الحواسيب بعد.",
+ "Remove this voice": "إزالة هذا الصوت",
+ "Speaking…": "جارٍ النطق…",
+ "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "يُنزَّل مع أول صوت برنامج الصوت أيضاً (نحو 25 ميغابايت). يعمل كبرنامج منفصل ويتضمن espeak-ng ‏(GPL-3.0) للنطق.",
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "الأصوات الطبيعية ✦ تعمل دون اتصال على هذا الحاسوب؛ والبقية أصوات حاسوبك المدمجة."
 }

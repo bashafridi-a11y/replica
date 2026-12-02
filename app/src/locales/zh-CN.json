@@ -631,7 +631,6 @@
  "Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.": "请使用你拥有或已获授权的音乐。MP3、WAV、M4A、FLAC、OGG。",
  "Use template": "使用模板",
  "Use {title}": "使用 {title}",
- "Uses your computer's built-in voices.": "使用电脑自带的语音。",
  "VHS": "VHS",
  "Vectorscope": "矢量示波器",
  "Versions": "版本",
@@ -800,5 +799,12 @@
  "The first video you tick is angle 1 and gives the sound; you can change that later.": "你勾选的第一个视频是机位 1 并提供声音；之后可以更改。",
  "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "勾选同一时刻拍摄的视频。它们按声音对齐，所以每个都需要录到声音。",
  "no sound": "无声音",
- "“{name}” has no sound, so it can’t be lined up by sound": "“{name}”没有声音，无法按声音对齐"
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}”没有声音，无法按声音对齐",
+ "Download": "下载",
+ "Natural voices (offline)": "自然语音（离线）",
+ "Natural voices aren't available for this kind of computer yet.": "此类电脑暂不支持自然语音。",
+ "Remove this voice": "移除此语音",
+ "Speaking…": "正在朗读…",
+ "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "首次下载语音时也会下载语音程序（约 25 MB）。它作为独立程序运行，包含用于发音的 espeak-ng（GPL-3.0）。",
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "✦ 自然语音在本机离线运行；其他是电脑自带的语音。"
 }

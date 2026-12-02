@@ -421,3 +421,9 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .angle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; }
 .angle-grid .btn { justify-content: flex-start; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-xs); }
 .mc-list { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; margin: 8px 0; }
+
+/* natural voices */
+.natural-voices { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.nv-row { display: flex; align-items: center; gap: 6px; }
+.nv-row .nv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
+.nv-row .btn { height: 24px; padding: 0 8px; font-size: var(--text-xs); }

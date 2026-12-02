@@ -631,7 +631,6 @@
  "Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.": "自分の音楽か、ライセンスのある音楽を使ってください。MP3、WAV、M4A、FLAC、OGG。",
  "Use template": "テンプレートを使う",
  "Use {title}": "{title} を使う",
- "Uses your computer's built-in voices.": "コンピューター内蔵の音声を使います。",
  "VHS": "VHS",
  "Vectorscope": "ベクトルスコープ",
  "Versions": "バージョン",
@@ -800,5 +799,12 @@
  "The first video you tick is angle 1 and gives the sound; you can change that later.": "最初にチェックした動画がアングル1で音声の元になります。後で変更できます。",
  "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "同じ瞬間に撮影した動画にチェックを入れてください。音声で揃えるので、それぞれ音声を録音している必要があります。",
  "no sound": "音声なし",
- "“{name}” has no sound, so it can’t be lined up by sound": "「{name}」には音声がないため、音声で揃えられません"
+ "“{name}” has no sound, so it can’t be lined up by sound": "「{name}」には音声がないため、音声で揃えられません",
+ "Download": "ダウンロード",
+ "Natural voices (offline)": "自然な音声（オフライン）",
+ "Natural voices aren't available for this kind of computer yet.": "この種類のコンピューターではまだ自然な音声を使えません。",
+ "Remove this voice": "この音声を削除",
+ "Speaking…": "読み上げ中…",
+ "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "最初の音声と一緒に音声プログラム（約25 MB）もダウンロードされます。別のプログラムとして動作し、発音用に espeak-ng（GPL-3.0）を含みます。",
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "✦ の自然な音声はこのコンピューター上でオフラインで動作します。その他はコンピューター内蔵の音声です。"
 }

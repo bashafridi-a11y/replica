@@ -394,6 +394,11 @@ export interface Api {
   saveText(defaultName: string, ext: string, text: string): Promise<string | null>;
   ttsVoices(): Promise<{ id: string; name: string; lang: string }[]>;
   ttsSpeak(args: { projectId: string; text: string; voice: string; rate: number }): Promise<MediaAsset>;
+  /** natural offline voices (Piper): what's offered and downloaded */
+  piperStatus(): Promise<{ supported: boolean; program: boolean; voices: { id: string; name: string; lang: string; mb: number; ready: boolean }[] }>;
+  piperDownload(id: string): Promise<void>;
+  piperCancel(): Promise<void>;
+  piperRemove(id: string): Promise<void>;
   segmenterModel(): Promise<Uint8Array>;
   visionModel(name: 'face' | 'pose'): Promise<Uint8Array>;
   trackBegin(asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;

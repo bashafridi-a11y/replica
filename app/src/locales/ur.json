@@ -631,7 +631,6 @@
  "Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.": "وہی موسیقی استعمال کریں جو آپ کی ہے یا جس کا لائسنس آپ کے پاس ہے۔ MP3، WAV، M4A، FLAC، OGG.",
  "Use template": "ٹیمپلیٹ استعمال کریں",
  "Use {title}": "{title} استعمال کریں",
- "Uses your computer's built-in voices.": "آپ کے کمپیوٹر کی بلٹ اِن آوازیں استعمال کرتا ہے۔",
  "VHS": "VHS",
  "Vectorscope": "ویکٹر اسکوپ",
  "Versions": "ورژن",
@@ -800,5 +799,12 @@
  "The first video you tick is angle 1 and gives the sound; you can change that later.": "آپ جو پہلی ویڈیو چنیں گے وہ زاویہ 1 ہوگی اور آواز اسی کی ہوگی؛ بعد میں بدل سکتے ہیں۔",
  "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "ایک ہی لمحے فلمائی گئی ویڈیوز چنیں۔ یہ آواز سے ملائی جاتی ہیں، اس لیے ہر ایک میں آواز ریکارڈ ہونی چاہیے۔",
  "no sound": "آواز نہیں",
- "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” میں آواز نہیں، اس لیے آواز سے ملایا نہیں جا سکتا"
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” میں آواز نہیں، اس لیے آواز سے ملایا نہیں جا سکتا",
+ "Download": "ڈاؤن لوڈ",
+ "Natural voices (offline)": "قدرتی آوازیں (آف لائن)",
+ "Natural voices aren't available for this kind of computer yet.": "اس طرح کے کمپیوٹر کے لیے قدرتی آوازیں ابھی دستیاب نہیں۔",
+ "Remove this voice": "یہ آواز ہٹائیں",
+ "Speaking…": "بول رہا ہے…",
+ "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "پہلی آواز کے ساتھ وائس پروگرام (تقریباً 25 MB) بھی ڈاؤن لوڈ ہوتا ہے۔ یہ الگ پروگرام کے طور پر چلتا ہے اور تلفظ کے لیے espeak-ng (GPL-3.0) شامل کرتا ہے۔",
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "✦ قدرتی آوازیں اسی کمپیوٹر پر آف لائن چلتی ہیں؛ باقی آپ کے کمپیوٹر کی اپنی آوازیں ہیں۔"
 }
