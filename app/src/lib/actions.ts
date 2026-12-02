@@ -35,6 +35,8 @@ import { sceneCuts } from '../../shared/scenes';
 import { allTracks, switchTimeline } from '../../shared/timelines';
 import { makeCompound } from '../../shared/compound';
 import { appendEdit, insertEdit, overwriteEdit, sourceClip } from '../../shared/threepoint';
+import { autoCurves } from '../../shared/grade';
+import { NEUTRAL } from '../../shared/looks';
 
 const S = () => useStore.getState();
 const P = () => S().project!;
@@ -660,4 +662,19 @@ export function sourceEdit(how: 'insert' | 'overwrite' | 'append') {
   const at = S().playheadMs;
   S().commit((p) => (how === 'insert' ? insertEdit(p, a, c, at) : how === 'overwrite' ? overwriteEdit(p, a, c, at) : appendEdit(p, a, c)), [c.id]);
   if (how !== 'overwrite') S().setPlayhead(how === 'insert' ? at + c.durationMs : projectDuration(P()));
+}
+
+/** Auto colour: levels and white balance from the clip's frame under the playhead (or its middle). One undo step. */
+export async function autoColour(clipId: string) {
+  const hit = findClip(P(), clipId);
+  const a = hit && assetOf(P(), hit.clip);
+  if (!hit || !a || (a.kind !== 'video' && a.kind !== 'image')) return S().toast(t('Select a video or photo'));
+  const c = hit.clip;
+  const local = S().playheadMs - c.startMs;
+  const at = local > 0 && local < c.durationMs ? local : c.durationMs / 2;
+  const [f] = await api.sampleFrames(a, [a.kind === 'image' ? 0 : sourceTime(c, at)], 320);
+  if (!f) return S().toast(t("Couldn't read the picture"), 'error');
+  const curves = autoCurves(f.data);
+  S().commit((p) => updateClip(p, clipId, (cc) => { cc.color = { ...(cc.color ?? NEUTRAL), curves }; }));
+  S().toast(t('Auto colour: levels and colour balance set in Curves. Undo puts it back.'), 'success');
 }

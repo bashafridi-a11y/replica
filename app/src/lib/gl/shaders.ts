@@ -57,6 +57,10 @@ uniform vec2 uBox; // box size in canvas px (for masks)
 uniform int uHasAdjust;
 uniform vec4 uAdjA, uAdjB; // user adjust
 uniform float uVignette, uSharpen;
+uniform int uHasWheels;
+uniform vec3 uLift, uGamma, uGain; // colour wheels
+uniform int uHasCurves;
+uniform sampler2D uCurves; // 256x1: each channel through master then its own curve
 uniform int uHasFilter;
 uniform vec4 uFiltA, uFiltB;
 uniform vec4 uFiltX; // mono, fade, (unused), intensity
@@ -224,6 +228,12 @@ void main() {
     col = mix(col, texture(uLut, lc).rgb, uLutAmt);
   }
   if (uHasAdjust == 1) col = adjust(col, uAdjA, uAdjB);
+  // same maths as gradePixel() in shared/grade.ts
+  if (uHasWheels == 1) col = pow(clamp(col * uGain + uLift * (1.0 - col), 0.0, 1.0), 1.0 / uGamma);
+  if (uHasCurves == 1) {
+    vec3 cc = clamp(col, 0.0, 1.0) * (255.0 / 256.0) + 0.5 / 256.0;
+    col = vec3(texture(uCurves, vec2(cc.r, 0.5)).r, texture(uCurves, vec2(cc.g, 0.5)).g, texture(uCurves, vec2(cc.b, 0.5)).b);
+  }
   if (uVignette > 0.0) col *= 1.0 - uVignette * smoothstep(0.25, 0.75, distance(vUV, vec2(0.5)) * 1.1);
   if (uHasMatte == 1) alpha *= smoothstep(0.1, 0.9, texture(uMatte, suv).r);
   alpha *= maskAlpha() * uOpacity;

@@ -1,4 +1,5 @@
 // WebGL2 compositor. The single renderer for both the preview and every exported frame.
+import { curvesActive, curvesTexture, wheelsActive, wheelUniforms, type Curves } from '../../../shared/grade';
 import type { FrameDesc, LayerDesc } from '../../../shared/frame';
 import { MAX_ERASE } from '../../../shared/erase';
 import { MAX_WARPS, retouchUniforms, trackAt, type LandmarkTrack } from '../../../shared/retouch';
@@ -90,6 +91,32 @@ export class Compositor {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
   }
   private dummyLut: WebGLTexture;
+  private curveTexs = new Map<string, WebGLTexture>();
+  /** A curves texture, made once per distinct set of curves. */
+  private curvesTex(c: Curves): WebGLTexture {
+    const key = JSON.stringify(c);
+    let tex = this.curveTexs.get(key);
+    if (!tex) {
+      const gl = this.gl;
+      tex = gl.createTexture()!;
+      // on its own unit: binding on the active one would replace the picture already bound there
+      gl.activeTexture(gl.TEXTURE5);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, curvesTexture(c));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (this.curveTexs.size > 64) {
+        for (const t of this.curveTexs.values()) gl.deleteTexture(t);
+        this.curveTexs.clear();
+      }
+      this.curveTexs.set(key, tex);
+    }
+    return tex;
+  }
   private blank: WebGLTexture;
 
   private program(vs: string, fs: string): Prog {
@@ -394,6 +421,17 @@ export class Compositor {
       gl.uniform4f(u('uAdjA'), c.exposure, c.contrast, c.saturation, c.temperature);
       gl.uniform4f(u('uAdjB'), c.tint, c.highlights, c.shadows, 0);
     }
+    // curves and colour wheels
+    const wheels = c && wheelsActive(c.wheels) ? wheelUniforms(c.wheels!) : null;
+    gl.uniform1i(u('uHasWheels'), wheels ? 1 : 0);
+    if (wheels) {
+      gl.uniform3f(u('uLift'), ...wheels.lift);
+      gl.uniform3f(u('uGamma'), ...wheels.gamma);
+      gl.uniform3f(u('uGain'), ...wheels.gain);
+    }
+    const curves = c && curvesActive(c.curves) ? this.curvesTex(c.curves!) : null;
+    gl.uniform1i(u('uHasCurves'), curves ? 1 : 0);
+    this.bindTex(5, curves ?? this.blank, u('uCurves'));
     gl.uniform1f(u('uVignette'), c?.vignette ?? 0);
     gl.uniform1f(u('uSharpen'), c?.sharpen ?? 0);
     const look = l.filter && FILTERS.find((f) => f.id === l.filter!.id);
@@ -534,6 +572,24 @@ export class Compositor {
   }
 
   /** RGBA at (fx, fy) in 0..1 of the last frame, top-left origin. Used by tests and the colour picker. */
+  /** The last frame, top row first, scaled down to at most `maxW` pixels wide (for scopes). */
+  snapshot(maxW = 240): { data: Uint8Array; w: number; h: number } | null {
+    if (!this.w || !this.h) return null;
+    const gl = this.gl;
+    const full = new Uint8Array(this.w * this.h * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.acc[this.cur].fb);
+    gl.readPixels(0, 0, this.w, this.h, gl.RGBA, gl.UNSIGNED_BYTE, full);
+    const k = Math.max(1, Math.ceil(this.w / maxW));
+    const w = Math.floor(this.w / k);
+    const h = Math.floor(this.h / k);
+    const data = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const sy = this.h - 1 - y * k; // WebGL rows are bottom-up
+      for (let x = 0; x < w; x++) data.set(full.subarray((sy * this.w + x * k) * 4, (sy * this.w + x * k) * 4 + 4), (y * w + x) * 4);
+    }
+    return { data, w, h };
+  }
+
   pixelAt(fx: number, fy: number): [number, number, number, number] {
     const gl = this.gl;
     const px = new Uint8Array(4);

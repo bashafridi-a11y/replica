@@ -14,6 +14,7 @@ import { processClip } from '../lib/inpaint';
 import { FONTS } from '../lib/fonts';
 import { ratioLabel, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
+import { CurvesEditor, WheelsEditor } from './Grading';
 import { chapters, youtubeChapters } from '../../shared/chapters';
 import { IconDetach, IconFlipH, IconFlipV, IconRotate, IconTrash, IconUnlink } from './icons';
 import { SpeedCurve } from './SpeedCurve';
@@ -391,6 +392,13 @@ function TransitionSection({ p, clip, edit }: { p: Project; clip: Clip; edit: Ed
   );
 }
 
+/** Live grading while dragging (one undo step when the drag ends). */
+function grade(clipId: string, patch: Partial<ColorAdjust>) {
+  const s = useStore.getState();
+  if (!s.gestureBase) s.begin();
+  s.live((base) => updateClip(base, clipId, (cc) => { cc.color = { ...(cc.color ?? NEUTRAL), ...(findClip(useStore.getState().project!, clipId)?.clip.color ?? {}), ...patch }; }));
+}
+
 function ColorSection({ p, clip, commit, edit }: { p: Project; clip: Clip; commit: Commit; edit: Edit }) {
   const c = clip.color ?? NEUTRAL;
   const adj = (k: keyof ColorAdjust) => edit((cc, v) => { cc.color = { ...(cc.color ?? NEUTRAL), [k]: v }; });
@@ -417,6 +425,12 @@ function ColorSection({ p, clip, commit, edit }: { p: Project; clip: Clip; commi
         <Field label={t("Shadows")} value={c.shadows} min={-100} max={100} {...pct} set={adj('shadows')} />
         <Field label={t("Vignette")} value={c.vignette} min={0} max={100} {...pct} set={adj('vignette')} />
         <Field label={t("Sharpen")} value={c.sharpen} min={0} max={100} {...pct} set={adj('sharpen')} />
+      </Section>
+      <Section title={t("Curves")} onReset={() => commit((cc) => { if (cc.color) delete cc.color.curves; })} right={<button className="btn ghost" style={{ height: 22, fontSize: 11 }} onClick={() => void A.autoColour(clip.id)} data-testid="auto-colour">{t("Auto colour")}</button>}>
+        <CurvesEditor value={c.curves} onChange={(cv) => grade(clip.id, { curves: cv })} onDone={() => useStore.getState().end()} />
+      </Section>
+      <Section title={t("Colour wheels")} onReset={() => commit((cc) => { if (cc.color) delete cc.color.wheels; })}>
+        <WheelsEditor value={c.wheels} onChange={(w) => grade(clip.id, { wheels: w })} onDone={() => useStore.getState().end()} />
       </Section>
       <Section title={t("LUT")} right={<button className="btn ghost" style={{ height: 22, fontSize: 11 }} onClick={() => void A.importLut()}>{t("Import .cube")}</button>}>
         <div className="field wide">

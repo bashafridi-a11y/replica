@@ -152,10 +152,12 @@ textarea { resize: vertical; width: 100%; min-height: 64px; }
 .handles .h { position: absolute; width: 12px; height: 12px; background: #fff; border: 1.5px solid var(--accent); border-radius: 50%; pointer-events: auto; }
 .handles .rot { position: absolute; left: 50%; top: -30px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--accent); pointer-events: auto; cursor: grab; }
 .guide { position: absolute; background: var(--snap); pointer-events: none; }
-.transport { height: 40px; display: flex; align-items: center; justify-content: center; gap: 10px; border-top: 1px solid var(--border); position: relative; }
+.transport { height: 40px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; border-top: 1px solid var(--border); position: relative; padding: 0 10px; }
+.transport .timecode { justify-self: end; white-space: nowrap; }
 .timecode { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--text-dim); }
 .timecode b { color: var(--text); font-weight: 500; }
-.transport .right { position: absolute; right: 10px; display: flex; gap: 6px; }
+.transport .right { justify-self: end; display: flex; gap: 6px; min-width: 0; }
+.transport .right select { min-width: 0; max-width: 130px; text-overflow: ellipsis; }
 .play { width: 32px; height: 32px; border-radius: 50%; border: none; background: var(--text); color: var(--bg); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .play svg { width: 14px; height: 14px; }
 
@@ -375,3 +377,15 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .source-range { position: absolute; top: 6px; height: 6px; border-radius: 3px; background: var(--accent, #7ad); opacity: 0.5; pointer-events: none; }
 .source-row { display: flex; gap: 6px; flex-wrap: wrap; }
 .source-row .btn { flex: 1; min-width: 0; }
+.curves .seg button { min-width: 30px; }
+.curve-box { overflow: visible; display: block; background: var(--panel-2, #15171c); border: 1px solid var(--border, #2a2e36); border-radius: 6px; cursor: crosshair; touch-action: none; }
+.curve-box .grid { stroke: rgba(255,255,255,0.07); stroke-width: 0.004; }
+.curve-box .diag { stroke: rgba(255,255,255,0.15); stroke-width: 0.004; stroke-dasharray: 0.02 0.02; }
+.curve-box circle { cursor: grab; stroke: #000; stroke-width: 0.006; }
+.wheels { display: flex; justify-content: space-between; gap: 8px; }
+.wheel { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.wheel input[type='range'] { width: 100%; }
+.wheel-disc { position: relative; border-radius: 50%; cursor: crosshair; touch-action: none; background: radial-gradient(circle, rgba(128,128,128,1) 0%, rgba(128,128,128,0) 70%), conic-gradient(from 90deg, #ff4040, #ff40ff, #4040ff, #40ffff, #40ff40, #ffff40, #ff4040); }
+.wheel-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid #000; pointer-events: none; }
+.scope-overlay { position: absolute; left: 8px; bottom: 8px; width: 256px; height: 128px; background: #000; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; image-rendering: pixelated; z-index: 3; pointer-events: none; }
+.scope-overlay.vectorscope { width: 128px; height: 128px; border-radius: 50%; }

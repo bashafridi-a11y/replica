@@ -8,6 +8,7 @@ import { api } from '../lib/api';
 import { Engine } from '../lib/engine';
 import { timecode } from '../lib/format';
 import { useStore } from '../lib/store';
+import { scope, type ScopeKind } from '../../shared/scopes';
 import { coveredText, SAFE_ZONES, type SafeZone } from '../../shared/safezones';
 import { measureText } from '../lib/text';
 import { IconPause, IconPlay } from './icons';
@@ -50,6 +51,7 @@ export function Preview() {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [zone, setZone] = useState<SafeZone | null>(null);
+  const [scopeKind, setScopeKind] = useState<ScopeKind | ''>('');
   const engineRef = useRef<Engine>();
   const sizeRef = useRef({ w: 2, h: 2 });
   const [size, setSize] = useState({ w: 0, h: 0, left: 0, top: 0 });
@@ -248,12 +250,13 @@ export function Preview() {
       <div className={`stage ${picking ? 'picking' : ''}`} ref={stageRef} onPointerDown={onStageDown}>
         <canvas ref={canvasRef} style={{ width: size.w, height: size.h, position: 'absolute', left: size.left, top: size.top }} data-testid="preview-canvas" />
         {zone && <SafeZoneOverlay zone={zone} box={size} />}
+        {scopeKind && <ScopeOverlay kind={scopeKind} engine={engineRef} />}
         <Handles ds={ds} left={size.left} top={size.top} onMove={startMove} onScale={startScale} onRotate={startRotate} />
         <EraseOutlines ds={ds} left={size.left} top={size.top} />
         {guides.v && <div className="guide" style={{ left: size.left + size.w / 2, top: size.top, width: 1, height: size.h }} />}
         {guides.h && <div className="guide" style={{ top: size.top + size.h / 2, left: size.left, height: 1, width: size.w }} />}
       </div>
-      <Transport zone={zone} setZone={setZone} />
+      <Transport zone={zone} setZone={setZone} scopeKind={scopeKind} setScopeKind={setScopeKind} />
     </section>
   );
 }
@@ -345,7 +348,7 @@ function SafeZoneOverlay({ zone, box }: { zone: SafeZone; box: { w: number; h: n
   );
 }
 
-function Transport({ zone, setZone }: { zone: SafeZone | null; setZone: (z: SafeZone | null) => void }) {
+function Transport({ zone, setZone, scopeKind, setScopeKind }: { zone: SafeZone | null; setZone: (z: SafeZone | null) => void; scopeKind: ScopeKind | ''; setScopeKind: (k: ScopeKind | '') => void }) {
   const project = useStore((s) => s.project!);
   const covered = zone ? coveredText(project, zone) : [];
   const quality = useStore((s) => s.previewQuality);
@@ -363,6 +366,13 @@ function Transport({ zone, setZone }: { zone: SafeZone | null; setZone: (z: Safe
             {tn(covered.length, "{n} text is under {app}'s buttons", "{n} texts are under {app}'s buttons", { app: zone.name })}
           </span>
         )}
+        <select value={scopeKind} aria-label={t("Scopes")} title={t("Video scopes: brightness and colour of the picture")} onChange={(e) => setScopeKind(e.target.value as ScopeKind | '')} data-testid="scopes">
+          <option value="">{t("Scopes: off")}</option>
+          <option value="waveform">{t("Waveform")}</option>
+          <option value="parade">{t("RGB parade")}</option>
+          <option value="vectorscope">{t("Vectorscope")}</option>
+          <option value="histogram">{t("Histogram")}</option>
+        </select>
         <select
           value={zone?.id ?? ''}
           title={t("Show where TikTok, Reels or Shorts put their buttons and text over your video")}
@@ -392,4 +402,30 @@ function Transport({ zone, setZone }: { zone: SafeZone | null; setZone: (z: Safe
       </div>
     </div>
   );
+}
+
+/** A scope of the preview picture, updated a few times a second. */
+function ScopeOverlay({ kind, engine }: { kind: ScopeKind; engine: React.MutableRefObject<Engine | undefined> }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    let last = '';
+    const tick = () => {
+      const snap = engine.current?.gl.snapshot(240);
+      const cv = ref.current;
+      if (!snap || !cv) return;
+      // skip work when the picture hasn't changed
+      const sig = `${snap.data[0]},${snap.data[snap.data.length >> 1]},${snap.data[snap.data.length - 4]},${snap.data[(snap.data.length >> 2) & ~3]}`;
+      if (sig === last && cv.dataset.kind === kind) return;
+      last = sig;
+      const img = scope(kind, snap.data, snap.w, snap.h);
+      cv.width = img.w;
+      cv.height = img.h;
+      cv.dataset.kind = kind;
+      cv.getContext('2d')!.putImageData(new ImageData(img.data, img.w, img.h), 0, 0);
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [kind, engine]);
+  return <canvas ref={ref} className={`scope-overlay ${kind}`} data-testid="scope-canvas" />;
 }

@@ -40,11 +40,11 @@ Each row says how we'd build it:
 ### B. Colour (Pr Lumetri, FCP colour tools)
 | # | Feature | Has it | Plan |
 |---|---|---|---|
-| B1 | Curves (RGB, hue vs sat/hue/luma) | Pr, FCP | build |
-| B2 | Colour wheels (shadows, mids, highlights) | Pr, FCP | build |
+| B1 | Curves (RGB, hue vs sat/hue/luma) | Pr, FCP | **done** for master and RGB curves; hue curves still to build |
+| B2 | Colour wheels (shadows, mids, highlights) | Pr, FCP | **done** |
 | B3 | Qualifiers: change only one colour or one area (HSL key) | Pr, FCP | build |
-| B4 | Scopes: waveform, vectorscope, histogram, RGB parade | Pr, FCP | build |
-| B5 | Auto colour / auto balance | Pr, FCP, CC | build |
+| B4 | Scopes: waveform, vectorscope, histogram, RGB parade | Pr, FCP | **done** |
+| B5 | Auto colour / auto balance | Pr, FCP, CC | **done** (levels and white balance from the frame) |
 | B6 | Match colour between two shots | Pr | build |
 | B7 | HDR and log footage (camera log to Rec.709, HDR export) | Pr, FCP | build |
 

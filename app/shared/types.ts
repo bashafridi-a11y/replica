@@ -169,6 +169,8 @@ export interface ColorAdjust {
   shadows: number; // -1..1
   vignette: number; // 0..1
   sharpen: number; // 0..1
+  curves?: import('./grade').Curves;
+  wheels?: import('./grade').Wheels;
 }
 
 export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'add' | 'difference' | 'softLight';
