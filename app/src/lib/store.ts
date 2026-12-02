@@ -160,8 +160,9 @@ export const useStore = create<State>((set, get) => ({
       earlyAssets.set(a.id, a);
       return;
     }
-    // beats are detected in the renderer; keep them when main sends a newer asset
-    set({ project: { ...project, assets: project.assets.map((x) => (x.id === a.id ? { ...a, beats: a.beats ?? x.beats } : x)) }, dirty: dirty + 1 });
+    // beats and the library (bin, keywords, rating, speech index) live in the renderer: keep them when main sends a newer asset
+    const keep = (x: MediaAsset) => Object.fromEntries((['beats', 'bin', 'keywords', 'rating', 'speech'] as const).filter((k) => x[k] !== undefined && a[k] === undefined).map((k) => [k, x[k]]));
+    set({ project: { ...project, assets: project.assets.map((x) => (x.id === a.id ? { ...a, ...keep(x) } : x)) }, dirty: dirty + 1 });
   },
   setAssetsOffline: (ids) => {
     const { project, dirty } = get();

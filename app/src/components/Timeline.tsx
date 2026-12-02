@@ -29,6 +29,7 @@ import {
 import { DRAG_ASSET, DRAG_EFFECT, DRAG_TEXT, TEXT_PRESETS } from './LeftPanel';
 import { EFFECTS } from '../../shared/looks';
 import type { EffectType, Marker } from '../../shared/types';
+import { ask } from './Ask';
 import { t, useLanguage } from '../lib/i18n';
 
 const PAD = 12; // left padding in px before time 0
@@ -685,7 +686,7 @@ function TimelinePicker() {
       </select>
       <button className="icon-btn" title={t("New timeline")} onClick={() => go((p) => newTimeline(p, t('Timeline {n}', { n: list.length + 1 })))} data-testid="tl-new">＋</button>
       <button className="icon-btn" title={t("Duplicate this timeline")} onClick={() => go((p) => duplicateTimeline(p, t('{name} copy', { name: currentName(p) })))} data-testid="tl-duplicate">⧉</button>
-      <button className="icon-btn" title={t("Rename this timeline")} onClick={() => { const n = window.prompt(t('Timeline name'), currentName(project)); if (n?.trim()) go((p) => renameTimeline(p, currentId(p), n.trim())); }} data-testid="tl-rename">✎</button>
+      <button className="icon-btn" title={t("Rename this timeline")} onClick={() => void ask(t('Timeline name'), currentName(project)).then((n) => { if (n?.trim()) go((p) => renameTimeline(p, currentId(p), n.trim())); })} data-testid="tl-rename">✎</button>
       <button
         className="icon-btn"
         title={t("Delete this timeline")}

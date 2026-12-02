@@ -82,3 +82,13 @@ Only reproduced bugs are listed. Severity: S1 data loss, security or core flow b
 - **Fix:** the models folder is served to the app window. The app uses onnxruntime-web's plain WebAssembly build (`onnxruntime-web/wasm`), whose files are shipped.
 - **Tests:** `e2e/inpaint.spec.ts` runs the eraser with the native runtime switched off (`KEEPFRAME_NO_NATIVE_AI=1`) and the model outside the projects folder, as on an Intel Mac. With only the second fix it still fails, and with both it passes (60 frames in about 4 s with the test model). `e2e/translate.spec.ts` covers the same path for translation.
 - **Status:** fixed.
+
+## BUG-8 (S3): renaming a timeline does nothing
+
+- **Found by:** building the media library, which needs a text prompt for bin names.
+- **Steps:** in the timeline picker, press ✎ (Rename this timeline).
+- **Expected:** a box to type the new name.
+- **Actual:** nothing happens. The button used `window.prompt`, which Electron doesn't support (it returns nothing).
+- **Fix:** an in-app text prompt (`src/components/Ask.tsx`), used for timeline names, bin names and keywords.
+- **Tests:** `e2e/timelines.spec.ts` now renames a timeline; `e2e/library.spec.ts` names a bin and adds keywords through the prompt.
+- **Status:** fixed.

@@ -34,6 +34,21 @@ export interface MediaAsset {
   pendingVariants?: VariantKind[];
   beats?: number[]; // source ms of detected beats
   scenes?: number[]; // source ms of detected shot changes
+  // library
+  bin?: string; // id of the bin it's in (none: top level)
+  keywords?: string[];
+  rating?: number; // 1..5 stars (none: unrated)
+  speech?: SpeechLine[]; // what's said, for search (source ms)
+}
+
+export interface Bin {
+  id: string;
+  name: string;
+}
+export interface SpeechLine {
+  start: number;
+  end: number;
+  text: string;
 }
 
 export type VariantKind = 'reversed' | 'stabilized' | 'denoised' | 'smooth' | 'matte' | 'face' | 'pose' | 'plate'; // face/pose: landmark tracks (JSON); plate: empty-scene image for the eraser
@@ -239,6 +254,7 @@ export interface Project {
   updatedAt: string;
   canvas: Canvas;
   assets: MediaAsset[];
+  bins?: Bin[];
   tracks: Track[]; // index 0 is drawn at the bottom
   luts?: Lut[];
   markers?: Marker[];

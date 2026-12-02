@@ -83,6 +83,11 @@ test('compound clips and several timelines', async () => {
   await expect(page.getByTestId('tl-select').locator('option')).toHaveCount(4); // main, compound inside, new, copy
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('tl-select').locator('option')).toHaveCount(3);
+  // rename (an in-app prompt: Electron has no window.prompt)
+  await page.getByTestId('tl-rename').click();
+  await page.getByTestId('ask-input').fill('Director cut');
+  await page.getByTestId('ask-ok').click();
+  await expect.poll(async () => (await st(page)).timelineName).toBe('Director cut');
   expect(errors).toEqual([]);
   await app.close();
 });

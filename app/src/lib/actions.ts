@@ -28,6 +28,7 @@ import {
 } from '../../shared/timeline';
 import type { MediaAsset, Project, TextStyle } from '../../shared/types';
 import { api } from './api';
+import { soloProject, speechFromLines } from '../../shared/library';
 import { useStore } from './store';
 import { t, tk, tn } from './i18n';
 import { onsets } from '../../shared/beats';
@@ -699,4 +700,34 @@ export async function matchColour(clipId: string, refId: string) {
   const curves = matchCurves(mine, ref);
   S().commit((p) => updateClip(p, clipId, (cc) => { cc.color = { ...(cc.color ?? NEUTRAL), curves }; }));
   S().toast(t('Colour matched: the change is in Curves. Undo puts it back.'), 'success');
+}
+
+// ---------- media library ----------
+/** Open an asset in the source viewer at a moment (search results: where something was said). */
+export function openSourceAt(a: MediaAsset, ms: number) {
+  S().setSource({ assetId: a.id, atMs: Math.max(0, Math.round(ms)) });
+}
+
+/**
+ * Index what's said in each clip with sound that isn't indexed yet, so search finds it. Runs offline with the best
+ * ready caption engine. Returns how many clips were indexed.
+ */
+export async function indexSpeech(onProgress?: (done: number, total: number) => void): Promise<number> {
+  const todo = P().assets.filter((a) => a.hasAudio && a.status === 'ok' && !a.speech && a.kind !== 'image');
+  if (!todo.length) return 0;
+  const engines = await api.captionEngines();
+  const engine = engines.find((e) => e.ready && e.languages === 'many') ?? engines.find((e) => e.ready);
+  if (!engine) throw new Error(t('No caption engine is ready. Open the Captions tab to download one.'));
+  let n = 0;
+  for (const a of todo) {
+    onProgress?.(n, todo.length);
+    const { lines } = await api.transcribe({ project: soloProject(P(), a), engine: engine.id, language: 'auto', includeMusic: false });
+    const speech = speechFromLines(lines);
+    // not an undo step: it's an index, like thumbnails
+    const cur = P().assets.find((x) => x.id === a.id);
+    if (cur) S().patchAsset({ ...cur, speech });
+    n++;
+  }
+  onProgress?.(n, todo.length);
+  return n;
 }

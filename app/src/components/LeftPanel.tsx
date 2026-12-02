@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { baseClip, placeClips } from '../../shared/timeline';
-import { FILMSTRIP_TILE_W, MediaAsset, TextStyle } from '../../shared/types';
+import { FILMSTRIP_TILE_W, MediaAsset, TextStyle, type Bin } from '../../shared/types';
 import * as A from '../lib/actions';
 import { api, mediaUrl, previewSrc } from '../lib/api';
 import { VoiceRecorder } from './VoiceRecorder';
@@ -12,7 +12,9 @@ import { IconAudio, IconCaptions, IconFilter, IconImage, IconMedia, IconPlus, Ic
 import { AutoPanel } from './AutoPanel';
 import { CaptionsPanel } from './CaptionsPanel';
 import { StickersTab } from './Stickers';
-import { t, tk } from '../lib/i18n';
+import { t, tk, tn } from '../lib/i18n';
+import { addKeywords, allKeywords, deleteBin, moveToBin, newBin, parseKeywords, removeKeyword, renameBin, searchLibrary, setRating } from '../../shared/library';
+import { ask } from './Ask';
 
 export const DRAG_ASSET = 'application/x-rw-asset';
 export const DRAG_TEXT = 'application/x-rw-text';
@@ -83,10 +85,33 @@ function useFileDrop(onPaths: (paths: string[]) => void) {
   };
 }
 
+const NO_BINS: Bin[] = [];
+
 function MediaTab() {
   const all = useStore((s) => s.project!.assets);
-  const assets = all.filter((a) => a.kind !== 'audio');
+  const bins = useStore((s) => s.project!.bins ?? NO_BINS);
+  const [query, setQuery] = useState('');
+  const [bin, setBin] = useState<string | null>(null);
+  const [minRating, setMinRating] = useState(0);
+  const [keyword, setKeyword] = useState('');
+  const [indexing, setIndexing] = useState<string | null>(null);
+  const visual = all.filter((a) => a.kind !== 'audio');
+  const hits = searchLibrary(visual, { query, bin, minRating, keyword });
+  const keywords = allKeywords(visual);
   const drop = useFileDrop((p) => void A.importPaths(p));
+  const curBin = bins.find((b) => b.id === bin);
+  const unindexed = all.filter((a) => a.hasAudio && a.status === 'ok' && !a.speech && a.kind !== 'image').length;
+  const runIndex = async () => {
+    try {
+      const n = await A.indexSpeech((d, total) => setIndexing(t('Listening… {done} of {total}', { done: d, total })));
+      useStore.getState().toast(tn(n, 'Indexed what is said in {n} clip', 'Indexed what is said in {n} clips', { n }), 'success');
+    } catch (e) {
+      useStore.getState().toast((e as Error).message, 'error');
+    } finally {
+      setIndexing(null);
+    }
+  };
+  const filtering = !!(query || bin !== null || minRating || keyword);
   return (
     <div {...drop.props}>
       <div className={`dropzone ${drop.over ? 'over' : ''}`}>
@@ -94,9 +119,50 @@ function MediaTab() {
         <div className="note">{t("or drop videos, photos and sound here")}</div>
       </div>
       <SourceViewer />
-      {assets.length > 0 && (
+      {visual.length > 0 && (
+        <div className="lib-bar">
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search names, keywords and what's said")} aria-label={t("Search media")} data-testid="media-search" />
+          <div className="lib-row">
+            <select value={bin ?? '*'} onChange={(e) => setBin(e.target.value === '*' ? null : e.target.value)} aria-label={t("Bin")} data-testid="bin-filter">
+              <option value="*">{t("All media")}</option>
+              <option value="">{t("Not in a bin")}</option>
+              {bins.map((b) => <option key={b.id} value={b.id}>📁 {b.name}</option>)}
+            </select>
+            <button className="btn ghost" title={t("New bin")} onClick={() => void ask(t("Bin name"), t("New bin")).then((n) => { if (!n?.trim()) return; let id = ''; A.updateProject((p) => { const r = newBin(p, n); id = r.binId; return r.project; }); setBin(id); })} data-testid="bin-new">+📁</button>
+            {curBin && <button className="btn ghost" title={t("Rename bin")} onClick={() => void ask(t("Bin name"), curBin.name).then((n) => n?.trim() && A.updateProject((p) => renameBin(p, curBin.id, n)))}>✎</button>}
+            {curBin && <button className="btn ghost" title={t("Delete bin (its media stay in the project)")} onClick={() => { A.updateProject((p) => deleteBin(p, curBin.id)); setBin(null); }} data-testid="bin-delete">🗑</button>}
+            <select value={minRating} onChange={(e) => setMinRating(Number(e.target.value))} aria-label={t("Rating")} data-testid="rating-filter">
+              <option value={0}>{t("Any rating")}</option>
+              {[1, 2, 3, 4, 5].map((r) => <option key={r} value={r}>{'★'.repeat(r)}+</option>)}
+            </select>
+          </div>
+          {keywords.length > 0 && (
+            <div className="lib-row chips">
+              {keywords.map((k) => <button key={k} className={`chip ${keyword === k ? 'on' : ''}`} onClick={() => setKeyword(keyword === k ? '' : k)} data-testid="kw-chip">#{k}</button>)}
+            </div>
+          )}
+          {unindexed > 0 && (
+            <button className="btn ghost" style={{ width: '100%' }} disabled={!!indexing} onClick={() => void runIndex()} title={t("Listens to each clip offline so search can find words that are said")} data-testid="index-speech">
+              {indexing ? <><span className="spinner" /> {indexing}</> : tn(unindexed, 'Make what is said searchable ({n} clip)', 'Make what is said searchable ({n} clips)', { n: unindexed })}
+            </button>
+          )}
+        </div>
+      )}
+      {hits.length > 0 && (
         <div className="media-grid">
-          {assets.map((a) => <AssetTile key={a.id} a={a} />)}
+          {hits.map((h) => <AssetTile key={h.asset.id} a={h.asset} />)}
+        </div>
+      )}
+      {filtering && visual.length > 0 && !hits.length && <div className="note" style={{ padding: 8 }} data-testid="search-empty">{t("Nothing matches.")}</div>}
+      {hits.some((h) => h.speech.length) && (
+        <div className="speech-hits" data-testid="speech-hits">
+          <div className="note">{t("Said in")}</div>
+          {hits.filter((h) => h.speech.length).map((h) => h.speech.map((s, i) => (
+            <button key={h.asset.id + i} className="speech-hit" onClick={() => A.openSourceAt(h.asset, s.ms)} data-testid="speech-hit">
+              <b>{h.asset.name}</b> <span className="dur">{mmss(s.ms)}</span>
+              <span className="said">“{s.text}”</span>
+            </button>
+          )))}
         </div>
       )}
     </div>
@@ -126,7 +192,7 @@ function SourceViewer() {
         <button className="btn ghost" style={{ height: 22 }} onClick={() => A.openSource(null)} aria-label={t("Close the source viewer")}>×</button>
       </div>
       {a.kind === 'video' || a.kind === 'audio' ? (
-        <video ref={ref} src={previewSrc(a)} className="source-video" onTimeUpdate={(e) => set({ atMs: Math.round(e.currentTarget.currentTime * 1000) })} controls={false} muted={false} />
+        <video ref={ref} src={previewSrc(a)} className="source-video" onLoadedMetadata={(e) => { e.currentTarget.currentTime = (useStore.getState().source?.atMs ?? 0) / 1000; }} onTimeUpdate={(e) => set({ atMs: Math.round(e.currentTarget.currentTime * 1000) })} controls={false} muted={false} />
       ) : (
         <img src={previewSrc(a)} className="source-video" alt="" />
       )}
@@ -196,6 +262,7 @@ function AssetTile({ a }: { a: MediaAsset }) {
       {a.kind !== 'image' && <span className="badge dur">{shortDuration(a.durationMs)}</span>}
       {a.status !== 'offline' && <button className="add" title={t("Add at playhead")} onClick={() => A.addAsset(a)} data-testid="asset-add">+</button>}
       {a.status !== 'offline' && <button className="add source" title={t("Open in the source viewer (mark in and out)")} onClick={() => A.openSource(a)} data-testid="asset-source">◧</button>}
+      {(a.rating ?? 0) > 0 && <span className="badge stars" data-testid="asset-stars">{'★'.repeat(a.rating!)}</span>}
       <div className="meta">
         <span className="name">{a.name}</span>
         {a.status === 'offline' && <button className="btn" style={{ height: 22, padding: '0 6px' }} onClick={() => void A.relink(a)}>{t("Relink")}</button>}
@@ -206,19 +273,32 @@ function AssetTile({ a }: { a: MediaAsset }) {
 }
 
 function AssetMenu({ a, at, onClose }: { a: MediaAsset; at: { x: number; y: number }; onClose: () => void }) {
+  const bins = useStore((s) => s.project!.bins ?? NO_BINS);
   useEffect(() => {
     const h = () => onClose();
     window.addEventListener('pointerdown', h);
     return () => window.removeEventListener('pointerdown', h);
   }, [onClose]);
   const item = (label: string, fn: () => void, disabled = false) => (
-    <button disabled={disabled} onPointerDown={(e) => e.stopPropagation()} onClick={() => { onClose(); fn(); }}>{label}</button>
+    <button key={label} disabled={disabled} onPointerDown={(e) => e.stopPropagation()} onClick={() => { onClose(); fn(); }}>{label}</button>
   );
   return (
     <div className="ctx" style={{ left: at.x, top: at.y }}>
       {item(t("Add at playhead"), () => A.addAsset(a), a.status === 'offline')}
       {item('Relink…', () => void A.relink(a))}
       {item(t("Show in folder"), () => void api.reveal(a.path), a.status === 'offline')}
+      <div className="ctx-sep" />
+      <div className="ctx-row" onPointerDown={(e) => e.stopPropagation()}>
+        {[0, 1, 2, 3, 4, 5].map((r) => (
+          <button key={r} className={(a.rating ?? 0) === r ? 'on' : ''} title={r ? tn(r, '{n} star', '{n} stars', { n: r }) : t('No rating')} onClick={() => { onClose(); A.updateProject((p) => setRating(p, [a.id], r)); }} data-testid={`rate-${r}`}>{r ? '★'.repeat(r) : '☆'}</button>
+        ))}
+      </div>
+      {item(t("Add keywords…"), () => void ask(t("Keywords, separated by commas"), '').then((v) => v && A.updateProject((p) => addKeywords(p, [a.id], parseKeywords(v)))))}
+      {(a.keywords ?? []).map((k) => item(t("Remove keyword #{k}", { k }), () => A.updateProject((p) => removeKeyword(p, [a.id], k))))}
+      {(bins.length > 0 || a.bin) && <div className="ctx-sep" />}
+      {bins.filter((b) => b.id !== a.bin).map((b) => item(t("Move to bin “{name}”", { name: b.name }), () => A.updateProject((p) => moveToBin(p, [a.id], b.id))))}
+      {a.bin && item(t("Take out of the bin"), () => A.updateProject((p) => moveToBin(p, [a.id], null)))}
+      <div className="ctx-sep" />
       {item(t("Remove from project"), () => A.removeMedia(a))}
     </div>
   );

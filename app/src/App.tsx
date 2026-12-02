@@ -3,6 +3,7 @@ import type { Project } from '../shared/types';
 import { Editor } from './components/Editor';
 import { Home } from './components/Home';
 import { Toasts } from './components/Toasts';
+import { AskHost } from './components/Ask';
 import { api } from './lib/api';
 import { ensureFonts } from './lib/fonts';
 import { useStore } from './lib/store';
@@ -36,6 +37,7 @@ export function App() {
       <div data-lang={lang} style={{ display: 'contents' }}>
         {project ? <Editor key={project.id} /> : <Home onOpen={openProject} />}
         <Toasts />
+        <AskHost />
       </div>
     </>
   );

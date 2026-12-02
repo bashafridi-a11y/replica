@@ -29,7 +29,7 @@ Each row says how we'd build it:
 | A5 | Markers with names, notes and colours; chapter markers exported to MP4/YouTube | Pr, FCP | **done** (names and colours; chapters in MP4/M4A; YouTube chapter text with its rules) |
 | A6 | Scene-change detection (split a long clip at shot changes) | Pr, CC | **done** |
 | A7 | Keyboard layouts like Premiere and Final Cut | — | **done** (Keepframe, Premiere Pro style, Final Cut Pro style; shortcut list in Settings) |
-| A8 | Bins, keywords, ratings, favourites, smart collections, search media by what's said | Pr, FCP | build |
+| A8 | Bins, keywords, ratings, favourites, smart collections, search media by what's said | Pr, FCP | **done** (bins, keywords, 1–5 stars, filters; search by name, keyword and offline speech index, opening the moment in the source viewer). Saved smart collections still to build |
 | A9 | Auditions (alternative takes in one slot) | FCP | build |
 | A10 | Multicam: sync angles by audio, switch angles live | Pr, FCP | build |
 | A11 | Sync separate audio to video by waveform | Pr, FCP | build |
