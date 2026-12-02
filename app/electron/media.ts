@@ -255,8 +255,21 @@ async function makeDenoised(a: MediaAsset, dir: string): Promise<string> {
   return out;
 }
 
+/** A copy with four times the frames, the new ones made by motion interpolation: smooth slow motion. */
+async function makeSmooth(a: MediaAsset, dir: string): Promise<string> {
+  const out = path.join(dir, `${a.id}.smooth.mp4`);
+  const fps = Math.min(240, Math.max(24, Math.round((a.fps || 30) * 4)));
+  // large frames take very long to interpolate: work at 1080p at most
+  const scale = a.height > 1080 ? 'scale=-2:1080,' : '';
+  const h = Math.min(1080, a.height || 1080);
+  const w = Math.round((h * (a.width || 1920)) / (a.height || 1080) / 2) * 2;
+  await ff(['-i', a.path, '-an', '-vf', `${scale}minterpolate=fps=${fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1`, ...(await workingVideoArgs('variant', w, h, fps)), '-movflags', '+faststart', out]);
+  return out;
+}
+
 export async function makeVariant(a: MediaAsset, kind: VariantKind, dir: string): Promise<string> {
   fs.mkdirSync(dir, { recursive: true });
+  if (kind === 'smooth') return makeSmooth(a, dir);
   if (kind === 'reversed') return makeReversed(a, dir);
   if (kind === 'stabilized') return makeStabilized(a, dir);
   return makeDenoised(a, dir);

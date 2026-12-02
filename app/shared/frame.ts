@@ -62,6 +62,8 @@ export function videoSource(a: MediaAsset, c: Clip, localMs: number): { file: st
     return { file: a.path, ms: fwd, fallback: true };
   }
   if (c.stabilize && a.variants?.stabilized) return { file: a.variants.stabilized, ms: fwd, fallback: false };
+  // smooth slow motion: the copy with in-between frames, same timing as the original
+  if (c.smoothSlow && !c.stabilize && a.variants?.smooth) return { file: a.variants.smooth, ms: fwd, fallback: false };
   return { file: a.path, ms: fwd, fallback: !!c.stabilize };
 }
 

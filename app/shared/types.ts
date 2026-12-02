@@ -35,7 +35,7 @@ export interface MediaAsset {
   scenes?: number[]; // source ms of detected shot changes
 }
 
-export type VariantKind = 'reversed' | 'stabilized' | 'denoised' | 'matte' | 'face' | 'pose' | 'plate'; // face/pose: landmark tracks (JSON); plate: empty-scene image for the eraser
+export type VariantKind = 'reversed' | 'stabilized' | 'denoised' | 'smooth' | 'matte' | 'face' | 'pose' | 'plate'; // face/pose: landmark tracks (JSON); plate: empty-scene image for the eraser
 
 export const WAVEFORM_RATE = 100;
 export const FILMSTRIP_TILE_W = 160;
@@ -103,6 +103,8 @@ export interface Clip {
   speed?: Speed;
   reversed?: boolean;
   stabilize?: boolean;
+  /** slow motion with made-up in-between frames (a copy with 4× the frames), instead of repeated frames */
+  smoothSlow?: boolean;
   denoise?: boolean;
   transition?: Transition; // between this clip and the next one on the main track
   anim?: { in?: Anim; out?: Anim; combo?: Anim };

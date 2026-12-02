@@ -299,7 +299,9 @@ export class Exporter {
       const ms = l.sourceMs ?? 0;
       if (!reader || !reader.canServe(ms)) {
         reader?.close();
-        const rate = Math.min(60, Math.max(1, Math.round(a.fps || 30)));
+        // the smooth slow-motion copy has 4x the frames: read all of them, or the in-between frames are dropped
+        const smooth = l.file === a.variants?.smooth;
+        const rate = smooth ? Math.min(240, Math.max(24, Math.round((a.fps || 30) * 4))) : Math.min(60, Math.max(1, Math.round(a.fps || 30)));
         reader = new FrameReader(l.file, Math.max(0, ms - 1), rate, size.w, size.h, decodeMatrix(a));
         job.readers.set(key, reader);
       }

@@ -498,6 +498,9 @@ function SpeedSection({ clip, isVideo, pending }: { clip: Clip; isVideo: boolean
         <Section title={t("Time")}>
           <label className="check"><input type="checkbox" checked={!!clip.reversed} onChange={(e) => A.setVariantFlag('reversed', e.target.checked)} data-testid="reverse" />  {t("Reverse")}</label>
           {clip.reversed && pending && <div className="note"><span className="spinner" />  {t("Reversing…")}</div>}
+          <label className="check" title={t("Slowed-down video gets new in-between frames instead of repeating frames")}><input type="checkbox" checked={!!clip.smoothSlow} onChange={(e) => A.setVariantFlag('smooth', e.target.checked)} data-testid="smooth-slow" />  {t("Smooth slow motion")}</label>
+          {clip.smoothSlow && !assetOf(useStore.getState().project!, clip)?.variants?.smooth && <div className="note"><span className="spinner" />  {t("Making in-between frames… this can take a while")}</div>}
+          {clip.smoothSlow && (clip.speed?.rate ?? 1) >= 1 && !clip.speed?.curve && <div className="note">{t("Slow the clip down in Speed to see the difference.")}</div>}
           <button className="btn" style={{ marginTop: 8 }} onClick={() => void A.freezeFrame()} data-testid="freeze">{t("Freeze frame at playhead")}</button>
           <button className="btn" style={{ marginTop: 8 }} onClick={() => void A.splitAtScenes(clip.id)} data-testid="split-scenes">{t("Split at shot changes")}</button>
         </Section>

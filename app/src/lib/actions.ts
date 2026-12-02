@@ -249,7 +249,7 @@ export function setVariantFlag(kind: VariantKind, on: boolean) {
   if (!hit) return;
   const a = assetOf(P(), hit.clip);
   if (!a || a.kind === 'image') return;
-  const flag = kind === 'reversed' ? 'reversed' : kind === 'stabilized' ? 'stabilize' : 'denoise';
+  const flag = kind === 'reversed' ? 'reversed' : kind === 'stabilized' ? 'stabilize' : kind === 'smooth' ? 'smoothSlow' : 'denoise';
   S().commit((p) => updateClip(p, hit.clip.id, (c) => {
     c[flag] = on || undefined;
     if (kind === 'reversed' && on) delete c.stabilize; // one picture variant at a time
@@ -257,7 +257,7 @@ export function setVariantFlag(kind: VariantKind, on: boolean) {
   }));
   if (on && !a.variants?.[kind]) {
     void api.requestVariant(P().id, a, kind);
-    S().toast(kind === 'reversed' ? t("Reversing… the preview updates when it is ready") : kind === 'stabilized' ? t("Stabilising… this can take a while") : t("Reducing noise…"));
+    S().toast(kind === 'reversed' ? t("Reversing… the preview updates when it is ready") : kind === 'stabilized' ? t("Stabilising… this can take a while") : kind === 'smooth' ? t("Making in-between frames… this can take a while") : t("Reducing noise…"));
   }
 }
 
