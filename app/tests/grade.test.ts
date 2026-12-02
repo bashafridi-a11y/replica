@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoCurves, curvesActive, curvesTexture, gradePixel, LINEAR, NO_CURVES, NO_WHEELS, puckFromWheel, sampleCurve, wheelFromPuck, wheelsActive, type RGB } from '../shared/grade';
+import { autoCurves, curvesActive, matchCurves, curvesTexture, gradePixel, LINEAR, NO_CURVES, NO_WHEELS, puckFromWheel, sampleCurve, wheelFromPuck, wheelsActive, type RGB } from '../shared/grade';
 
 describe('curves', () => {
   it('pass through their points and never overshoot', () => {
@@ -62,5 +62,24 @@ describe('auto colour', () => {
     expect(Math.abs(mid[0] - mid[2])).toBeLessThan(0.05); // grey again
     const top = gradePixel([160 / 255, 160 / 255, 210 / 255], undefined, c);
     expect(top[0]).toBeGreaterThan(0.95); // the brightest becomes white
+  });
+});
+
+describe('colour match', () => {
+  it('gives a warm, bright shot the colour of a cool, dark one', () => {
+    const frame = (f: (i: number) => [number, number, number]) => {
+      const px = new Uint8Array(256 * 4);
+      for (let i = 0; i < 256; i++) px.set([...f(i), 255], i * 4);
+      return px;
+    };
+    const warm = frame((i) => [80 + i * 0.6, 60 + i * 0.5, 40 + i * 0.4]);
+    const cool = frame((i) => [20 + i * 0.4, 30 + i * 0.45, 50 + i * 0.6]);
+    const c = matchCurves(warm, cool);
+    const mean = (px: Uint8Array, k: number, curves?: typeof c) => {
+      let s = 0;
+      for (let i = 0; i < px.length; i += 4) s += curves ? gradePixel([px[i] / 255, px[i + 1] / 255, px[i + 2] / 255], undefined, curves)[k] * 255 : px[i + k];
+      return s / (px.length / 4);
+    };
+    for (const k of [0, 1, 2]) expect(Math.abs(mean(warm, k, c) - mean(cool, k))).toBeLessThan(6);
   });
 });

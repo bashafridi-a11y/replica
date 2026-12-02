@@ -428,6 +428,7 @@ function ColorSection({ p, clip, commit, edit }: { p: Project; clip: Clip; commi
       </Section>
       <Section title={t("Curves")} onReset={() => commit((cc) => { if (cc.color) delete cc.color.curves; })} right={<button className="btn ghost" style={{ height: 22, fontSize: 11 }} onClick={() => void A.autoColour(clip.id)} data-testid="auto-colour">{t("Auto colour")}</button>}>
         <CurvesEditor value={c.curves} onChange={(cv) => grade(clip.id, { curves: cv })} onDone={() => useStore.getState().end()} />
+        <MatchColour p={p} clip={clip} />
       </Section>
       <Section title={t("Colour wheels")} onReset={() => commit((cc) => { if (cc.color) delete cc.color.wheels; })}>
         <WheelsEditor value={c.wheels} onChange={(w) => grade(clip.id, { wheels: w })} onDone={() => useStore.getState().end()} />
@@ -915,6 +916,22 @@ function MarkerList() {
           {yt.problem && <div className="note" style={{ color: 'var(--warning)' }} data-testid="chapters-problem">{t(yt.problem)}</div>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Pick another shot to match this clip's colour to. */
+function MatchColour({ p, clip }: { p: Project; clip: Clip }) {
+  const others = p.tracks.flatMap((tr_) => tr_.clips).filter((c) => c.id !== clip.id && c.kind === 'media' && ['video', 'image'].includes(assetOf(p, c)?.kind ?? ''));
+  if (!others.length) return null;
+  const secs = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
+  return (
+    <div className="field wide" style={{ marginTop: 8 }}>
+      <label>{t("Match")}</label>
+      <select value="" onChange={(e) => e.target.value && void A.matchColour(clip.id, e.target.value)} aria-label={t("Match colour to another shot")} data-testid="match-colour">
+        <option value="">{t("Match colour to…")}</option>
+        {others.map((c) => <option key={c.id} value={c.id}>{assetOf(p, c)?.name} · {secs(c.startMs)}</option>)}
+      </select>
     </div>
   );
 }

@@ -157,3 +157,46 @@ export function autoCurves(rgba: Uint8Array | Uint8ClampedArray): Curves {
   };
   return { master: LINEAR, r: levels(hist[0]), g: levels(hist[1]), b: levels(hist[2]) };
 }
+
+/**
+ * Colour match: curves that give `target`'s picture the levels and colour of `reference` (both RGBA bytes). Each
+ * channel is matched at several points of its distribution (darkest to brightest), so shadows, mids and highlights
+ * all line up; the result stays editable as ordinary curves.
+ */
+export function matchCurves(target: Uint8Array | Uint8ClampedArray, reference: Uint8Array | Uint8ClampedArray): Curves {
+  const hists = (px: Uint8Array | Uint8ClampedArray) => {
+    const h = [new Uint32Array(256), new Uint32Array(256), new Uint32Array(256)];
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 8) continue;
+      h[0][px[i]]++;
+      h[1][px[i + 1]]++;
+      h[2][px[i + 2]]++;
+      n++;
+    }
+    return { h, n };
+  };
+  const a = hists(target);
+  const b = hists(reference);
+  if (!a.n || !b.n) return NO_CURVES;
+  const at = (h: Uint32Array, n: number, q: number) => {
+    let acc = 0;
+    for (let v = 0; v < 256; v++) {
+      acc += h[v];
+      if (acc >= q * n) return v / 255;
+    }
+    return 1;
+  };
+  const QS = [0.01, 0.1, 0.3, 0.5, 0.7, 0.9, 0.99];
+  const channel = (k: number): Pt[] => {
+    const pts: Pt[] = [[0, 0]];
+    for (const q of QS) {
+      const x = at(a.h[k], a.n, q);
+      const y = at(b.h[k], b.n, q);
+      if (x > pts[pts.length - 1][0] + 0.02 && x < 0.98) pts.push([x, Math.max(pts[pts.length - 1][1], y)]);
+    }
+    pts.push([1, 1]);
+    return pts;
+  };
+  return { master: LINEAR, r: channel(0), g: channel(1), b: channel(2) };
+}

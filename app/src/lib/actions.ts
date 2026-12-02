@@ -35,7 +35,7 @@ import { sceneCuts } from '../../shared/scenes';
 import { allTracks, switchTimeline } from '../../shared/timelines';
 import { makeCompound } from '../../shared/compound';
 import { appendEdit, insertEdit, overwriteEdit, sourceClip } from '../../shared/threepoint';
-import { autoCurves } from '../../shared/grade';
+import { autoCurves, matchCurves } from '../../shared/grade';
 import { NEUTRAL } from '../../shared/looks';
 
 const S = () => useStore.getState();
@@ -677,4 +677,26 @@ export async function autoColour(clipId: string) {
   const curves = autoCurves(f.data);
   S().commit((p) => updateClip(p, clipId, (cc) => { cc.color = { ...(cc.color ?? NEUTRAL), curves }; }));
   S().toast(t('Auto colour: levels and colour balance set in Curves. Undo puts it back.'), 'success');
+}
+
+/** The picture of a clip at a moment of it (its middle by default), small, for colour analysis. */
+async function clipFrame(clipId: string, atLocal?: number): Promise<Uint8Array | null> {
+  const hit = findClip(P(), clipId);
+  const a = hit && assetOf(P(), hit.clip);
+  if (!hit || !a || (a.kind !== 'video' && a.kind !== 'image')) return null;
+  const c = hit.clip;
+  const local = atLocal !== undefined && atLocal > 0 && atLocal < c.durationMs ? atLocal : c.durationMs / 2;
+  const [f] = await api.sampleFrames(a, [a.kind === 'image' ? 0 : sourceTime(c, local)], 320);
+  return f ? f.data : null;
+}
+
+/** Colour match: give a clip the levels and colour of another shot, as editable curves. One undo step. */
+export async function matchColour(clipId: string, refId: string) {
+  const c = findClip(P(), clipId)?.clip;
+  if (!c) return;
+  const [mine, ref] = await Promise.all([clipFrame(clipId, S().playheadMs - c.startMs), clipFrame(refId)]);
+  if (!mine || !ref) return S().toast(t("Couldn't read the picture"), 'error');
+  const curves = matchCurves(mine, ref);
+  S().commit((p) => updateClip(p, clipId, (cc) => { cc.color = { ...(cc.color ?? NEUTRAL), curves }; }));
+  S().toast(t('Colour matched: the change is in Curves. Undo puts it back.'), 'success');
 }
