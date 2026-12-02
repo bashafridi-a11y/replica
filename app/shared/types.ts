@@ -20,6 +20,7 @@ export interface MediaAsset {
   hasVideo: boolean;
   channels?: number;
   colorSpace?: string; // ffprobe color_space of the video stream ('unknown' when untagged)
+  hdr?: 'pq' | 'hlg'; // HDR video (from the file's transfer tag)
   generated?: 'sticker' | 'voice' | 'freeze'; // made by the app, not the user's own media
   codec: string;
   sizeBytes: number;
@@ -105,6 +106,7 @@ export interface Clip {
   stabilize?: boolean;
   /** slow motion with made-up in-between frames (a copy with 4× the frames), instead of repeated frames */
   smoothSlow?: boolean;
+  colorInput?: import('./hdr').InputSetting; // HDR / camera log conversion (default: automatic, from the file)
   denoise?: boolean;
   transition?: Transition; // between this clip and the next one on the main track
   anim?: { in?: Anim; out?: Anim; combo?: Anim };

@@ -5,6 +5,7 @@ import { FILMSTRIP_TILE_W, MediaAsset, VariantKind, WAVEFORM_RATE } from '../sha
 import { uid } from '../shared/timeline';
 import { workingVideoArgs } from './encoders';
 import { FFMPEG, FFPROBE, run } from './ffmpeg';
+import { hdrOf } from '../shared/hdr';
 
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif', '.tif', '.tiff', '.heic']);
 const PLAYABLE_VIDEO = new Set(['h264', 'vp8', 'vp9', 'av1']);
@@ -16,6 +17,7 @@ export const MAX_PREVIEW_W = 1920;
 interface ProbeStream {
   channels?: number;
   color_space?: string;
+  color_transfer?: string;
   codec_type: string;
   codec_name: string;
   width?: number;
@@ -58,6 +60,7 @@ export async function probe(file: string): Promise<Omit<MediaAsset, 'id' | 'stat
     hasAudio: !!a && kind !== 'image',
     channels: a?.channels,
     colorSpace: kind === 'video' ? (v?.color_space ?? 'unknown') : undefined,
+    ...(kind === 'video' && hdrOf(v?.color_transfer) ? { hdr: hdrOf(v?.color_transfer) } : {}),
     hasVideo: !!v,
     codec: (kind === 'audio' ? a?.codec_name : v?.codec_name) ?? 'unknown',
     sizeBytes: st.size,
@@ -66,7 +69,8 @@ export async function probe(file: string): Promise<Omit<MediaAsset, 'id' | 'stat
 
 export function needsProxy(a: Omit<MediaAsset, 'id' | 'status'>, audioCodec?: string): boolean {
   const ext = path.extname(a.path).toLowerCase();
-  if (a.kind === 'video') return !PLAYABLE_VIDEO.has(a.codec) || !PLAYABLE_CONTAINERS.has(ext) || a.width > MAX_PREVIEW_W * 1.1 || a.height > MAX_PREVIEW_W * 1.1;
+  // HDR always gets a working copy: the app converts it to normal colour itself, so the browser mustn't as well
+  if (a.kind === 'video') return !!a.hdr || !PLAYABLE_VIDEO.has(a.codec) || !PLAYABLE_CONTAINERS.has(ext) || a.width > MAX_PREVIEW_W * 1.1 || a.height > MAX_PREVIEW_W * 1.1;
   if (a.kind === 'audio') return !PLAYABLE_AUDIO.has(audioCodec ?? a.codec) || !PLAYABLE_AUDIO_EXT.has(ext);
   if (a.kind === 'image') return ext === '.heic' || ext === '.tif' || ext === '.tiff';
   return false;
@@ -92,7 +96,7 @@ export async function makeProxy(a: MediaAsset, cacheDir: string): Promise<string
   const ph = Math.round((pw * (a.height || 720)) / (a.width || 1280));
   const r = await run(FFMPEG(), [
     '-hide_banner', '-y', '-loglevel', 'error', '-i', a.path,
-    '-vf', `scale='min(1280,iw)':-2`, ...(await workingVideoArgs('proxy', pw, ph, a.fps || 30)),
+    '-vf', `scale='min(1280,iw)':-2${hdrFix(a)}`, ...(await workingVideoArgs('proxy', pw, ph, a.fps || 30)), ...hdrTags(a),
     '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', tmp,
   ]);
   if (r.code !== 0) throw new Error(r.stderr);
@@ -198,10 +202,19 @@ const hasFilter = async (name: string) => {
 };
 
 /** Encoder args for a derived clip at the source's size (capped at 4K wide, like the filters below). */
-const variantVideo = (a: MediaAsset) => {
+const variantVideo = async (a: MediaAsset) => {
   const w = Math.min(3840, a.width || 1920);
-  return workingVideoArgs('variant', w, Math.round((w * (a.height || 1080)) / (a.width || 1920)), a.fps || 30);
+  return [...(await workingVideoArgs('variant', w, Math.round((w * (a.height || 1080)) / (a.width || 1920)), a.fps || 30)), ...hdrTags(a)];
 };
+
+/**
+ * HDR working copies keep their HDR picture values (the app's shader turns them into normal colour, the same way it
+ * does for the export) but are labelled with normal transfer and primaries, so the browser shows the values as they
+ * are instead of converting them a second time. The colour matrix label stays BT.2020, so they decode exactly like
+ * the original (no lossy conversion of the picture itself).
+ */
+export const hdrFix = (_a: Pick<MediaAsset, 'hdr'>) => '';
+export const hdrTags = (a: Pick<MediaAsset, 'hdr'>) => (a.hdr ? ['-colorspace', 'bt2020nc', '-color_primaries', 'bt709', '-color_trc', 'bt709'] : []);
 
 async function ff(args: string[]) {
   const r = await run(FFMPEG(), ['-hide_banner', '-y', '-loglevel', 'error', '-nostdin', ...args]);
@@ -221,7 +234,7 @@ async function makeReversed(a: MediaAsset, dir: string): Promise<string> {
   const parts: string[] = [];
   for (let i = 0; i < n; i++) {
     const seg = path.join(tmp, `seg${String(i).padStart(5, '0')}.mp4`);
-    const vf = ['reverse', ...(a.width > 3840 ? ['scale=3840:-2'] : [])].join(',');
+    const vf = ['reverse', ...(a.width > 3840 ? ['scale=3840:-2'] : [])].join(',') + hdrFix(a);
     await ff(['-ss', (i * segSec).toFixed(3), '-t', segSec.toFixed(3), '-i', a.path, '-vf', vf,
       ...(a.hasAudio ? ['-af', 'areverse', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : ['-an']), ...(await variantVideo(a)), seg]);
     parts.unshift(seg); // last segment first
@@ -241,10 +254,10 @@ async function makeStabilized(a: MediaAsset, dir: string): Promise<string> {
     const trfEsc = trf.replace(/\\/g, '/').replace(/:/g, '\\:');
     await ff(['-i', a.path, '-vf', `vidstabdetect=shakiness=6:accuracy=12:result='${trfEsc}'`, '-f', 'null', '-']);
     const scale = a.width > 3840 ? ',scale=3840:-2' : '';
-    await ff(['-i', a.path, '-vf', `vidstabtransform=input='${trfEsc}':smoothing=18:zoom=4:interpol=bicubic${scale}`, ...audio, ...(await variantVideo(a)), '-movflags', '+faststart', out]);
+    await ff(['-i', a.path, '-vf', `vidstabtransform=input='${trfEsc}':smoothing=18:zoom=4:interpol=bicubic${scale}${hdrFix(a)}`, ...audio, ...(await variantVideo(a)), '-movflags', '+faststart', out]);
     fs.rmSync(trf, { force: true });
   } else {
-    await ff(['-i', a.path, '-vf', `deshake${a.width > 3840 ? ',scale=3840:-2' : ''}`, ...audio, ...(await variantVideo(a)), '-movflags', '+faststart', out]);
+    await ff(['-i', a.path, '-vf', `deshake${a.width > 3840 ? ',scale=3840:-2' : ''}${hdrFix(a)}`, ...audio, ...(await variantVideo(a)), '-movflags', '+faststart', out]);
   }
   return out;
 }
@@ -263,7 +276,7 @@ async function makeSmooth(a: MediaAsset, dir: string): Promise<string> {
   const scale = a.height > 1080 ? 'scale=-2:1080,' : '';
   const h = Math.min(1080, a.height || 1080);
   const w = Math.round((h * (a.width || 1920)) / (a.height || 1080) / 2) * 2;
-  await ff(['-i', a.path, '-an', '-vf', `${scale}minterpolate=fps=${fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1`, ...(await workingVideoArgs('variant', w, h, fps)), '-movflags', '+faststart', out]);
+  await ff(['-i', a.path, '-an', '-vf', `${scale}minterpolate=fps=${fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1${hdrFix(a)}`, ...(await workingVideoArgs('variant', w, h, fps)), ...hdrTags(a), '-movflags', '+faststart', out]);
   return out;
 }
 

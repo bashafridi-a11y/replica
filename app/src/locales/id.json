@@ -728,5 +728,17 @@
  "· no watermark": "· tanpa watermark",
  "“{text}” is under the {where} of {name}": "“{text}” ada di bawah bagian {where} {name}",
  "▦ Templates": "▦ Template",
- "⚙ Settings": "⚙ Pengaturan"
+ "⚙ Settings": "⚙ Pengaturan",
+ "Automatic": "Otomatis",
+ "Camera / HDR": "Kamera / HDR",
+ "Footage": "Rekaman",
+ "HDR (HLG)": "HDR (HLG)",
+ "HDR (PQ / HDR10 / Dolby Vision)": "HDR (PQ / HDR10 / Dolby Vision)",
+ "HDR video: converted to normal colour so it looks right everywhere.": "Video HDR: diubah ke warna normal agar tampak benar di mana saja.",
+ "Normal (Rec.709)": "Normal (Rec.709)",
+ "Shot in a log profile? Pick the camera's log here to get normal colour back.": "Merekam dengan profil log? Pilih log kamera di sini untuk mendapatkan warna normal kembali.",
+ "ARRI LogC3": "ARRI LogC3",
+ "Apple Log": "Apple Log",
+ "Panasonic V-Log": "Panasonic V-Log",
+ "Sony S-Log3": "Sony S-Log3"
 }

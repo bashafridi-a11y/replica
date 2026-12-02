@@ -2,6 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { animLabel, applyProp, COMBO_ANIMS, IN_ANIMS, keyframeNear, propAt, SPEED_CURVES, toggleKeyframe } from '../../shared/anim';
 import { BLEND_MODES, EFFECTS, FILTERS, NEUTRAL, TRANSITIONS } from '../../shared/looks';
 import { assetOf, findClip, maxTransition, nextOnMain, setSpeed, projectDuration, updateClip } from '../../shared/timeline';
+import { INPUTS, type InputSetting } from '../../shared/hdr';
 import { AnimType, ASPECTS, BlendMode, Clip, ColorAdjust, KeyProp, Marker, Mask, Project, Speed, TextStyle } from '../../shared/types';
 import * as A from '../lib/actions';
 import { api } from '../lib/api';
@@ -403,8 +404,20 @@ function ColorSection({ p, clip, commit, edit }: { p: Project; clip: Clip; commi
   const c = clip.color ?? NEUTRAL;
   const adj = (k: keyof ColorAdjust) => edit((cc, v) => { cc.color = { ...(cc.color ?? NEUTRAL), [k]: v }; });
   const pct = { display: (v: number) => Math.round(v * 100), parse: (v: number) => v / 100 };
+  const asset = clip.kind === 'media' ? assetOf(p, clip) : undefined;
   return (
     <>
+      {asset?.hasVideo && asset.kind === 'video' && (
+        <Section title={t("Camera / HDR")}>
+          <div className="field wide">
+            <label>{t("Footage")}</label>
+            <select aria-label={t("Footage")} value={clip.colorInput ?? 'auto'} onChange={(e) => commit((cc) => { if (e.target.value === 'auto') delete cc.colorInput; else cc.colorInput = e.target.value as InputSetting; })} data-testid="color-input">
+              {INPUTS.map((o) => <option key={o.id} value={o.id}>{o.id === 'auto' ? `${t(o.label)} · ${t(INPUTS.find((x) => x.id === (asset.hdr ?? 'none'))!.label)}` : t(o.label)}</option>)}
+            </select>
+          </div>
+          <div className="note">{asset.hdr ? t("HDR video: converted to normal colour so it looks right everywhere.") : t("Shot in a log profile? Pick the camera's log here to get normal colour back.")}</div>
+        </Section>
+      )}
       <Section title={t("Filter")}>
         <div className="field wide">
           <label>{t("Look")}</label>

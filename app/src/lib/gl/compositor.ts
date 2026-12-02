@@ -1,4 +1,5 @@
 // WebGL2 compositor. The single renderer for both the preview and every exported frame.
+import { gamutMatrix, INPUT_CODE, inputGain } from '../../../shared/hdr';
 import { curvesActive, curvesTexture, wheelsActive, wheelUniforms, type Curves } from '../../../shared/grade';
 import type { FrameDesc, LayerDesc } from '../../../shared/frame';
 import { MAX_ERASE } from '../../../shared/erase';
@@ -429,6 +430,11 @@ export class Compositor {
       gl.uniform3f(u('uGamma'), ...wheels.gamma);
       gl.uniform3f(u('uGain'), ...wheels.gain);
     }
+    // HDR / camera log first (GLSL mat3 is column-major, ours row-major: transpose)
+    const ik = l.kind === 'media' && l.input ? l.input : 'none';
+    gl.uniform1i(u('uInput'), INPUT_CODE[ik]);
+    gl.uniformMatrix3fv(u('uGamut'), true, gamutMatrix(ik));
+    gl.uniform1f(u('uInGain'), inputGain(ik));
     const curves = c && curvesActive(c.curves) ? this.curvesTex(c.curves!) : null;
     gl.uniform1i(u('uHasCurves'), curves ? 1 : 0);
     this.bindTex(5, curves ?? this.blank, u('uCurves'));

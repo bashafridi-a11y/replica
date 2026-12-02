@@ -728,5 +728,17 @@
  "· no watermark": "· 无水印",
  "“{text}” is under the {where} of {name}": "“{text}”位于 {name} 的{where}区域之下",
  "▦ Templates": "▦ 模板",
- "⚙ Settings": "⚙ 设置"
+ "⚙ Settings": "⚙ 设置",
+ "Automatic": "自动",
+ "Camera / HDR": "相机 / HDR",
+ "Footage": "素材",
+ "HDR (HLG)": "HDR (HLG)",
+ "HDR (PQ / HDR10 / Dolby Vision)": "HDR (PQ / HDR10 / Dolby Vision)",
+ "HDR video: converted to normal colour so it looks right everywhere.": "HDR 视频：已转换为普通色彩，在任何地方都显示正确。",
+ "Normal (Rec.709)": "普通 (Rec.709)",
+ "Shot in a log profile? Pick the camera's log here to get normal colour back.": "用 Log 模式拍摄？在此选择相机的 Log 以恢复正常色彩。",
+ "ARRI LogC3": "ARRI LogC3",
+ "Apple Log": "Apple Log",
+ "Panasonic V-Log": "Panasonic V-Log",
+ "Sony S-Log3": "Sony S-Log3"
 }

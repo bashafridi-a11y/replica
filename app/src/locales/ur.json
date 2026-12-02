@@ -728,5 +728,17 @@
  "· no watermark": "· بغیر واٹر مارک",
  "“{text}” is under the {where} of {name}": "“{text}” {name} کے {where} حصے کے نیچے ہے",
  "▦ Templates": "▦ ٹیمپلیٹس",
- "⚙ Settings": "⚙ ترتیبات"
+ "⚙ Settings": "⚙ ترتیبات",
+ "Automatic": "خودکار",
+ "Camera / HDR": "کیمرا / HDR",
+ "Footage": "فوٹیج",
+ "HDR (HLG)": "HDR (HLG)",
+ "HDR (PQ / HDR10 / Dolby Vision)": "HDR (PQ / HDR10 / Dolby Vision)",
+ "HDR video: converted to normal colour so it looks right everywhere.": "HDR ویڈیو: عام رنگ میں بدل دی گئی تاکہ ہر جگہ درست دکھے۔",
+ "Normal (Rec.709)": "عام (Rec.709)",
+ "Shot in a log profile? Pick the camera's log here to get normal colour back.": "لاگ پروفائل میں شوٹ کیا؟ عام رنگ واپس لانے کے لیے یہاں کیمرے کا لاگ چنیں۔",
+ "ARRI LogC3": "ARRI LogC3",
+ "Apple Log": "Apple Log",
+ "Panasonic V-Log": "Panasonic V-Log",
+ "Sony S-Log3": "Sony S-Log3"
 }

@@ -45,13 +45,13 @@ Each row says how we'd build it:
 | B3 | Qualifiers: change only one colour or one area (HSL key) | Pr, FCP | build |
 | B4 | Scopes: waveform, vectorscope, histogram, RGB parade | Pr, FCP | **done** |
 | B5 | Auto colour / auto balance | Pr, FCP, CC | **done** (levels and white balance from the frame) |
-| B6 | Match colour between two shots | Pr | build |
-| B7 | HDR and log footage (camera log to Rec.709, HDR export) | Pr, FCP | build |
+| B6 | Match colour between two shots | Pr | **done** (pick a reference clip; the result is editable curves) |
+| B7 | HDR and log footage (camera log to Rec.709, HDR export) | Pr, FCP | **done** for input: HDR (PQ/HLG) recognised and tone-mapped; S-Log3, V-Log, LogC3, Apple Log per clip. HDR export still to build |
 
 ### C. Audio
 | # | Feature | Has it | Plan |
 |---|---|---|---|
-| C1 | Record a voice-over in the app | Pr, FCP, CC | build |
+| C1 | Record a voice-over in the app | Pr, FCP, CC | **done** (mic picker, level meter, count-in) |
 | C2 | Voice isolation / enhance speech (stronger than denoise) | Pr, FCP, CC | build (offline model) |
 | C3 | Audio mixer with per-track volume, pan and meters | Pr, FCP | build |
 | C4 | Audio effects: EQ, compressor, limiter, reverb, de-esser | Pr, FCP | build |
@@ -76,7 +76,7 @@ Each row says how we'd build it:
 | E2 | Auto montage to the music's beat | CC | **done** (AI tab: tempo and beat grid, pace, length, beat bump) |
 | E3 | Object and face tracking: pin text, stickers or blur to a moving thing | Pr, FCP, CC | build |
 | E4 | Object mask: isolate any object over time | Pr, FCP | build (person-only today) |
-| E5 | Smooth slow motion (optical flow frame interpolation) | Pr, FCP, CC | build |
+| E5 | Smooth slow motion (optical flow frame interpolation) | Pr, FCP, CC | **done** (motion-interpolated copy, 4x frames) |
 | E6 | Video and image upscaling | CC | build (offline model) |
 | E7 | Age older/younger (photos) | CC | cloud (task #28) |
 | E8 | Generative extend (AI adds frames to a clip) | Pr | cloud, later |
@@ -87,7 +87,7 @@ Each row says how we'd build it:
 | # | Feature | Has it | Plan |
 |---|---|---|---|
 | F1 | Export queue: several exports and formats in one go | Pr (Media Encoder), FCP (Compressor) | build |
-| F2 | ProRes and DNxHR export | Pr, FCP | build (ffmpeg's own encoders are LGPL) |
+| F2 | ProRes and DNxHR export | Pr, FCP | **done** (ProRes LT/422/HQ, DNxHR LB/SQ/HQ in .mov) |
 | F3 | Interchange: FCPXML, Premiere XML, EDL, OpenTimelineIO | Pr, FCP | build |
 | F4 | Screen recorder | CC | build |
 | F5 | Post to TikTok, YouTube and Instagram after a copyright check | CC | task #27 |

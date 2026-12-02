@@ -728,5 +728,17 @@
  "· no watermark": "· sin marca de agua",
  "“{text}” is under the {where} of {name}": "“{text}” queda bajo la parte {where} de {name}",
  "▦ Templates": "▦ Plantillas",
- "⚙ Settings": "⚙ Ajustes"
+ "⚙ Settings": "⚙ Ajustes",
+ "Automatic": "Automático",
+ "Camera / HDR": "Cámara / HDR",
+ "Footage": "Metraje",
+ "HDR (HLG)": "HDR (HLG)",
+ "HDR (PQ / HDR10 / Dolby Vision)": "HDR (PQ / HDR10 / Dolby Vision)",
+ "HDR video: converted to normal colour so it looks right everywhere.": "Vídeo HDR: se convierte a color normal para que se vea bien en todas partes.",
+ "Normal (Rec.709)": "Normal (Rec.709)",
+ "Shot in a log profile? Pick the camera's log here to get normal colour back.": "¿Grabado en perfil log? Elige aquí el log de la cámara para recuperar el color normal.",
+ "ARRI LogC3": "ARRI LogC3",
+ "Apple Log": "Apple Log",
+ "Panasonic V-Log": "Panasonic V-Log",
+ "Sony S-Log3": "Sony S-Log3"
 }

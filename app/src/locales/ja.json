@@ -728,5 +728,17 @@
  "· no watermark": "· 透かしなし",
  "“{text}” is under the {where} of {name}": "「{text}」は {name} の{where}部分に隠れます",
  "▦ Templates": "▦ テンプレート",
- "⚙ Settings": "⚙ 設定"
+ "⚙ Settings": "⚙ 設定",
+ "Automatic": "自動",
+ "Camera / HDR": "カメラ / HDR",
+ "Footage": "素材",
+ "HDR (HLG)": "HDR (HLG)",
+ "HDR (PQ / HDR10 / Dolby Vision)": "HDR (PQ / HDR10 / Dolby Vision)",
+ "HDR video: converted to normal colour so it looks right everywhere.": "HDR 動画：通常の色に変換され、どこでも正しく表示されます。",
+ "Normal (Rec.709)": "通常 (Rec.709)",
+ "Shot in a log profile? Pick the camera's log here to get normal colour back.": "ログ撮影ですか？ここでカメラのログを選ぶと通常の色に戻ります。",
+ "ARRI LogC3": "ARRI LogC3",
+ "Apple Log": "Apple Log",
+ "Panasonic V-Log": "Panasonic V-Log",
+ "Sony S-Log3": "Sony S-Log3"
 }

@@ -29,6 +29,34 @@ void main() {
 const COLOR_FNS = `
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 // a: exposure, contrast, saturation, temperature ; b: tint, highlights, shadows, (unused)
+// same maths as inputPixel() in shared/hdr.ts
+float toLinear(float x) {
+  if (uInput == 1) {
+    float p = pow(max(x, 0.0), 1.0 / 78.84375);
+    return 10000.0 * pow(max(p - 0.8359375, 0.0) / (18.8515625 - 18.6875 * p), 1.0 / 0.1593017578125) / 203.0;
+  }
+  if (uInput == 2) {
+    float s = x <= 0.5 ? x * x / 3.0 : (exp((x - 0.55991073) / 0.17883277) + 0.28466892) / 12.0;
+    return 1000.0 * pow(s, 1.2) / 203.0;
+  }
+  if (uInput == 3) return x >= 171.2102946929 / 1023.0 ? pow(10.0, (x * 1023.0 - 420.0) / 261.5) * 0.19 - 0.01 : (x * 1023.0 - 95.0) * 0.01125 / (171.2102946929 - 95.0);
+  if (uInput == 4) return x < 0.181 ? (x - 0.125) / 5.6 : pow(10.0, (x - 0.598206) / 0.241514) - 0.00873;
+  if (uInput == 5) return x > 0.149658 ? (pow(10.0, (x - 0.385537) / 0.24719) - 0.052272) / 5.555556 : (x - 0.092809) / 5.367655;
+  if (uInput == 6) {
+    float pt = 47.28711236 * (0.01 + 0.05641088) * (0.01 + 0.05641088);
+    return x >= pt ? pow(2.0, (x - 0.69336945) / 0.08550479) - 0.00964052 : (x > 0.0 ? sqrt(x / 47.28711236) - 0.05641088 : -0.05641088);
+  }
+  return x;
+}
+float rec709(float v) { return v < 0.018 ? 4.5 * v : 1.099 * pow(v, 0.45) - 0.099; }
+vec3 inputTransform(vec3 c) {
+  vec3 lin = vec3(toLinear(c.r), toLinear(c.g), toLinear(c.b));
+  vec3 o = max(uGamut * lin * uInGain, 0.0);
+  float m = max(max(o.r, o.g), max(o.b, 1e-6));
+  float sh = m <= 0.55 ? m : 0.55 + 0.45 * tanh((m - 0.55) / 0.45);
+  o *= sh / m;
+  return clamp(vec3(rec709(o.r), rec709(o.g), rec709(o.b)), 0.0, 1.0);
+}
 vec3 adjust(vec3 c, vec4 a, vec4 b) {
   c *= pow(2.0, a.x * 2.0);
   c = (c - 0.5) * (1.0 + a.y) + 0.5;
@@ -60,6 +88,9 @@ uniform float uVignette, uSharpen;
 uniform int uHasWheels;
 uniform vec3 uLift, uGamma, uGain; // colour wheels
 uniform int uHasCurves;
+uniform int uInput; // HDR / camera log kind (shared/hdr.ts INPUT_CODE); 0 = normal
+uniform mat3 uGamut; // its gamut into Rec.709
+uniform float uInGain;
 uniform sampler2D uCurves; // 256x1: each channel through master then its own curve
 uniform int uHasFilter;
 uniform vec4 uFiltA, uFiltB;
@@ -207,6 +238,7 @@ void main() {
       col = mix(col, min(vec3(1.0), vec3(l * 1.08)), uMouthB.y * m * teeth * 0.85);
     }
   }
+  if (uInput > 0) col = inputTransform(col);
   if (uHasChroma == 1) {
     float d = distance(cbcr(col), cbcr(uKey));
     float k = smoothstep(uChromaP.x * 0.4, uChromaP.x * 0.4 + uChromaP.y * 0.3 + 0.001, d);
