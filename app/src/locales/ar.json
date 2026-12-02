@@ -806,5 +806,9 @@
  "Speaking…": "جارٍ النطق…",
  "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "يُنزَّل مع أول صوت برنامج الصوت أيضاً (نحو 25 ميغابايت). يعمل كبرنامج منفصل ويتضمن espeak-ng ‏(GPL-3.0) للنطق.",
  "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "الأصوات الطبيعية ✦ تعمل دون اتصال على هذا الحاسوب؛ والبقية أصوات حاسوبك المدمجة.",
- "HDR (PQ / HDR10)": "HDR (PQ / HDR10)"
+ "HDR (PQ / HDR10)": "HDR (PQ / HDR10)",
+ "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "بُني Keepframe بهذه المكونات والنماذج مفتوحة المصدر. شكراً لكل من صنعها.",
+ "Licences and credits": "التراخيص والإشادات",
+ "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "أسماء المنتجات والشركات المذكورة في Keepframe (مثل صيغ log للكاميرات وتخطيطات لوحة المفاتيح المسماة بأسماء محررات أخرى) علامات تجارية لأصحابها وتُستخدم فقط لوصف التوافق. Keepframe غير تابع لهم ولا يحظى بتأييدهم.",
+ "Trademarks": "العلامات التجارية"
 }

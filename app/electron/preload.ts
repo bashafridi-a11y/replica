@@ -43,6 +43,7 @@ const api: Api = {
   ttsSpeak: (a) => inv('tts:speak', a),
   piperStatus: () => inv('piper:status'),
   licences: () => inv('app:licences'),
+  policy: () => inv('app:policy'),
   piperDownload: (id) => inv('piper:download', id),
   piperCancel: () => inv('piper:cancel'),
   piperRemove: (id) => inv('piper:remove', id),

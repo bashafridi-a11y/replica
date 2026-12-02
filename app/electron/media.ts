@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { FILMSTRIP_TILE_W, MediaAsset, VariantKind, WAVEFORM_RATE } from '../shared/types';
 import { uid } from '../shared/timeline';
-import { workingVideoArgs } from './encoders';
+import { AAC, workingVideoArgs } from './encoders';
 import { FFMPEG, FFPROBE, run } from './ffmpeg';
 import { hdrOf } from '../shared/hdr';
 
@@ -108,7 +108,7 @@ export async function makeProxy(a: MediaAsset, cacheDir: string): Promise<string
   }
   if (a.kind === 'audio') {
     const out = path.join(cacheDir, `${a.id}.proxy.m4a`);
-    const r = await run(FFMPEG(), ['-hide_banner', '-y', '-loglevel', 'error', '-i', a.path, ...audioMap(a), '-vn', '-c:a', 'aac', '-b:a', '160k', out]);
+    const r = await run(FFMPEG(), ['-hide_banner', '-y', '-loglevel', 'error', '-i', a.path, ...audioMap(a), '-vn', '-c:a', AAC(), '-b:a', '160k', out]);
     if (r.code !== 0) throw new Error(r.stderr);
     return out;
   }
@@ -119,7 +119,7 @@ export async function makeProxy(a: MediaAsset, cacheDir: string): Promise<string
   const r = await run(FFMPEG(), [
     '-hide_banner', '-y', '-loglevel', 'error', '-i', a.path, '-map', '0:v:0', ...(a.hasAudio ? audioMap(a) : []),
     '-vf', `scale='min(1280,iw)':-2${hdrFix(a)}`, ...(await workingVideoArgs('proxy', pw, ph, a.fps || 30)), ...hdrTags(a),
-    ...(a.hasAudio ? ['-c:a', 'aac', '-b:a', '128k'] : ['-an']), '-movflags', '+faststart', tmp,
+    ...(a.hasAudio ? ['-c:a', AAC(), '-b:a', '128k'] : ['-an']), '-movflags', '+faststart', tmp,
   ]);
   if (r.code !== 0) throw new Error(r.stderr);
   fs.renameSync(tmp, out);
@@ -258,7 +258,7 @@ async function makeReversed(a: MediaAsset, dir: string): Promise<string> {
     const seg = path.join(tmp, `seg${String(i).padStart(5, '0')}.mp4`);
     const vf = ['reverse', ...(a.width > 3840 ? ['scale=3840:-2'] : [])].join(',') + hdrFix(a);
     await ff(['-ss', (i * segSec).toFixed(3), '-t', segSec.toFixed(3), '-i', a.path, '-map', '0:v:0', ...(a.hasAudio ? audioMap(a) : []), '-vf', vf,
-      ...(a.hasAudio ? ['-af', 'areverse', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : ['-an']), ...(await variantVideo(a)), seg]);
+      ...(a.hasAudio ? ['-af', 'areverse', '-c:a', AAC(), '-b:a', '192k', '-ar', '48000'] : ['-an']), ...(await variantVideo(a)), seg]);
     parts.unshift(seg); // last segment first
   }
   const list = path.join(tmp, 'list.txt');
@@ -270,7 +270,7 @@ async function makeReversed(a: MediaAsset, dir: string): Promise<string> {
 
 async function makeStabilized(a: MediaAsset, dir: string): Promise<string> {
   const out = path.join(dir, `${a.id}.stabilized.mp4`);
-  const audio = ['-map', '0:v:0', ...(a.hasAudio ? [...audioMap(a), '-c:a', 'aac', '-b:a', '192k'] : ['-an'])];
+  const audio = ['-map', '0:v:0', ...(a.hasAudio ? [...audioMap(a), '-c:a', AAC(), '-b:a', '192k'] : ['-an'])];
   if (await hasFilter('vidstabdetect')) {
     const trf = path.join(dir, `${a.id}.trf`);
     const trfEsc = trf.replace(/\\/g, '/').replace(/:/g, '\\:');
@@ -286,7 +286,7 @@ async function makeStabilized(a: MediaAsset, dir: string): Promise<string> {
 
 async function makeDenoised(a: MediaAsset, dir: string): Promise<string> {
   const out = path.join(dir, `${a.id}.denoised.m4a`);
-  await ff(['-i', a.path, ...audioMap(a), '-vn', '-af', 'highpass=f=70,afftdn=nr=14:nf=-35:tn=1,lowpass=f=15000', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', out]);
+  await ff(['-i', a.path, ...audioMap(a), '-vn', '-af', 'highpass=f=70,afftdn=nr=14:nf=-35:tn=1,lowpass=f=15000', '-c:a', AAC(), '-b:a', '192k', '-ar', '48000', out]);
   return out;
 }
 

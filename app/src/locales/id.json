@@ -806,5 +806,9 @@
  "Speaking…": "Berbicara…",
  "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "Suara pertama juga mengunduh program suara (sekitar 25 MB). Program ini berjalan terpisah dan menyertakan espeak-ng (GPL-3.0) untuk pelafalan.",
  "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "Suara alami ✦ berjalan offline di komputer ini; yang lain adalah suara bawaan komputer Anda.",
- "HDR (PQ / HDR10)": "HDR (PQ / HDR10)"
+ "HDR (PQ / HDR10)": "HDR (PQ / HDR10)",
+ "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe dibuat dengan komponen dan model sumber terbuka ini. Terima kasih kepada semua pembuatnya.",
+ "Licences and credits": "Lisensi dan kredit",
+ "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "Nama produk dan perusahaan yang disebut di Keepframe (seperti format log kamera dan tata letak keyboard yang dinamai editor lain) adalah merek dagang pemiliknya dan hanya dipakai untuk menjelaskan kompatibilitas. Keepframe tidak berafiliasi dengan atau didukung oleh mereka.",
+ "Trademarks": "Merek dagang"
 }

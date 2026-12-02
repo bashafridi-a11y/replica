@@ -11,7 +11,7 @@ import type { EraseArea } from '../shared/erase';
 import { eraseKey, inpaintFrame, LAMA_SIZE } from '../shared/inpaint';
 import { uid } from '../shared/timeline';
 import type { FrameLayer, MediaAsset } from '../shared/types';
-import { workingVideoArgs } from './encoders';
+import { AAC, workingVideoArgs } from './encoders';
 import { FrameReader } from './exporter';
 import { FFMPEG, run } from './ffmpeg';
 import { decodeMatrix } from './media';
@@ -87,7 +87,14 @@ export function inpaintStatus(): { ready: boolean; mb: number; stub: boolean; fi
   return fs.existsSync(f) ? { ready: true, mb: LAMA.mb, stub: false, file: f } : { ready: false, mb: LAMA.mb, stub: false };
 }
 
+/**
+ * The AI eraser model (LaMa) is Apache-2.0, but it was trained on Places365, whose terms allow only non-commercial
+ * research. Until that's cleared, it's switched off in the app; tests switch it on with KEEPFRAME_ALLOW_RESEARCH_MODELS.
+ */
+export const researchModelsAllowed = () => process.env.KEEPFRAME_ALLOW_RESEARCH_MODELS === '1';
+
 export async function downloadInpaintModel(onProgress: (p: number) => void): Promise<void> {
+  if (!researchModelsAllowed()) throw new Error('The AI eraser is not available in this version.');
   const dest = modelPath();
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const part = `${dest}.part`;
@@ -162,7 +169,7 @@ export class InpaintJobs {
       const video = await workingVideoArgs('variant', w, h, fps);
       enc = spawn(FFMPEG(), [
         '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(fps), '-i', 'pipe:0',
-        '-i', asset.path, '-map', '0:v', ...(asset.hasAudio ? ['-map', `1:a:${asset.audioStream ?? 0}`, '-c:a', 'aac', '-b:a', '192k'] : ['-an']),  ...video, '-shortest', '-movflags', '+faststart', tmp,
+        '-i', asset.path, '-map', '0:v', ...(asset.hasAudio ? ['-map', `1:a:${asset.audioStream ?? 0}`, '-c:a', AAC(), '-b:a', '192k'] : ['-an']),  ...video, '-shortest', '-movflags', '+faststart', tmp,
       ], { windowsHide: true });
       done = new Promise((r) => enc!.on('close', (c) => r(c ?? -1)));
       enc.stderr!.on('data', (d: Buffer) => (job.err = (job.err + d.toString()).slice(-2000)));

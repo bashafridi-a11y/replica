@@ -1,3 +1,4 @@
+import { AAC, detectAac } from './encoders';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } from 'electron';
 import { trackObject } from './tracking';
 import { detectScenes } from './scenes';
@@ -18,7 +19,7 @@ import * as piper from './piper';
 import { MatteJobs } from './matte';
 import { TrackJobs } from './tracks';
 import { makePlate } from './plate';
-import { downloadInpaintModel, hasNativeInpaint, InpaintJobs, inpaintStatus } from './inpaint';
+import { downloadInpaintModel, hasNativeInpaint, InpaintJobs, inpaintStatus, researchModelsAllowed } from './inpaint';
 import type { EraseArea } from '../shared/erase';
 import { PACKAGE_EXT, packProject, unpackProject } from './pack';
 import { decodeMatrix } from './media';
@@ -381,7 +382,7 @@ function registerIpc() {
     const raw = path.join(dir, `${id}.webm`);
     const out = path.join(dir, `${id}.m4a`);
     fs.writeFileSync(raw, Buffer.from(bytes));
-    const r = await run(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-vn', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', out]);
+    const r = await run(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-vn', '-c:a', AAC(), '-b:a', '192k', '-ar', '48000', out]);
     fs.rmSync(raw, { force: true });
     if (r.code !== 0) throw new Error(`Couldn't save the recording: ${r.stderr.trim().split('\n').pop()}`);
     const meta = await probe(out);
@@ -456,6 +457,7 @@ function registerIpc() {
   handle('track:cancel', (id: string) => tracks.cancel(id));
   // AI eraser: model file and processing jobs
   handle('inpaint:status', () => inpaintStatus());
+  handle('app:policy', () => ({ aiEraser: researchModelsAllowed() }));
   handle('inpaint:download', () => downloadInpaintModel((p) => progress('inpaint-model', p)));
   handle('inpaint:begin', (projectId: string, asset: MediaAsset, key: string) => inpaints.begin(assets.get(asset.id)?.asset ?? asset, path.join(store.cache(projectId), 'variants'), key));
   handle('inpaint:frame', (id: string, n: number) => inpaints.frame(id, n));
@@ -562,6 +564,7 @@ function macMenu() {
 }
 
 app.whenReady().then(() => {
+  void detectAac(); // the system's AAC encoder where it works (its patent licence is the OS vendor's)
   protocol.handle('media', serveMedia);
   protocol.handle('app', serveApp);
   registerIpc();

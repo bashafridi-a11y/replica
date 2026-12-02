@@ -806,5 +806,9 @@
  "Speaking…": "読み上げ中…",
  "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "最初の音声と一緒に音声プログラム（約25 MB）もダウンロードされます。別のプログラムとして動作し、発音用に espeak-ng（GPL-3.0）を含みます。",
  "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "✦ の自然な音声はこのコンピューター上でオフラインで動作します。その他はコンピューター内蔵の音声です。",
- "HDR (PQ / HDR10)": "HDR (PQ / HDR10)"
+ "HDR (PQ / HDR10)": "HDR (PQ / HDR10)",
+ "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe はこれらのオープンソースの部品とモデルで作られています。作者の皆さんに感謝します。",
+ "Licences and credits": "ライセンスとクレジット",
+ "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "Keepframe に記載の製品名・企業名（カメラのログ形式や他の編集ソフト名を冠したキー配列など）は各所有者の商標であり、互換性の説明にのみ使用しています。Keepframe はそれらと提携しておらず、承認も受けていません。",
+ "Trademarks": "商標"
 }

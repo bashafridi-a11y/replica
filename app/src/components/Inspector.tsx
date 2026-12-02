@@ -849,6 +849,9 @@ function EraserSection({ p, clip, commit, edit }: { p: Project; clip: Clip; comm
   const areas = clip.erase ?? [];
   const isVideo = asset.kind === 'video';
   const [model, setModel] = useState<{ ready: boolean; mb: number } | null>(null);
+  // the AI method is off until its model's training-data licence is cleared (see electron/inpaint.ts)
+  const [aiEraser, setAiEraser] = useState(false);
+  useEffect(() => void api.policy().then((x) => setAiEraser(x.aiEraser)).catch(() => {}), []);
   const [dl, setDl] = useState<number | null>(null);
   const [ai, setAi] = useState<number | null>(null);
   const cancelAi = useRef(false);
@@ -920,7 +923,7 @@ function EraserSection({ p, clip, commit, edit }: { p: Project; clip: Clip; comm
             <select aria-label={t("Area {v0} method", { v0: i + 1 })} value={a.method} onChange={(e) => void setMethod(a.id, e.target.value as EraseArea['method'])} data-testid="erase-method">
               {isVideo && <option value="plate">{t("Clean plate")}</option>}
               <option value="fill">{t("Fill")}</option>
-              <option value="ai">{t("AI")}</option>
+              {(aiEraser || a.method === 'ai') && <option value="ai">{t("AI")}</option>}
             </select>
             <button className="icon-btn" title={t("Remove this area")} aria-label={t("Remove area {v0}", { v0: i + 1 })} onClick={() => commit((c) => { c.erase = (c.erase ?? []).filter((x) => x.id !== a.id); })}><IconTrash /></button>
           </div>

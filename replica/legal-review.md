@@ -12,14 +12,14 @@ Status key: ✅ handled · 🔧 fixed in this review · ⚠️ needs a decision 
 | 2 | **espeak-ng is GPL-3.0** and Keepframe publishes a macOS build of it (with Piper) | Medium: GPL obligations | 🔧 shipped as a separate downloaded program, not in the installer; CI now attaches the exact source to the release. ⚠️ lawyer to confirm the separate-program reading |
 | 3 | **Trademark clearance for "Keepframe" not done** (USPTO, EUIPO, WIPO, stores, domain all "to run") | High: forced rebrand later | ❌ run the searches; a trademark lawyer's clearance before spending on the name |
 | 4 | **Look and feel modelled on CapCut** (trade dress, UI copying) | Medium | ✅ rebranded, original assets and copy. ⚠️ have the lawyer compare screenshots side by side |
-| 5 | **Video format patents**: H.264 (OpenH264 compiled into our own ffmpeg build), AAC, HEVC, ProRes, DNxHR | Medium | ⚠️ see §3; Cisco's free H.264 patent coverage applies only to Cisco's own binaries, not our build |
-| 6 | **The AI eraser model (LaMa)**: code and weights Apache-2.0, but trained on Places365, whose terms are for non-commercial research | Medium (grey area) | ⚠️ lawyer to assess; fallback: offer only the non-AI "fill" and "clean plate" modes commercially |
-| 7 | **EU AI Act, Article 50** (transparency for AI-generated or manipulated audio/video, applies from 2 August 2026) | Medium | ⚠️ likely needs machine-readable marking of AI-generated voices and AI-altered video (for example C2PA metadata) |
+| 5 | **Video format patents**: H.264, AAC, HEVC, ProRes, DNxHR | Medium | 🔧 on macOS and Windows the app now uses the system's own H.264 and AAC encoders first (patents licensed by Apple/Microsoft); our OpenH264 copy is a last resort. ⚠️ see §3 and §10 for what remains |
+| 6 | **The AI eraser model (LaMa)**: code and weights Apache-2.0, but trained on Places365, whose terms are for non-commercial research | Medium (grey area) | 🔧 switched off in the app (can't be chosen or downloaded); Fill and Clean plate, our own code, remain. Can be switched back on (`researchModelsAllowed` in `app/electron/inpaint.ts`) if a lawyer clears it or a model trained on commercially usable data replaces it |
+| 7 | **EU AI Act, Article 50** (transparency for AI-generated or manipulated audio/video, applies from 2 August 2026) | Medium | 🔧 exports that use a synthetic voice or AI edits now say so in their metadata. ⚠️ ask whether signed C2PA content credentials are also needed |
 | 8 | **Face and body processing** (retouch, body shape, tracking, background removal): biometric-data laws (GDPR art. 9, Illinois BIPA) | Low–Medium | ✅ everything runs on the user's device and Keepframe receives nothing. ⚠️ privacy policy must say so; consent wording for features that change how people look |
 | 9 | **No privacy policy, terms of use, EULA or refund policy yet** | High: required by stores, payment providers and law | ❌ write and publish them (§7) |
-| 10 | **Credits for CC BY material** (translation models, 3 voices) must be visible to users | Low | 🔧 added to `resources/LICENSES/THIRD-PARTY.md` (ships in the app). Suggest also an About → Credits screen |
+| 10 | **Credits for CC BY material** (translation models, 3 voices) must be visible to users | Low | 🔧 in `resources/LICENSES/THIRD-PARTY.md` and on screen: Settings → Licences and credits. **These notices must stay**: removing them would break the licences |
 | 11 | **"Dolby Vision" in the HDR menu**, although only the HDR10 base picture is handled | Low–Medium: trademark and misleading claim | 🔧 renamed "HDR (PQ / HDR10)" |
-| 12 | **Competitor names** in keyboard presets ("Premiere", "Final Cut"), camera log names (Sony, ARRI, Apple, Panasonic) and future comparison pages | Low | ✅ descriptive (compatibility) use, no logos. ⚠️ add a "trademarks belong to their owners" notice; keep comparisons truthful and dated |
+| 12 | **Competitor names** in keyboard presets ("Premiere", "Final Cut"), camera log names (Sony, ARRI, Apple, Panasonic) and future comparison pages | Low | 🔧 trademarks notice added to Licences and credits. Keep comparisons truthful and dated |
 
 ## 2. Copyright licences of every third-party part
 
@@ -117,3 +117,21 @@ What this means:
 - Credits added for OPUS-MT (CC BY), onnxruntime-node, tokenizers, Piper, espeak-ng and the CC BY voices (`app/resources/LICENSES/THIRD-PARTY.md`).
 - "Dolby Vision" removed from the HDR menu.
 - The Piper release now includes the exact corresponding source (`.github/workflows/piper.yml`).
+
+## 10. Patent licences: who to contact (only you can sign these)
+
+Using the H.264 and AAC encoders built into macOS and Windows needs **no application**: Apple's and Microsoft's licences cover their built-in codecs for their users. What's left, and where to go:
+
+| What | Who holds the licences | When you need it | Notes |
+| --- | --- | --- | --- |
+| **H.264 / AVC** (any H.264 not done by the OS: our OpenH264 fallback, mainly Linux; decoding inside Electron/Chromium) | **Via LA** (formerly MPEG LA), via-la.com → AVC/H.264 programme | Before selling, if you keep the OpenH264 fallback or ship Linux | Their published terms have had a royalty-free tier for low annual volumes; check the current schedule. Alternative: ship without OpenH264 on Linux, or have the app download **Cisco's own OpenH264 binary** (openh264.org), which Cisco's licence already covers |
+| **AAC** (ffmpeg's encoder, used on Linux and when the OS one is missing) | **Via LA** → AAC programme | If you keep ffmpeg's AAC encoder | Mac/Windows now use the OS encoder first |
+| **HEVC / H.265** | **Access Advance** (accessadvance.com) and **Via LA** (HEVC/VVC programme) | Only if you encode HEVC yourself | Keepframe only uses hardware/OS HEVC encoders |
+| **ProRes** | **Apple** (ProRes licensing programme, via Apple's ProRes developer page) | Before advertising "ProRes export" | ffmpeg's `prores_ks` is an independent reimplementation; ask the lawyer, or call it "ProRes-compatible" |
+| **DNxHR** (SMPTE VC-3) | **Avid** | Same question as ProRes | |
+| **VP9 / AV1** | Royalty-free from Google/AOMedia; Sisvel runs a separate pool claiming patents | Only if you add these formats | |
+
+Also required before selling, from Apple and Microsoft (these are accounts, not patent licences):
+- **Apple Developer Program** ($99/year): signing and notarising the macOS app (already set up in the release workflow) and the iOS app.
+- **Windows code signing**: a certificate from a certificate authority, or Microsoft's Trusted Signing (Azure) service; plus a **Microsoft Partner Center** account if you publish in the Microsoft Store.
+- **Google Play Console** ($25 once) for Android.

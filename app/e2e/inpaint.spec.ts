@@ -28,7 +28,7 @@ test('AI eraser: process a video and a photo; processed copy in preview and expo
   const photo = path.join(tmp, 'photo.png');
   ff(['-f', 'lavfi', '-i', 'color=c=0x406080:s=640x360:r=30:d=3', '-f', 'lavfi', '-i', 'sine=d=3', '-shortest', '-vf', 'drawbox=x=300:y=160:w=40:h=40:color=white:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '12', '-c:a', 'aac', still]);
   ff(['-f', 'lavfi', '-i', 'color=c=0x406080:s=640x360', '-frames:v', '1', '-vf', 'drawbox=x=300:y=160:w=40:h=40:color=white:t=fill', photo]);
-  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_DATA: path.join(tmp, 'data'), KEEPFRAME_INPAINT_STUB: '1' } });
+  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_ALLOW_RESEARCH_MODELS: '1', KEEPFRAME_DATA: path.join(tmp, 'data'), KEEPFRAME_INPAINT_STUB: '1' } });
   const page = await app.firstWindow();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -102,7 +102,7 @@ test('AI eraser: the native runtime (onnxruntime-node) loads in the app and runs
   fs.copyFileSync(path.join(root, 'tests', 'fixtures', 'tiny-inpaint.onnx'), path.join(models, 'lama_fp32.onnx'));
   const still = path.join(tmp, 'still.mp4');
   ff(['-f', 'lavfi', '-i', 'color=c=0x406080:s=640x360:r=30:d=2', '-vf', 'drawbox=x=300:y=160:w=40:h=40:color=white:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '12', still]);
-  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_DATA: path.join(tmp, 'data'), KEEPFRAME_MODELS: models } });
+  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_ALLOW_RESEARCH_MODELS: '1', KEEPFRAME_DATA: path.join(tmp, 'data'), KEEPFRAME_MODELS: models } });
   const page = await app.firstWindow();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -144,7 +144,7 @@ test('AI eraser without the native runtime (Intel Macs): WebAssembly reads the d
   fs.copyFileSync(path.join(root, 'tests', 'fixtures', 'tiny-inpaint.onnx'), path.join(models, 'lama_fp32.onnx'));
   const still = path.join(tmp, 'still.mp4');
   ff(['-f', 'lavfi', '-i', 'color=c=0x406080:s=640x360:r=30:d=2', '-vf', 'drawbox=x=300:y=160:w=40:h=40:color=white:t=fill', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '12', still]);
-  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_DATA: path.join(tmp, 'data'), KEEPFRAME_MODELS: models, KEEPFRAME_NO_NATIVE_AI: '1' } });
+  const app = await electron.launch({ args: [root, '--no-sandbox'], cwd: root, env: { ...process.env, KEEPFRAME_ALLOW_RESEARCH_MODELS: '1', KEEPFRAME_DATA: path.join(tmp, 'data'), KEEPFRAME_MODELS: models, KEEPFRAME_NO_NATIVE_AI: '1' } });
   const page = await app.firstWindow();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

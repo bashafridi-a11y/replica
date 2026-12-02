@@ -806,5 +806,9 @@
  "Speaking…": "正在朗读…",
  "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "首次下载语音时也会下载语音程序（约 25 MB）。它作为独立程序运行，包含用于发音的 espeak-ng（GPL-3.0）。",
  "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "✦ 自然语音在本机离线运行；其他是电脑自带的语音。",
- "HDR (PQ / HDR10)": "HDR (PQ / HDR10)"
+ "HDR (PQ / HDR10)": "HDR (PQ / HDR10)",
+ "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe 基于这些开源组件和模型构建。感谢所有创作者。",
+ "Licences and credits": "许可与致谢",
+ "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "Keepframe 中提到的产品和公司名称（例如相机 Log 格式以及以其他剪辑软件命名的快捷键方案）是其各自所有者的商标，仅用于说明兼容性。Keepframe 与它们无关联，也未获其认可。",
+ "Trademarks": "商标"
 }

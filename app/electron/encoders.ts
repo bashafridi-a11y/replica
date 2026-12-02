@@ -9,6 +9,24 @@ const HW: Record<string, { h264: string[]; hevc: string[] }> = {
   linux: { h264: ['h264_nvenc', 'h264_qsv'], hevc: ['hevc_nvenc', 'hevc_qsv'] },
 };
 
+/** The operating system's own H.264 encoder, whose patent licence the OS vendor holds. */
+export const OS_ENCODER: Record<string, string> = { darwin: 'h264_videotoolbox', win32: 'h264_mf' };
+
+/**
+ * The AAC encoder: the operating system's (macOS AudioToolbox, Windows Media Foundation) when it works, for the same
+ * reason; ffmpeg's own otherwise. Detected once at start; `aac` until then.
+ */
+let aacName = 'aac';
+export const AAC = () => aacName;
+export async function detectAac(): Promise<string> {
+  const cand = process.platform === 'darwin' ? 'aac_at' : process.platform === 'win32' ? 'aac_mf' : '';
+  if (cand) {
+    const r = await run(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=d=0.2', '-c:a', cand, '-b:a', '128k', '-f', 'null', '-']).catch(() => ({ code: -1 }));
+    if (r.code === 0) aacName = cand;
+  }
+  return aacName;
+}
+
 let encoderCache: Promise<EncoderInfo> | null = null;
 /** Encoders that actually work on this machine (a 1-frame test encode each), hardware first. */
 export function detectEncoders(): Promise<EncoderInfo> {
@@ -45,10 +63,15 @@ export function workingFileArgs(enc: string, kind: WorkingFile, w: number, h: nu
   return ['-c:v', enc, '-b:v', `${mbps.toFixed(1)}M`, ...common, ...(enc === 'libopenh264' ? ['-allow_skip_frames', '0'] : [])];
 }
 
-/** The H.264 encoder for working files: software first (same result on every machine), then hardware. */
+/**
+ * The H.264 encoder for working files. The operating system's own encoder comes before OpenH264 (macOS VideoToolbox,
+ * Windows Media Foundation): Apple and Microsoft license the H.264 patents for their encoders, while our OpenH264 copy
+ * isn't Cisco's patent-licensed binary. x264 is only present in development builds.
+ */
 export async function workingEncoder(): Promise<string> {
   const { h264 } = await detectEncoders();
-  const enc = h264.find((e) => e === 'libx264') ?? h264.find((e) => e === 'libopenh264') ?? h264[0];
+  const os = OS_ENCODER[process.platform];
+  const enc = h264.find((e) => e === 'libx264') ?? h264.find((e) => e === os) ?? h264.find((e) => e === 'libopenh264') ?? h264[0];
   if (!enc) throw new Error('No H.264 encoder works on this computer, so Keepframe can\'t prepare this clip.');
   return enc;
 }

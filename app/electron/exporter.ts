@@ -14,7 +14,7 @@ import { describeFrame, frameLayers, LayerDesc, sourceKey } from '../shared/fram
 import { exportSize } from '../shared/layout';
 import { findClip, projectDuration, uid } from '../shared/timeline';
 import type { ExportSettings, FrameLayer, Project } from '../shared/types';
-import { detectEncoders } from './encoders';
+import { AAC, detectEncoders } from './encoders';
 import { FFMPEG, FFPROBE, run } from './ffmpeg';
 import { decodeMatrix } from './media';
 export { detectEncoders };
@@ -199,7 +199,7 @@ export class Exporter {
     const tmpOutFor = path.join(path.dirname(args.outPath), `.${path.basename(args.outPath, ext)}.part${ext}`);
     if (fmt === 'audio') {
       // audio only: no frames to render, just encode the mix
-      const proc = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', mix, ...chapIn, '-map', '0:a', ...chapMap(1), '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', tmpOutFor], { windowsHide: true });
+      const proc = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', mix, ...chapIn, '-map', '0:a', ...chapMap(1), '-c:a', AAC(), '-b:a', '256k', '-movflags', '+faststart', tmpOutFor], { windowsHide: true });
       const job: Job = {
         id, project, fps: settings.fps, frames: 0, w, h, k: 1, outPath: args.outPath, tmpOut: tmpOutFor, dir, enc: proc, encErr: '',
         encDone: new Promise((r) => proc.on('close', (c) => r(c ?? -1))), readers: new Map(), images: new Map(), failed: null,
@@ -242,7 +242,7 @@ export class Exporter {
       FFMPEG(),
       ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(settings.fps), '-i', 'pipe:0',
         '-i', mix, ...chapIn, '-map', '0:v', '-map', '1:a', ...chapMap(2), '-vf', `vflip,format=${master ? master.pixFmt : 'yuv420p'}`, ...(master ? master.video : encoderArgs(enc, settings, w, h)),
-        ...(master ? ['-c:a', 'pcm_s16le'] : ['-c:a', 'aac', '-b:a', '192k']), '-t', (total / 1000).toFixed(3), '-movflags', '+faststart', tmpOut],
+        ...(master ? ['-c:a', 'pcm_s16le'] : ['-c:a', AAC(), '-b:a', '192k']), '-t', (total / 1000).toFixed(3), '-movflags', '+faststart', tmpOut],
       { windowsHide: true },
     );
     const job: Job = {

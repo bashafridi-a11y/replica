@@ -400,6 +400,8 @@ export interface Api {
   piperDownload(id: string): Promise<void>;
   /** the third-party licences and credits file shipped with the app (markdown) */
   licences(): Promise<string>;
+  /** features switched off until their licences are cleared */
+  policy(): Promise<{ aiEraser: boolean }>;
   piperCancel(): Promise<void>;
   piperRemove(id: string): Promise<void>;
   segmenterModel(): Promise<Uint8Array>;
