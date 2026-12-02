@@ -38,6 +38,14 @@ ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=220:d=$(echo "$n" | a
   const page = await app.firstWindow();
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // the licences and credits are one click away in Settings
+  await page.getByTestId('settings').click();
+  await page.getByTestId('open-credits').click();
+  await expect(page.getByTestId('credits')).toContainText('espeak-ng');
+  await expect(page.getByTestId('credits')).toContainText('OPUS-MT');
+  await expect(page.getByTestId('trademarks')).toBeVisible();
+  await page.getByTestId('credits').getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Done' }).click();
   await page.getByTestId('new-project').click();
   await page.getByTestId('aspect-16:9').click();
   await page.getByTestId('create-project').click();
@@ -67,6 +75,15 @@ ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=220:d=$(echo "$n" | a
   expect(args).toContain('--length_scale');
   expect(fs.readFileSync(`${log}.text`, 'utf8')).toBe(words);
   expect(args.join(' ')).not.toContain('Welcome');
+  // the export says it contains a synthetic voice (AI transparency), in its metadata
+  const out = path.join(tmp, 'out.mp4');
+  await app.evaluate(({ dialog }: any, f: string) => { dialog.showSaveDialog = (async () => ({ canceled: false, filePath: f })) as never; }, out);
+  await page.getByTestId('export').click();
+  await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: '480p' }).click();
+  await page.getByTestId('export-start').click();
+  await expect(page.getByTestId('export-done')).toBeVisible({ timeout: 120_000 });
+  const tags = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format_tags', '-of', 'json', out]).toString();
+  expect(tags).toContain('synthetic (text-to-speech) voice');
   expect(errors).toEqual([]);
   await app.close();
 });

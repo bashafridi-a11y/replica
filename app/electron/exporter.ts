@@ -4,6 +4,7 @@
 
 import { expandCompounds } from '../shared/compound';
 import { chapters, ffmetadata } from '../shared/chapters';
+import { disclosureMetadata } from '../shared/disclosure';
 import { ChildProcess, spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -193,7 +194,7 @@ export class Exporter {
       fs.writeFileSync(meta, ffmetadata(chap));
       chapIn.push('-f', 'ffmetadata', '-i', meta);
     }
-    const chapMap = (index: number) => (chap.length ? ['-map_metadata', String(index), '-map_chapters', String(index)] : []);
+    const chapMap = (index: number) => [...(chap.length ? ['-map_metadata', String(index), '-map_chapters', String(index)] : []), ...disclosureMetadata(args.project)];
     const ext = path.extname(args.outPath) || (fmt === 'gif' ? '.gif' : fmt === 'audio' ? '.m4a' : fmt === 'mov' ? '.mov' : '.mp4');
     const tmpOutFor = path.join(path.dirname(args.outPath), `.${path.basename(args.outPath, ext)}.part${ext}`);
     if (fmt === 'audio') {

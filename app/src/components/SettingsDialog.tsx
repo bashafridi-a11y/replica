@@ -4,12 +4,14 @@ import { api } from '../lib/api';
 import { useStore } from '../lib/store';
 import { COMMANDS, KEYMAPS, keysFor, prettyCombo, type Command, type KeymapId } from '../../shared/keymap';
 import { LANGUAGES, setLanguage, t } from '../lib/i18n';
+import { Credits } from './Credits';
 
 const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const [s, setS] = useState<Settings | null>(null);
   const [enc, setEnc] = useState<EncoderInfo | null>(null);
+  const [credits, setCredits] = useState(false);
   const [cache, setCache] = useState<{ bytes: number; dir: string } | null>(null);
   useEffect(() => {
     void api.getSettings().then(setS);
@@ -74,7 +76,11 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
           </div>
           <div className="note">{t("They're rebuilt automatically when you open a project.")}</div>
         </div>
-        <div className="actions"><button className="btn primary" onClick={onClose}>{t("Done")}</button></div>
+        <div className="actions" style={{ justifyContent: 'space-between' }}>
+          <button className="btn ghost" onClick={() => setCredits(true)} data-testid="open-credits">{t("Licences and credits")}</button>
+          <button className="btn primary" onClick={onClose}>{t("Done")}</button>
+        </div>
+        {credits && <Credits onClose={() => setCredits(false)} />}
       </div>
     </div>
   );

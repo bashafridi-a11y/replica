@@ -396,12 +396,18 @@ function registerIpc() {
     else await tts.speak(a.text, a.voice, a.rate, out);
     const meta = await probe(out);
     const words = a.text.trim().split(/\s+/).slice(0, 4).join(' ');
-    const asset: MediaAsset = { ...meta, generated: 'voice', name: `Voice · ${words}${a.text.trim().split(/\s+/).length > 4 ? '…' : ''}`, id: uid('ast'), status: 'processing' };
+    const asset: MediaAsset = { ...meta, generated: 'voice', synthetic: true, name: `Voice · ${words}${a.text.trim().split(/\s+/).length > 4 ? '…' : ''}`, id: uid('ast'), status: 'processing' };
     allowAsset(asset);
     processAsset(a.projectId, asset);
     return asset;
   });
 
+  // open-source licences and credits, shown in Settings → Licences and credits
+  handle('app:licences', () => {
+    const rp = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath ?? '';
+    for (const f of [path.join(rp, 'LICENSES', 'THIRD-PARTY.md'), path.join(__dirname, '..', '..', 'resources', 'LICENSES', 'THIRD-PARTY.md')]) if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8');
+    return '';
+  });
   handle('seg:model', () => {
     for (const dir of RESOURCES) {
       const f = path.join(dir, 'selfie_segmenter.tflite');
@@ -577,7 +583,11 @@ app.whenReady().then(() => {
     },
   });
   win.once('ready-to-show', () => win?.show());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // links (licences, sources) open in the user's browser; only https, never inside the app
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\/[^\s]+$/.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith('http://localhost:5173') && !url.startsWith('app://bundle/')) e.preventDefault();
   });

@@ -427,3 +427,10 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .nv-row { display: flex; align-items: center; gap: 6px; }
 .nv-row .nv-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-xs); }
 .nv-row .btn { height: 24px; padding: 0 8px; font-size: var(--text-xs); }
+
+/* licences and credits */
+.modal.credits { width: min(760px, 92vw); }
+.modal.credits h3 { margin: 14px 0 6px; font-size: var(--text-sm); }
+.credits-table { width: 100%; border-collapse: collapse; font-size: var(--text-xs); margin-bottom: 8px; }
+.credits-table th, .credits-table td { text-align: start; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+.credits-table a { color: var(--accent); word-break: break-all; }

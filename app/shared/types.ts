@@ -25,6 +25,7 @@ export interface MediaAsset {
   audioTracks?: number; // how many audio tracks the file has, when more than one
   pixFmt?: string; // video pixel format (the browser can't play every H.264 kind)
   generated?: 'sticker' | 'voice' | 'freeze'; // made by the app, not the user's own media
+  synthetic?: boolean; // speech made by text to speech (not a recording of a person)
   codec: string;
   sizeBytes: number;
   proxyPath?: string;
@@ -397,6 +398,8 @@ export interface Api {
   /** natural offline voices (Piper): what's offered and downloaded */
   piperStatus(): Promise<{ supported: boolean; program: boolean; voices: { id: string; name: string; lang: string; mb: number; ready: boolean }[] }>;
   piperDownload(id: string): Promise<void>;
+  /** the third-party licences and credits file shipped with the app (markdown) */
+  licences(): Promise<string>;
   piperCancel(): Promise<void>;
   piperRemove(id: string): Promise<void>;
   segmenterModel(): Promise<Uint8Array>;
