@@ -119,6 +119,7 @@ function MediaTab() {
         <div className="note">{t("or drop videos, photos and sound here")}</div>
       </div>
       <SourceViewer />
+      <MulticamDialog />
       {visual.length > 0 && (
         <div className="lib-bar">
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Search names, keywords and what's said")} aria-label={t("Search media")} data-testid="media-search" />
@@ -165,6 +166,39 @@ function MediaTab() {
           )))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Pick the angles (videos filmed at the same time) for a multicam clip; they're lined up by their sound. */
+function MulticamDialog() {
+  const pick = useStore((s) => s.multicamPick);
+  const all = useStore((s) => s.project!.assets);
+  const [busy, setBusy] = useState(false);
+  if (!pick) return null;
+  const vids = all.filter((a) => a.kind === 'video' && a.status !== 'offline');
+  const close = () => useStore.getState().setMulticamPick(null);
+  const toggle = (id: string) => useStore.getState().setMulticamPick(pick.includes(id) ? pick.filter((x) => x !== id) : [...pick, id]);
+  return (
+    <div className="scrim" onMouseDown={close}>
+      <div className="modal" style={{ width: 400 }} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={t("Create multicam")}>
+        <h2>{t("Create multicam")}</h2>
+        <div className="note">{t("Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.")}</div>
+        <div className="mc-list">
+          {vids.map((a) => (
+            <label key={a.id} className="check" title={a.hasAudio ? '' : t('No sound: can’t be lined up')}>
+              <input type="checkbox" checked={pick.includes(a.id)} disabled={!a.hasAudio} onChange={() => toggle(a.id)} data-testid="mc-angle" />  {a.name}{!a.hasAudio && ` · ${t('no sound')}`}
+            </label>
+          ))}
+        </div>
+        <div className="note">{t("The first video you tick is angle 1 and gives the sound; you can change that later.")}</div>
+        <div className="actions" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          <button className="btn ghost" onClick={close}>{t("Cancel")}</button>
+          <button className="btn primary" disabled={pick.length < 2 || busy} onClick={async () => { setBusy(true); try { await A.createMulticam(pick.filter((id) => vids.some((v) => v.id === id))); close(); } finally { setBusy(false); } }} data-testid="mc-create">
+            {busy ? <span className="spinner" /> : t("Line up and create")}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -293,6 +327,7 @@ function AssetMenu({ a, at, onClose }: { a: MediaAsset; at: { x: number; y: numb
           <button key={r} className={(a.rating ?? 0) === r ? 'on' : ''} title={r ? tn(r, '{n} star', '{n} stars', { n: r }) : t('No rating')} onClick={() => { onClose(); A.updateProject((p) => setRating(p, [a.id], r)); }} data-testid={`rate-${r}`}>{r ? '★'.repeat(r) : '☆'}</button>
         ))}
       </div>
+      {a.kind === 'video' && item(t("Create multicam…"), () => useStore.getState().setMulticamPick([a.id]))}
       {item(t("Add keywords…"), () => void ask(t("Keywords, separated by commas"), '').then((v) => v && A.updateProject((p) => addKeywords(p, [a.id], parseKeywords(v)))))}
       {(a.keywords ?? []).map((k) => item(t("Remove keyword #{k}", { k }), () => A.updateProject((p) => removeKeyword(p, [a.id], k))))}
       {(bins.length > 0 || a.bin) && <div className="ctx-sep" />}

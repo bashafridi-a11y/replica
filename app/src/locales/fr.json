@@ -785,5 +785,20 @@
  "Tracked": "Suivi",
  "Tracked for {s} s": "Suivi pendant {s} s",
  "Tracked, but the object was lost after {s} s: check the end.": "Suivi, mais l'objet a été perdu après {s} s : vérifiez la fin.",
- "Tracking": "Suivi"
+ "Tracking": "Suivi",
+ "Create multicam": "Créer un multicam",
+ "Create multicam…": "Créer un multicam…",
+ "Line up and create": "Aligner et créer",
+ "Lined up, but “{name}” may be off: check it, and move its clip inside the multicam if needed.": "Aligné, mais « {name} » peut être décalé : vérifiez-le et déplacez son clip dans le multicam si besoin.",
+ "Multicam": "Multicam",
+ "Multicam ready: press 1–{n} to switch angle at the playhead": "Multicam prêt : appuyez sur 1–{n} pour changer d'angle à la tête de lecture",
+ "No sound: can’t be lined up": "Pas de son : impossible d'aligner",
+ "Pick at least two videos filmed at the same time": "Choisissez au moins deux vidéos filmées en même temps",
+ "Play, then press 1–{n} to cut to an angle at the playhead. Each cut can be trimmed like any other.": "Lancez la lecture et appuyez sur 1–{n} pour couper vers un angle. Chaque coupe s'ajuste comme les autres.",
+ "Sound from": "Son de",
+ "Still reading the sound of these clips. Try again in a moment.": "Lecture du son de ces clips en cours. Réessayez dans un instant.",
+ "The first video you tick is angle 1 and gives the sound; you can change that later.": "La première vidéo cochée est l'angle 1 et fournit le son ; modifiable ensuite.",
+ "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "Cochez les vidéos filmées au même moment. Elles sont alignées par le son : chacune doit l'avoir enregistré.",
+ "no sound": "pas de son",
+ "“{name}” has no sound, so it can’t be lined up by sound": "« {name} » n'a pas de son : impossible de l'aligner par le son"
 }

@@ -785,5 +785,20 @@
  "Tracked": "Terlacak",
  "Tracked for {s} s": "Terlacak selama {s} dtk",
  "Tracked, but the object was lost after {s} s: check the end.": "Terlacak, tetapi objek hilang setelah {s} dtk: periksa bagian akhir.",
- "Tracking": "Pelacakan"
+ "Tracking": "Pelacakan",
+ "Create multicam": "Buat multikamera",
+ "Create multicam…": "Buat multikamera…",
+ "Line up and create": "Selaraskan dan buat",
+ "Lined up, but “{name}” may be off: check it, and move its clip inside the multicam if needed.": "Sudah selaras, tetapi “{name}” mungkin meleset: periksa, dan geser klipnya di dalam multikamera bila perlu.",
+ "Multicam": "Multikamera",
+ "Multicam ready: press 1–{n} to switch angle at the playhead": "Multikamera siap: tekan 1–{n} untuk ganti sudut di playhead",
+ "No sound: can’t be lined up": "Tanpa suara: tidak bisa diselaraskan",
+ "Pick at least two videos filmed at the same time": "Pilih setidaknya dua video yang direkam bersamaan",
+ "Play, then press 1–{n} to cut to an angle at the playhead. Each cut can be trimmed like any other.": "Putar, lalu tekan 1–{n} untuk memotong ke sudut di playhead. Setiap potongan bisa dipangkas seperti biasa.",
+ "Sound from": "Suara dari",
+ "Still reading the sound of these clips. Try again in a moment.": "Suara klip-klip ini masih dibaca. Coba lagi sebentar lagi.",
+ "The first video you tick is angle 1 and gives the sound; you can change that later.": "Video pertama yang dicentang menjadi sudut 1 dan sumber suara; bisa diubah nanti.",
+ "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "Centang video yang direkam pada saat yang sama. Video diselaraskan lewat suaranya, jadi masing-masing harus merekam suara.",
+ "no sound": "tanpa suara",
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” tidak bersuara, jadi tidak bisa diselaraskan lewat suara"
 }

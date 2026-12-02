@@ -109,6 +109,7 @@ export interface Clip {
   kind: ClipKind;
   /** compound clip: plays a stretch (inMs, durationMs) of another timeline of the project */
   compound?: { timelineId: string };
+  multicam?: { angle: number; audio: number }; // a compound clip of synced camera angles: the one shown, the one heard
   assetId?: string;
   startMs: number; // position on the timeline
   durationMs: number;
@@ -285,6 +286,7 @@ export interface Timeline {
   tracks: Track[];
   markers?: Marker[];
   soundEvents?: SoundEvent[];
+  angles?: string[]; // multicam: the angle tracks' ids, in angle order
 }
 
 /** A point on the timeline: clips snap to it; named ones become chapters when exporting. */

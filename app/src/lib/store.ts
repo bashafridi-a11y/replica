@@ -34,6 +34,8 @@ interface State {
   toasts: Toast[];
   picking: ((hex: string) => void) | null; // eyedropper on the preview
   trackPick: string | null; // object tracking: the clip whose object is being boxed on the preview
+  multicamPick: string[] | null; // the Create multicam dialog, with the assets ticked
+  setMulticamPick(ids: string[] | null): void;
   setTrackPick(id: string | null): void;
   previewQuality: 'full' | 'half' | 'quarter';
   setPreviewQuality(q: 'full' | 'half' | 'quarter'): void;
@@ -96,6 +98,8 @@ export const useStore = create<State>((set, get) => ({
   toasts: [],
   picking: null,
   trackPick: null,
+  multicamPick: null,
+  setMulticamPick: (ids) => set({ multicamPick: ids }),
   setTrackPick: (id) => set({ trackPick: id }),
   previewQuality: 'full',
   setPreviewQuality: (q) => set({ previewQuality: q }),

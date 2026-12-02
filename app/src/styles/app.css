@@ -416,3 +416,8 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 /* object tracking */
 .track-hint { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); background: var(--accent); color: #fff; padding: 4px 10px; border-radius: var(--radius); font-size: var(--text-xs); pointer-events: none; z-index: 5; }
 .track-box { position: absolute; border: 2px dashed var(--accent); background: rgba(255, 255, 255, 0.08); pointer-events: none; z-index: 5; }
+
+/* multicam */
+.angle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; }
+.angle-grid .btn { justify-content: flex-start; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-xs); }
+.mc-list { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; margin: 8px 0; }

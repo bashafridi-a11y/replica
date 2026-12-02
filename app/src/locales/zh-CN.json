@@ -785,5 +785,20 @@
  "Tracked": "已跟踪",
  "Tracked for {s} s": "已跟踪 {s} 秒",
  "Tracked, but the object was lost after {s} s: check the end.": "已跟踪，但物体在 {s} 秒后丢失：请检查结尾。",
- "Tracking": "跟踪"
+ "Tracking": "跟踪",
+ "Create multicam": "创建多机位",
+ "Create multicam…": "创建多机位…",
+ "Line up and create": "对齐并创建",
+ "Lined up, but “{name}” may be off: check it, and move its clip inside the multicam if needed.": "已对齐，但“{name}”可能有偏差：请检查，必要时在多机位内移动其片段。",
+ "Multicam": "多机位",
+ "Multicam ready: press 1–{n} to switch angle at the playhead": "多机位已就绪：按 1–{n} 在播放头处切换机位",
+ "No sound: can’t be lined up": "无声音：无法对齐",
+ "Pick at least two videos filmed at the same time": "请至少选择两个同时拍摄的视频",
+ "Play, then press 1–{n} to cut to an angle at the playhead. Each cut can be trimmed like any other.": "播放时按 1–{n} 在播放头处切到某个机位。每个切点都能像普通剪辑一样修剪。",
+ "Sound from": "声音来自",
+ "Still reading the sound of these clips. Try again in a moment.": "仍在读取这些片段的声音，请稍后再试。",
+ "The first video you tick is angle 1 and gives the sound; you can change that later.": "你勾选的第一个视频是机位 1 并提供声音；之后可以更改。",
+ "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "勾选同一时刻拍摄的视频。它们按声音对齐，所以每个都需要录到声音。",
+ "no sound": "无声音",
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}”没有声音，无法按声音对齐"
 }

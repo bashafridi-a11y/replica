@@ -785,5 +785,20 @@
  "Tracked": "ट्रैक हो गया",
  "Tracked for {s} s": "{s} सेकंड तक ट्रैक हुआ",
  "Tracked, but the object was lost after {s} s: check the end.": "ट्रैक हुआ, पर {s} सेकंड बाद वस्तु खो गई: अंत जाँचें।",
- "Tracking": "ट्रैकिंग"
+ "Tracking": "ट्रैकिंग",
+ "Create multicam": "मल्टीकैम बनाएँ",
+ "Create multicam…": "मल्टीकैम बनाएँ…",
+ "Line up and create": "मिलाएँ और बनाएँ",
+ "Lined up, but “{name}” may be off: check it, and move its clip inside the multicam if needed.": "मिला दिया, पर “{name}” थोड़ा हटा हो सकता है: जाँचें, और ज़रूरत हो तो मल्टीकैम के अंदर उसकी क्लिप खिसकाएँ।",
+ "Multicam": "मल्टीकैम",
+ "Multicam ready: press 1–{n} to switch angle at the playhead": "मल्टीकैम तैयार: प्लेहेड पर कोण बदलने के लिए 1–{n} दबाएँ",
+ "No sound: can’t be lined up": "आवाज़ नहीं: मिलाया नहीं जा सकता",
+ "Pick at least two videos filmed at the same time": "एक साथ फ़िल्माए गए कम से कम दो वीडियो चुनें",
+ "Play, then press 1–{n} to cut to an angle at the playhead. Each cut can be trimmed like any other.": "चलाएँ, फिर प्लेहेड पर किसी कोण पर कट करने के लिए 1–{n} दबाएँ। हर कट बाकी की तरह ट्रिम हो सकता है।",
+ "Sound from": "आवाज़ यहाँ से",
+ "Still reading the sound of these clips. Try again in a moment.": "इन क्लिप की आवाज़ अभी पढ़ी जा रही है। थोड़ी देर में फिर कोशिश करें।",
+ "The first video you tick is angle 1 and gives the sound; you can change that later.": "आप जो पहला वीडियो चुनेंगे वह कोण 1 होगा और उसी की आवाज़ होगी; बाद में बदल सकते हैं।",
+ "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "एक ही समय फ़िल्माए गए वीडियो चुनें। ये आवाज़ से मिलाए जाते हैं, इसलिए हर एक में आवाज़ रिकॉर्ड होनी चाहिए।",
+ "no sound": "आवाज़ नहीं",
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” में आवाज़ नहीं है, इसलिए आवाज़ से मिलाया नहीं जा सकता"
 }

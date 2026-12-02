@@ -38,7 +38,21 @@ function expandTracks(p: Project, tracks: Track[], depth: number): Track[] {
       const inner = timelineOf(p, c);
       if (!inner) continue;
       // compounds inside compounds first
-      for (const it of expandTracks(p, inner.tracks, depth + 1)) {
+      // multicam: only the angle shown (silent unless it's also the one heard) and the angle heard (sound only)
+      const pick = (tracks: Track[]): Track[] => {
+        if (!c.multicam || !inner.angles) return tracks;
+        const out2: Track[] = [];
+        for (const it of tracks) {
+          const k = inner.angles.indexOf(it.id);
+          if (k < 0) continue;
+          const shown = k === c.multicam.angle;
+          const heard = k === c.multicam.audio;
+          if (!shown && !heard) continue;
+          out2.push(shown && heard ? it : { ...it, clips: it.clips.map((ic) => (shown ? { ...ic, volume: 0, keyframes: ic.keyframes ? { ...ic.keyframes, volume: undefined } : undefined } : { ...ic, audioOnly: true })) });
+        }
+        return out2;
+      };
+      for (const it of expandTracks(p, pick(inner.tracks), depth + 1)) {
         out.push({ ...it, id: `${track.id}~${c.id}~${it.id}`, hidden: track.hidden || it.hidden, muted: track.muted || it.muted, clips: it.clips.flatMap((ic) => placeInside(c, ic)) });
       }
     }

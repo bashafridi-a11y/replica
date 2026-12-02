@@ -30,6 +30,7 @@ import type { MediaAsset, Project, TextStyle } from '../../shared/types';
 import { api } from './api';
 import { soloProject, speechFromLines } from '../../shared/library';
 import { pinKeyframes } from '../../shared/tracker';
+import { makeMulticam, multicamAt, switchAngle, syncAngles } from '../../shared/multicam';
 import { useStore } from './store';
 import { t, tk, tn } from './i18n';
 import { onsets } from '../../shared/beats';
@@ -768,4 +769,42 @@ export function pinToTrack(trackedId: string, targetId: string) {
   if (!kf) return S().toast(t('That clip doesn\'t overlap the tracked part.'));
   S().commit((pp) => updateClip(pp, targetId, (cc) => { cc.keyframes = { ...(cc.keyframes ?? {}), x: kf.x, y: kf.y }; }), [targetId]);
   S().toast(t('Pinned: it now follows the object'), 'success');
+}
+
+// ---------- multicam ----------
+/**
+ * Make a multicam clip from video assets, lined up by their sound, at the playhead. Waits for waveforms that are
+ * still being made. Warns when an angle couldn't be lined up with confidence.
+ */
+export async function createMulticam(assetIds: string[]) {
+  const assets = assetIds.map((id) => P().assets.find((a) => a.id === id)).filter((a): a is MediaAsset => !!a && a.kind === 'video');
+  if (assets.length < 2) return S().toast(t('Pick at least two videos filmed at the same time'));
+  const silent = assets.filter((a) => !a.hasAudio);
+  if (silent.length) return S().toast(t('“{name}” has no sound, so it can’t be lined up by sound', { name: silent[0].name }), 'error');
+  // waveforms are made at import; wait for any still coming
+  for (let i = 0; i < 120 && assets.some((a) => !P().assets.find((x) => x.id === a.id)?.waveformPath); i++) await new Promise((r) => setTimeout(r, 500));
+  const fresh = assets.map((a) => P().assets.find((x) => x.id === a.id)!);
+  if (fresh.some((a) => !a.waveformPath)) return S().toast(t('Still reading the sound of these clips. Try again in a moment.'));
+  const peaks = await Promise.all(fresh.map((a) => loadPeaks(a.waveformPath!)));
+  const { startMs, confidence } = syncAngles(peaks);
+  let id = '';
+  S().commit((p) => {
+    const r = makeMulticam(p, fresh, startMs, S().playheadMs, tk('Multicam'));
+    id = r.clipId;
+    return r.project;
+  });
+  S().select([id]);
+  const unsure = fresh.filter((_, k) => k > 0 && confidence[k] < 0.15);
+  S().toast(unsure.length ? t('Lined up, but “{name}” may be off: check it, and move its clip inside the multicam if needed.', { name: unsure[0].name }) : t('Multicam ready: press 1–{n} to switch angle at the playhead', { n: Math.min(9, fresh.length) }), unsure.length ? 'info' : 'success');
+}
+
+/** Switch the multicam angle at the playhead (keys 1–9). One undo step. */
+export function multicamSwitch(angle: number): boolean {
+  const s = S();
+  const c = multicamAt(P(), s.playheadMs);
+  if (!c) return false;
+  const tl = (P().timelines ?? []).find((x) => x.id === c.compound!.timelineId);
+  if (!tl?.angles || angle >= tl.angles.length) return true;
+  s.commit((p) => switchAngle(p, s.playheadMs, angle).project, undefined, `multicam:${Math.round(s.playheadMs)}`);
+  return true;
 }

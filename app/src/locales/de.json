@@ -785,5 +785,20 @@
  "Tracked": "Verfolgt",
  "Tracked for {s} s": "{s} s lang verfolgt",
  "Tracked, but the object was lost after {s} s: check the end.": "Verfolgt, aber das Objekt ging nach {s} s verloren: prüfen Sie das Ende.",
- "Tracking": "Verfolgung"
+ "Tracking": "Verfolgung",
+ "Create multicam": "Multicam erstellen",
+ "Create multicam…": "Multicam erstellen…",
+ "Line up and create": "Ausrichten und erstellen",
+ "Lined up, but “{name}” may be off: check it, and move its clip inside the multicam if needed.": "Ausgerichtet, aber „{name}“ könnte versetzt sein: prüfen Sie es und verschieben Sie den Clip im Multicam bei Bedarf.",
+ "Multicam": "Multicam",
+ "Multicam ready: press 1–{n} to switch angle at the playhead": "Multicam bereit: 1–{n} drücken, um an der Abspielposition den Winkel zu wechseln",
+ "No sound: can’t be lined up": "Kein Ton: kann nicht ausgerichtet werden",
+ "Pick at least two videos filmed at the same time": "Wählen Sie mindestens zwei gleichzeitig gefilmte Videos",
+ "Play, then press 1–{n} to cut to an angle at the playhead. Each cut can be trimmed like any other.": "Abspielen und 1–{n} drücken, um an der Abspielposition auf einen Winkel zu schneiden. Jeder Schnitt lässt sich wie jeder andere trimmen.",
+ "Sound from": "Ton von",
+ "Still reading the sound of these clips. Try again in a moment.": "Der Ton dieser Clips wird noch gelesen. Gleich noch einmal versuchen.",
+ "The first video you tick is angle 1 and gives the sound; you can change that later.": "Das erste angehakte Video ist Winkel 1 und liefert den Ton; das lässt sich später ändern.",
+ "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "Haken Sie die gleichzeitig gefilmten Videos an. Sie werden über den Ton ausgerichtet, also muss jedes ihn aufgenommen haben.",
+ "no sound": "kein Ton",
+ "“{name}” has no sound, so it can’t be lined up by sound": "„{name}“ hat keinen Ton und kann nicht über den Ton ausgerichtet werden"
 }

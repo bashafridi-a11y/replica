@@ -3,6 +3,7 @@ import { animLabel, applyProp, COMBO_ANIMS, IN_ANIMS, keyframeNear, propAt, SPEE
 import { BLEND_MODES, EFFECTS, FILTERS, NEUTRAL, TRANSITIONS } from '../../shared/looks';
 import { assetOf, findClip, maxTransition, nextOnMain, setSpeed, projectDuration, updateClip } from '../../shared/timeline';
 import { INPUTS, type InputSetting } from '../../shared/hdr';
+import { angleNames, setMulticamAudio } from '../../shared/multicam';
 import { AnimType, ASPECTS, BlendMode, Clip, ColorAdjust, KeyProp, Marker, Mask, Project, Speed, TextStyle } from '../../shared/types';
 import * as A from '../lib/actions';
 import { api } from '../lib/api';
@@ -233,6 +234,7 @@ function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKi
 
       {active === 'look' && asset && <LookSection p={p} clip={clip} edit={edit} commit={commit} />}
 
+      {active === 'video' && clip.multicam && <MulticamSection p={p} clip={clip} />}
       {active === 'video' && hasVisual && (
         <>
           <Section title={t("Transform")} onReset={() => commit((c) => { c.transform = { x: 0, y: 0, scale: 1, rotation: 0, flipH: false, flipV: false }; if (c.keyframes) { delete c.keyframes.x; delete c.keyframes.y; delete c.keyframes.scale; delete c.keyframes.rotation; } })}>
@@ -521,6 +523,30 @@ function SpeedSection({ clip, isVideo, pending }: { clip: Clip; isVideo: boolean
         </Section>
       )}
     </>
+  );
+}
+
+/** Multicam: which angle this piece shows (keys 1–9 switch at the playhead), and whose sound plays. */
+function MulticamSection({ p, clip }: { p: Project; clip: Clip }) {
+  const names = angleNames(p, clip);
+  const m = clip.multicam!;
+  return (
+    <Section title={t("Multicam")}>
+      <div className="angle-grid" data-testid="angles">
+        {names.map((n, k) => (
+          <button key={k} className={`btn ${m.angle === k ? 'primary' : ''}`} onClick={() => useStore.getState().commit((pp) => updateClip(pp, clip.id, (c) => { c.multicam = { ...c.multicam!, angle: k }; }))} title={n} data-testid={`angle-${k + 1}`}>
+            <b>{k + 1}</b> {n}
+          </button>
+        ))}
+      </div>
+      <div className="note">{t("Play, then press 1–{n} to cut to an angle at the playhead. Each cut can be trimmed like any other.", { n: Math.min(9, names.length) })}</div>
+      <div className="field wide">
+        <label>{t("Sound from")}</label>
+        <select aria-label={t("Sound from")} value={m.audio} onChange={(e) => useStore.getState().commit((pp) => setMulticamAudio(pp, clip.compound!.timelineId, Number(e.target.value)))} data-testid="multicam-audio">
+          {names.map((n, k) => <option key={k} value={k}>{k + 1}. {n}</option>)}
+        </select>
+      </div>
+    </Section>
   );
 }
 

@@ -785,5 +785,20 @@
  "Tracked": "追跡しました",
  "Tracked for {s} s": "{s} 秒間追跡",
  "Tracked, but the object was lost after {s} s: check the end.": "追跡しましたが、{s} 秒後に物体を見失いました。終わりを確認してください。",
- "Tracking": "トラッキング"
+ "Tracking": "トラッキング",
+ "Create multicam": "マルチカムを作成",
+ "Create multicam…": "マルチカムを作成…",
+ "Line up and create": "揃えて作成",
+ "Lined up, but “{name}” may be off: check it, and move its clip inside the multicam if needed.": "揃えましたが「{name}」がずれている可能性があります。確認し、必要ならマルチカム内でクリップを動かしてください。",
+ "Multicam": "マルチカム",
+ "Multicam ready: press 1–{n} to switch angle at the playhead": "マルチカム準備完了：1–{n} を押すと再生ヘッドでアングルを切り替えます",
+ "No sound: can’t be lined up": "音声なし：揃えられません",
+ "Pick at least two videos filmed at the same time": "同時に撮影した動画を2本以上選んでください",
+ "Play, then press 1–{n} to cut to an angle at the playhead. Each cut can be trimmed like any other.": "再生中に 1–{n} を押すと再生ヘッドでアングルにカットします。各カットは通常どおりトリムできます。",
+ "Sound from": "音声の元",
+ "Still reading the sound of these clips. Try again in a moment.": "これらのクリップの音声を読み込み中です。少し後でもう一度お試しください。",
+ "The first video you tick is angle 1 and gives the sound; you can change that later.": "最初にチェックした動画がアングル1で音声の元になります。後で変更できます。",
+ "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "同じ瞬間に撮影した動画にチェックを入れてください。音声で揃えるので、それぞれ音声を録音している必要があります。",
+ "no sound": "音声なし",
+ "“{name}” has no sound, so it can’t be lined up by sound": "「{name}」には音声がないため、音声で揃えられません"
 }

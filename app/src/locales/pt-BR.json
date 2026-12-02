@@ -785,5 +785,20 @@
  "Tracked": "Rastreado",
  "Tracked for {s} s": "Rastreado por {s} s",
  "Tracked, but the object was lost after {s} s: check the end.": "Rastreado, mas o objeto se perdeu após {s} s: confira o final.",
- "Tracking": "Rastreamento"
+ "Tracking": "Rastreamento",
+ "Create multicam": "Criar multicâmera",
+ "Create multicam…": "Criar multicâmera…",
+ "Line up and create": "Alinhar e criar",
+ "Lined up, but “{name}” may be off: check it, and move its clip inside the multicam if needed.": "Alinhado, mas “{name}” pode estar fora: confira e mova o clipe dentro da multicâmera se precisar.",
+ "Multicam": "Multicâmera",
+ "Multicam ready: press 1–{n} to switch angle at the playhead": "Multicâmera pronta: pressione 1–{n} para trocar de ângulo no cursor",
+ "No sound: can’t be lined up": "Sem som: não dá para alinhar",
+ "Pick at least two videos filmed at the same time": "Escolha pelo menos dois vídeos gravados ao mesmo tempo",
+ "Play, then press 1–{n} to cut to an angle at the playhead. Each cut can be trimmed like any other.": "Reproduza e pressione 1–{n} para cortar para um ângulo no cursor. Cada corte pode ser ajustado como qualquer outro.",
+ "Sound from": "Som de",
+ "Still reading the sound of these clips. Try again in a moment.": "Ainda lendo o som destes clipes. Tente de novo em instantes.",
+ "The first video you tick is angle 1 and gives the sound; you can change that later.": "O primeiro vídeo marcado é o ângulo 1 e fornece o som; dá para mudar depois.",
+ "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "Marque os vídeos gravados no mesmo momento. Eles são alinhados pelo som, então cada um precisa tê-lo gravado.",
+ "no sound": "sem som",
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” não tem som, então não dá para alinhar pelo som"
 }

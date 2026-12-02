@@ -785,5 +785,20 @@
  "Tracked": "تم التتبع",
  "Tracked for {s} s": "تم التتبع لمدة {s} ث",
  "Tracked, but the object was lost after {s} s: check the end.": "تم التتبع، لكن العنصر فُقد بعد {s} ث: تحقّق من النهاية.",
- "Tracking": "التتبع"
+ "Tracking": "التتبع",
+ "Create multicam": "إنشاء متعدد الكاميرات",
+ "Create multicam…": "إنشاء متعدد الكاميرات…",
+ "Line up and create": "محاذاة وإنشاء",
+ "Lined up, but “{name}” may be off: check it, and move its clip inside the multicam if needed.": "تمت المحاذاة، لكن “{name}” قد يكون منزاحاً: تحقّق منه وحرّك مقطعه داخل متعدد الكاميرات إن لزم.",
+ "Multicam": "متعدد الكاميرات",
+ "Multicam ready: press 1–{n} to switch angle at the playhead": "متعدد الكاميرات جاهز: اضغط 1–{n} لتبديل الزاوية عند موضع التشغيل",
+ "No sound: can’t be lined up": "لا صوت: لا يمكن المحاذاة",
+ "Pick at least two videos filmed at the same time": "اختر فيديوين على الأقل صُوِّرا في الوقت نفسه",
+ "Play, then press 1–{n} to cut to an angle at the playhead. Each cut can be trimmed like any other.": "شغّل ثم اضغط 1–{n} للقطع إلى زاوية عند موضع التشغيل. يمكن تشذيب كل قطع كأي قطع آخر.",
+ "Sound from": "الصوت من",
+ "Still reading the sound of these clips. Try again in a moment.": "ما زال يُقرأ صوت هذه المقاطع. حاول بعد لحظة.",
+ "The first video you tick is angle 1 and gives the sound; you can change that later.": "أول فيديو تحدده هو الزاوية 1 ويُستخدم صوته؛ يمكنك تغيير ذلك لاحقاً.",
+ "Tick the videos filmed at the same moment. They're lined up by their sound, so each needs to have recorded it.": "حدّد الفيديوهات المصوّرة في اللحظة نفسها. تُحاذى حسب صوتها، لذا يجب أن يكون كل منها قد سجّله.",
+ "no sound": "بلا صوت",
+ "“{name}” has no sound, so it can’t be lined up by sound": "“{name}” بلا صوت، لذا لا يمكن محاذاته بالصوت"
 }

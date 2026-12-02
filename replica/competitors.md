@@ -31,7 +31,7 @@ Each row says how we'd build it:
 | A7 | Keyboard layouts like Premiere and Final Cut | — | **done** (Keepframe, Premiere Pro style, Final Cut Pro style; shortcut list in Settings) |
 | A8 | Bins, keywords, ratings, favourites, smart collections, search media by what's said | Pr, FCP | **done** (bins, keywords, 1–5 stars, filters; search by name, keyword and offline speech index, opening the moment in the source viewer). Saved smart collections still to build |
 | A9 | Auditions (alternative takes in one slot) | FCP | build |
-| A10 | Multicam: sync angles by audio, switch angles live | Pr, FCP | build |
+| A10 | Multicam: sync angles by audio, switch angles live | Pr, FCP | **done** (line up by sound; keys 1–9 cut to an angle at the playhead; sound from any angle). Angle grid viewer still to build |
 | A11 | Sync separate audio to video by waveform | Pr, FCP | build |
 | A12 | Adjustment layers (full) | Pr, CC | build (partial today) |
 | A13 | Picture-in-picture and split-screen presets | CC | build |

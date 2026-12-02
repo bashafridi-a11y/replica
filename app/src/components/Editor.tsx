@@ -105,6 +105,11 @@ export function Editor() {
       if (useStore.getState().gestureBase) return;
       const s = useStore.getState();
       const map = KEYMAPS[s.keymap] ?? KEYMAPS.keepframe;
+      // multicam: 1–9 switch angle at the playhead
+      if (/^[1-9]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && A.multicamSwitch(Number(e.key) - 1)) {
+        e.preventDefault();
+        return;
+      }
       const cmd = map.keys[comboOf(e, isMac)];
       if (!cmd) return;
       const fps = s.project!.canvas.fps;
