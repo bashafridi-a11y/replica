@@ -16,7 +16,12 @@ const REPO = (model: string) => `https://huggingface.co/Xenova/${model}/resolve/
  * still checked for shape (ONNX header, valid JSON).
  */
 const SHA256: Record<string, string> = {
-  // models run 46755240426 (2026-12-01)
+  // models runs 46755240426 and 46756301934 (2026-12-01)
+  'opus-mt-en-mul/config.json': 'fc12f9f431b4fb8dae1f7776c7ad3f9a5cf0fd6321231e11b45e35a2b11730f3', // 1390 bytes
+  'opus-mt-en-mul/tokenizer.json': '988af0af5cab7758c7548320a8b76c6a264d1ddfeac61e3f08d38d04d7202d6e', // 6081943 bytes
+  'opus-mt-en-mul/tokenizer_config.json': '2f651940d4cd828071a9c099392b49d31de6608aa328e885821f65b745d7ceb8', // 282 bytes
+  'opus-mt-en-mul/onnx/encoder_model_quantized.onnx': 'f10f49c2691043ba7cfd2a85d86f84dddda428d4209cf9b495f6e114b313737a', // 52443550 bytes
+  'opus-mt-en-mul/onnx/decoder_model_quantized.onnx': '12c04e64038937e2b51483e9b8cb378ee5be5bad0dbf206097ebe01e507ecc34', // 59382346 bytes
   'opus-mt-en-es/config.json': '499eae1f97eeba63172fc884f92fd727ae803b7ceb79c0f653aa4b011152af2f', // 1468 bytes
   'opus-mt-en-es/tokenizer.json': '285eb29e7155ee48851a77960797813f86a125f70d2c1a124f613f1fbd2b19c3', // 6262682 bytes
   'opus-mt-en-es/tokenizer_config.json': 'dfb00189b823fb0f15464e9c4e68dd8594f5e5ef5f8dc497468a37741e73aa1f', // 282 bytes

@@ -32,6 +32,7 @@ export interface MediaAsset {
   variants?: Partial<Record<VariantKind, string>>;
   pendingVariants?: VariantKind[];
   beats?: number[]; // source ms of detected beats
+  scenes?: number[]; // source ms of detected shot changes
 }
 
 export type VariantKind = 'reversed' | 'stabilized' | 'denoised' | 'matte' | 'face' | 'pose' | 'plate'; // face/pose: landmark tracks (JSON); plate: empty-scene image for the eraser
@@ -354,6 +355,7 @@ export interface Api {
   translateNative(code: string, texts: string[]): Promise<string[]>;
   translateCancel(): Promise<void>;
   translateModelFiles(code: string): Promise<{ dir: string; files: string[] }>;
+  detectScenes(asset: MediaAsset): Promise<number[]>;
   matteBegin(projectId: string, asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
   matteFrame(jobId: string, n: number): Promise<FrameLayer | null>;
   matteWrite(jobId: string, gray: Uint8Array): Promise<void>;

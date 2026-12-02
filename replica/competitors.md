@@ -27,7 +27,7 @@ Each row says how we'd build it:
 | A3 | Trim tools: ripple, roll, slip, slide | Pr, FCP | build (ripple on the main track exists) |
 | A4 | Source viewer with in/out, insert / overwrite / append (three-point editing) | Pr, FCP | build |
 | A5 | Markers with names, notes and colours; chapter markers exported to MP4/YouTube | Pr, FCP | build (plain markers exist) |
-| A6 | Scene-change detection (split a long clip at shot changes) | Pr, CC | build |
+| A6 | Scene-change detection (split a long clip at shot changes) | Pr, CC | **done** |
 | A7 | Keyboard layouts like Premiere and Final Cut | — | build |
 | A8 | Bins, keywords, ratings, favourites, smart collections, search media by what's said | Pr, FCP | build |
 | A9 | Auditions (alternative takes in one slot) | FCP | build |
@@ -66,7 +66,7 @@ Each row says how we'd build it:
 | D2 | Motion title templates with editable fields (MOGRT-style) | Pr, FCP | build (extend our templates) |
 | D3 | 3D titles | FCP | build, later |
 | D4 | Caption formats: VTT, SCC, burnt-in or as a selectable track in the MP4 | Pr, FCP | build (SRT exists) |
-| D5 | Translate captions | Pr, CC | **done**: into English with Whisper; into 12 languages with Opus-MT (offline, downloaded per language); from any language via English |
+| D5 | Translate captions | Pr, CC | **done**: into English with Whisper; into 11 languages with Opus-MT (offline, downloaded per language; checked with the real models in CI; no usable Japanese model yet); from any language via English |
 | D6 | Teleprompter | CC | build |
 
 ### E. AI

@@ -63,6 +63,7 @@ const api: Api = {
   translateNative: (code, texts) => inv('translate:native', code, texts),
   translateCancel: () => inv('translate:cancel'),
   translateModelFiles: (code) => inv('translate:files', code),
+  detectScenes: (asset) => inv('media:scenes', asset),
   matteBegin: (projectId, asset) => inv('matte:begin', projectId, asset),
   matteFrame: (id, n) => inv('matte:frame', id, n),
   matteWrite: (id, gray) => inv('matte:write', id, gray),

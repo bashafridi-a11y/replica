@@ -29,8 +29,9 @@ import {
 import type { MediaAsset, Project, TextStyle } from '../../shared/types';
 import { api } from './api';
 import { useStore } from './store';
-import { t, tk } from './i18n';
+import { t, tk, tn } from './i18n';
 import { onsets } from '../../shared/beats';
+import { sceneCuts } from '../../shared/scenes';
 
 const S = () => useStore.getState();
 const P = () => S().project!;
@@ -578,4 +579,32 @@ export function replaceCaptionLines(lines: CaptionLine[], language: string) {
     if (tr_.captionWords) clips = rechunkCaptions(clips, style, tr_.captionWords);
     return finalize({ ...p, tracks: p.tracks.map((t) => (t.id === tr_.id ? { ...t, clips, captionLang: language } : t)) });
   });
+}
+
+/** Split a video clip at every shot change in it (found once per video, then remembered). One undo step. */
+export async function splitAtScenes(clipId: string) {
+  const hit = findClip(P(), clipId);
+  const a = hit && assetOf(P(), hit.clip);
+  if (!hit || a?.kind !== 'video') return S().toast(t('Select a video clip to split at its shot changes'));
+  let scenes = a.scenes;
+  if (!scenes) {
+    S().toast(t('Looking for shot changes…'));
+    try {
+      scenes = await api.detectScenes(a);
+    } catch (e) {
+      return S().toast((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error');
+    }
+    S().patchAsset({ ...a, scenes });
+  }
+  const c = findClip(P(), clipId)?.clip;
+  if (!c) return;
+  const cuts = sceneCuts(c, scenes);
+  if (!cuts.length) return S().toast(t('No shot changes found in this clip'), 'info');
+  S().commit((p) => {
+    let q = p;
+    // latest first, so the earlier times still fall inside the original clip
+    for (const at of [...cuts].reverse()) q = splitAt(q, c.startMs + at, [clipId]).project;
+    return q;
+  });
+  S().toast(tn(cuts.length + 1, 'Split into {n} shot', 'Split into {n} shots'), 'success');
 }

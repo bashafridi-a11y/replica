@@ -483,6 +483,7 @@ function SpeedSection({ clip, isVideo, pending }: { clip: Clip; isVideo: boolean
           <label className="check"><input type="checkbox" checked={!!clip.reversed} onChange={(e) => A.setVariantFlag('reversed', e.target.checked)} data-testid="reverse" />  {t("Reverse")}</label>
           {clip.reversed && pending && <div className="note"><span className="spinner" />  {t("Reversing…")}</div>}
           <button className="btn" style={{ marginTop: 8 }} onClick={() => void A.freezeFrame()} data-testid="freeze">{t("Freeze frame at playhead")}</button>
+          <button className="btn" style={{ marginTop: 8 }} onClick={() => void A.splitAtScenes(clip.id)} data-testid="split-scenes">{t("Split at shot changes")}</button>
         </Section>
       )}
     </>

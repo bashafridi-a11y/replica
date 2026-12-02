@@ -14,7 +14,7 @@ export const TRANSLATE_TARGETS = [
   { code: 'ar', model: 'opus-mt-en-ar', prefix: '>>ara<<' },
   { code: 'id', model: 'opus-mt-en-id' },
   { code: 'zh', model: 'opus-mt-en-zh', prefix: '>>cmn_Hans<<' },
-  { code: 'ja', model: 'opus-tatoeba-en-ja' }, // not opus-mt-en-jap: it was trained on Bible text
+  // Japanese: no usable model is published in ONNX form yet (opus-mt-en-jap was trained on Bible text)
   { code: 'ru', model: 'opus-mt-en-ru' },
 ] as const;
 export type TranslateTarget = (typeof TRANSLATE_TARGETS)[number]['code'];
