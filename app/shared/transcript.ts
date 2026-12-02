@@ -128,7 +128,7 @@ export function rippleDeleteRange(project: Project, a: number, b: number): Proje
     const clips = t.clips.flatMap((c) => (c.linkId && linked.has(c.linkId) ? [c] : cutClip(c, a, b, !!t.captions)));
     return { ...t, clips };
   });
-  p.markers = (p.markers ?? []).filter((m) => m < a || m >= b).map((m) => (m >= b ? m - (b - a) : m));
+  p.markers = (p.markers ?? []).filter((m) => m.t < a || m.t >= b).map((m) => (m.t >= b ? { ...m, t: m.t - (b - a) } : m));
   if (p.soundEvents?.length) p.soundEvents = shiftEvents(p.soundEvents, a, b);
   return finalize(p);
 }

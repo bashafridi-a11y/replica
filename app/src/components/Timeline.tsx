@@ -26,7 +26,7 @@ import {
 } from './icons';
 import { DRAG_ASSET, DRAG_EFFECT, DRAG_TEXT, TEXT_PRESETS } from './LeftPanel';
 import { EFFECTS } from '../../shared/looks';
-import type { EffectType } from '../../shared/types';
+import type { EffectType, Marker } from '../../shared/types';
 import { t, useLanguage } from '../lib/i18n';
 
 const PAD = 12; // left padding in px before time 0
@@ -428,7 +428,7 @@ function TrackHeader({ row }: { row: Row }) {
   );
 }
 
-function Ruler({ width, pxPerSec, markers }: { width: number; pxPerSec: number; markers: number[] }) {
+function Ruler({ width, pxPerSec, markers }: { width: number; pxPerSec: number; markers: Marker[] }) {
   const steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
   const step = steps.find((s) => s * pxPerSec >= 90) ?? 600;
   const minor = step / 5;
@@ -446,7 +446,11 @@ function Ruler({ width, pxPerSec, markers }: { width: number; pxPerSec: number; 
   return (
     <div className="ruler" data-testid="ruler">
       {ticks}
-      {markers.map((m) => <span key={`m${m}`} className="marker" style={{ left: PAD + (m / 1000) * pxPerSec }} title={t("Marker")} />)}
+      {markers.map((m) => (
+        <span key={`m${m.t}`} className={`marker${m.name ? ' named' : ''}`} style={{ left: PAD + (m.t / 1000) * pxPerSec, ...(m.color ? { background: m.color } : {}) }} title={m.name || t("Marker")}>
+          {m.name && <span className="marker-name">{m.name}</span>}
+        </span>
+      ))}
     </div>
   );
 }

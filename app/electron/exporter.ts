@@ -2,6 +2,7 @@
 // the renderer composites them with the same WebGL compositor as the preview and
 // streams RGBA back; ffmpeg encodes it with the pre-rendered audio.
 
+import { chapters, ffmetadata } from '../shared/chapters';
 import { ChildProcess, spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -172,11 +173,20 @@ export class Exporter {
     const sound = ap.clips > 0 && (await hasSound(mix));
 
     const fmt = settings.format ?? 'mp4';
+    // chapters from named markers, written into MP4 and M4A files
+    const chap = fmt === 'gif' ? [] : chapters(project, total, settings.chapterIntro);
+    const chapIn: string[] = [];
+    if (chap.length) {
+      const meta = path.join(dir, 'chapters.txt');
+      fs.writeFileSync(meta, ffmetadata(chap));
+      chapIn.push('-f', 'ffmetadata', '-i', meta);
+    }
+    const chapMap = (index: number) => (chap.length ? ['-map_metadata', String(index), '-map_chapters', String(index)] : []);
     const ext = path.extname(args.outPath) || (fmt === 'gif' ? '.gif' : fmt === 'audio' ? '.m4a' : '.mp4');
     const tmpOutFor = path.join(path.dirname(args.outPath), `.${path.basename(args.outPath, ext)}.part${ext}`);
     if (fmt === 'audio') {
       // audio only: no frames to render, just encode the mix
-      const proc = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', mix, '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', tmpOutFor], { windowsHide: true });
+      const proc = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', mix, ...chapIn, '-map', '0:a', ...chapMap(1), '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', tmpOutFor], { windowsHide: true });
       const job: Job = {
         id, project, fps: settings.fps, frames: 0, w, h, k: 1, outPath: args.outPath, tmpOut: tmpOutFor, dir, enc: proc, encErr: '',
         encDone: new Promise((r) => proc.on('close', (c) => r(c ?? -1))), readers: new Map(), images: new Map(), failed: null,
@@ -214,7 +224,7 @@ export class Exporter {
     const proc = spawn(
       FFMPEG(),
       ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(settings.fps), '-i', 'pipe:0',
-        '-i', mix, '-map', '0:v', '-map', '1:a', '-vf', 'vflip,format=yuv420p', ...encoderArgs(enc, settings, w, h),
+        '-i', mix, ...chapIn, '-map', '0:v', '-map', '1:a', ...chapMap(2), '-vf', 'vflip,format=yuv420p', ...encoderArgs(enc, settings, w, h),
         '-c:a', 'aac', '-b:a', '192k', '-t', (total / 1000).toFixed(3), '-movflags', '+faststart', tmpOut],
       { windowsHide: true },
     );

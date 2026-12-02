@@ -1,8 +1,8 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { animLabel, applyProp, COMBO_ANIMS, IN_ANIMS, keyframeNear, propAt, SPEED_CURVES, toggleKeyframe } from '../../shared/anim';
 import { BLEND_MODES, EFFECTS, FILTERS, NEUTRAL, TRANSITIONS } from '../../shared/looks';
-import { assetOf, findClip, maxTransition, nextOnMain, setSpeed, updateClip } from '../../shared/timeline';
-import { AnimType, ASPECTS, BlendMode, Clip, ColorAdjust, KeyProp, Mask, Project, Speed, TextStyle } from '../../shared/types';
+import { assetOf, findClip, maxTransition, nextOnMain, setSpeed, projectDuration, updateClip } from '../../shared/timeline';
+import { AnimType, ASPECTS, BlendMode, Clip, ColorAdjust, KeyProp, Marker, Mask, Project, Speed, TextStyle } from '../../shared/types';
 import * as A from '../lib/actions';
 import { api } from '../lib/api';
 import { makeMatte } from '../lib/segment';
@@ -14,6 +14,7 @@ import { processClip } from '../lib/inpaint';
 import { FONTS } from '../lib/fonts';
 import { ratioLabel, shortDuration } from '../lib/format';
 import { useStore } from '../lib/store';
+import { chapters, youtubeChapters } from '../../shared/chapters';
 import { IconDetach, IconFlipH, IconFlipV, IconRotate, IconTrash, IconUnlink } from './icons';
 import { SpeedCurve } from './SpeedCurve';
 import { t } from '../lib/i18n';
@@ -149,7 +150,8 @@ function ProjectSettings({ p }: { p: Project }) {
       </Section>
       {(p.markers?.length ?? 0) > 0 && (
         <Section title={t("Markers ({length})", { length: p.markers!.length })} right={<button className="btn ghost" style={{ height: 22, fontSize: 11 }} onClick={() => A.updateProject((pp) => ({ ...pp, markers: [] }))}>{t("Clear")}</button>}>
-          <div className="note">{t("Press M to add or remove a marker at the playhead. Clips snap to markers.")}</div>
+          <div className="note">{t("Press M to add or remove a marker at the playhead. Clips snap to markers. Named markers become chapters in the exported video.")}</div>
+          <MarkerList />
         </Section>
       )}
       <div className="insp-empty">{t("Select a clip on the timeline to edit it.")}</div>
@@ -864,5 +866,38 @@ function RemoveBgSection({ p, clip }: { p: Project; clip: Clip }) {
         </button>
       )}
     </Section>
+  );
+}
+
+const MARKER_COLOURS = ['#f5c542', '#ff6b6b', '#4dabf7', '#51cf66', '#cc5de8'];
+
+/** Markers: name them (chapters), colour them, jump to or remove them; copy the chapters for YouTube. */
+function MarkerList() {
+  const p = useStore((s) => s.project!);
+  const markers = p.markers ?? [];
+  const list = chapters(p, projectDuration(p), t('Intro'));
+  const yt = youtubeChapters(list);
+  const edit = (i: number, patch: Partial<Marker>, coalesce?: string) =>
+    useStore.getState().commit((pp) => ({ ...pp, markers: (pp.markers ?? []).map((m, k) => (k === i ? { ...m, ...patch } : m)) }), undefined, coalesce);
+  const secs = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
+  return (
+    <div className="marker-list" data-testid="marker-list">
+      {markers.map((m, i) => (
+        <div key={`${m.t}`} className="marker-row" data-testid="marker-row">
+          <button className="btn ghost" style={{ height: 24, minWidth: 44, fontFamily: 'var(--font-mono)' }} onClick={() => useStore.getState().setPlayhead(m.t)} title={t("Go to this marker")}>{secs(m.t)}</button>
+          <input type="text" value={m.name ?? ''} placeholder={t("Chapter name")} onChange={(e) => edit(i, { name: e.target.value }, `marker-name:${m.t}`)} aria-label={t("Marker name")} data-testid="marker-name" />
+          <div className="marker-colours">
+            {MARKER_COLOURS.map((c) => <button key={c} className={m.color === c ? 'on' : ''} style={{ background: c }} onClick={() => edit(i, { color: m.color === c ? undefined : c })} aria-label={t("Colour")} />)}
+          </div>
+          <button className="btn ghost" style={{ height: 24 }} onClick={() => useStore.getState().commit((pp) => ({ ...pp, markers: (pp.markers ?? []).filter((_, k) => k !== i) }))} aria-label={t("Remove marker")}>×</button>
+        </div>
+      ))}
+      {list.length > 0 && (
+        <div style={{ marginTop: 8 }}>
+          <button className="btn" onClick={() => { void navigator.clipboard.writeText(yt.text); useStore.getState().toast(t("Chapters copied: paste them into the YouTube description."), 'success'); }} data-testid="copy-chapters">{t("Copy YouTube chapters")}</button>
+          {yt.problem && <div className="note" style={{ color: 'var(--warning)' }} data-testid="chapters-problem">{t(yt.problem)}</div>}
+        </div>
+      )}
+    </div>
   );
 }

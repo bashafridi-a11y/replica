@@ -222,8 +222,8 @@ export function toggleMarker() {
   const tr_ = Math.round(S().playheadMs);
   S().commit((p) => {
     const m = p.markers ?? [];
-    const near = m.find((x) => Math.abs(x - tr_) < 1000 / p.canvas.fps);
-    return { ...p, markers: near !== undefined ? m.filter((x) => x !== near) : [...m, tr_].sort((a, b) => a - b) };
+    const near = m.find((x) => Math.abs(x.t - tr_) < 1000 / p.canvas.fps);
+    return { ...p, markers: near ? m.filter((x) => x !== near) : [...m, { t: tr_ }].sort((a, b) => a.t - b.t) };
   });
 }
 

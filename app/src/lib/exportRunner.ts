@@ -3,6 +3,7 @@ import { describeFrame, sourceKey } from '../../shared/frame';
 import { getTrack, loadTrack } from './landmarks';
 import type { ExportSettings, Project } from '../../shared/types';
 import { api } from './api';
+import { t } from './i18n';
 import { ensureFonts } from './fonts';
 import { loadGlyphs } from './text';
 import { Compositor, matteKey } from './gl/compositor';
@@ -22,7 +23,7 @@ export async function runExport(
 ): Promise<{ outPath: string; encoder: string }> {
   await ensureFonts();
   await loadGlyphs(project.tracks.flatMap((tr_) => tr_.clips).filter((c) => c.text).map((c) => c.text!));
-  const job = await api.exportBegin({ project, outPath, settings });
+  const job = await api.exportBegin({ project, outPath, settings: { ...settings, chapterIntro: t('Intro') } });
   if (job.frames === 0) {
     // audio only
     onProgress(0.5, { encoder: job.encoder, fps: 0 });

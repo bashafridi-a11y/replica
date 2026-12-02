@@ -233,9 +233,16 @@ export interface Project {
   assets: MediaAsset[];
   tracks: Track[]; // index 0 is drawn at the bottom
   luts?: Lut[];
-  markers?: number[]; // timeline ms
+  markers?: Marker[];
   /** Non-speech sounds the recogniser heard (laughter), in timeline ms; moved by cuts like captions are. */
   soundEvents?: SoundEvent[];
+}
+
+/** A point on the timeline: clips snap to it; named ones become chapters when exporting. */
+export interface Marker {
+  t: number; // timeline ms
+  name?: string;
+  color?: string;
 }
 
 export interface SoundEvent {
@@ -255,6 +262,7 @@ export interface ProjectSummary {
 }
 
 export interface ExportSettings {
+  chapterIntro?: string; // the name of the opening chapter, in the interface language
   height: 480 | 720 | 1080 | 1440 | 2160;
   fps: 24 | 25 | 30 | 50 | 60;
   quality: 'low' | 'recommended' | 'high';

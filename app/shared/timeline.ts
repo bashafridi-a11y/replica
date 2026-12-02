@@ -5,6 +5,7 @@ import { tk } from './tk';
 import { durationForSpan, shiftKeyframes, sourceSpan, sourceTime, avgSpeed } from './anim';
 import {
   Clip,
+  Marker,
   MediaAsset,
   Speed,
   Transition,
@@ -549,7 +550,7 @@ export function snap(ms: number, points: number[], thresholdMs: number): { ms: n
 }
 
 export function snapPoints(p: Project, playheadMs: number, excludeIds: Set<string>): number[] {
-  const pts = [0, playheadMs, ...(p.markers ?? [])];
+  const pts = [0, playheadMs, ...(p.markers ?? []).map((m) => m.t)];
   for (const t of p.tracks)
     for (const c of t.clips) {
       if (excludeIds.has(c.id)) continue;
@@ -619,6 +620,8 @@ export function validateProject(raw: unknown): Project {
   if (p.version !== 1 && p.version !== PROJECT_VERSION) throw new Error(`Unsupported project version ${String(p.version)}`);
   if (!p.canvas || !Array.isArray(p.tracks) || !Array.isArray(p.assets)) throw new Error('Project file is missing required fields');
   if (!p.tracks.some((t) => t.kind === 'main')) p.tracks.unshift(newTrack('main'));
+  // markers were plain times before they could have names
+  if (Array.isArray(p.markers)) p.markers = (p.markers as unknown[]).map((m) => (typeof m === 'number' ? { t: m } : (m as Marker))).filter((m) => Number.isFinite(m.t));
   const out = finalize(clone(p));
   out.version = PROJECT_VERSION; // v1 -> v2: every new field is optional
   return out;
