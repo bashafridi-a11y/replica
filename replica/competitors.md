@@ -90,7 +90,7 @@ Each row says how we'd build it:
 | F2 | ProRes and DNxHR export | Pr, FCP | **done** (ProRes LT/422/HQ, DNxHR LB/SQ/HQ in .mov) |
 | F3 | Interchange: FCPXML, Premiere XML, EDL, OpenTimelineIO | Pr, FCP | build |
 | F4 | Screen recorder | CC | build |
-| F5 | Post to TikTok, YouTube and Instagram after a copyright check | CC | task #27 |
+| F5 | Post to TikTok, YouTube and Instagram after a copyright check | CC | **share helper done**: checks the export against each platform's limits, prepares title, caption, hashtags and YouTube chapters, opens the upload page. Direct posting (YouTube API first) still to build; needs your Google developer app |
 | F6 | Cloud sync of projects across devices | CC | cloud, opt-in |
 | F7 | Review and approval links, team projects | Pr (Frame.io), FCP | cloud, later |
 | F8 | Interface in other languages | Pr, FCP, CC | **done**: 10 languages + English, right-to-left for Arabic and Urdu |

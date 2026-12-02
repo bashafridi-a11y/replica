@@ -810,5 +810,22 @@
  "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe dibuat dengan komponen dan model sumber terbuka ini. Terima kasih kepada semua pembuatnya.",
  "Licences and credits": "Lisensi dan kredit",
  "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "Nama produk dan perusahaan yang disebut di Keepframe (seperti format log kamera dan tata letak keyboard yang dinamai editor lain) adalah merek dagang pemiliknya dan hanya dipakai untuk menjelaskan kompatibilitas. Keepframe tidak berafiliasi dengan atau didukung oleh mereka.",
- "Trademarks": "Merek dagang"
+ "Trademarks": "Merek dagang",
+ "Copied": "Disalin",
+ "Copy caption": "Salin keterangan",
+ "Copy description": "Salin deskripsi",
+ "Copy title": "Salin judul",
+ "Description": "Deskripsi",
+ "Hashtags": "Tagar",
+ "Length {len} (limit {max})": "Durasi {len} (batas {max})",
+ "Open {name}": "Buka {name}",
+ "Post it": "Posting",
+ "Shortened to fit {name}’s limit.": "Dipendekkan agar sesuai batas {name}.",
+ "Show file": "Tampilkan file",
+ "Size {mb} MB (limit {max} MB)": "Ukuran {mb} MB (batas {max} MB)",
+ "Too big for {name}: {mb} MB, the limit is {max} MB. Export at a lower resolution.": "Terlalu besar untuk {name}: {mb} MB, batasnya {max} MB. Ekspor dengan resolusi lebih rendah.",
+ "Too long for {name}: {len}, the limit is {max}.": "Terlalu panjang untuk {name}: {len}, batasnya {max}.",
+ "Upload the file there with your own account. Upload limits change; these checks are a guide.": "Unggah file di sana dengan akun Anda sendiri. Batas bisa berubah; pemeriksaan ini hanya panduan.",
+ "Vertical video": "Video vertikal",
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} membutuhkan video vertikal (9:16). Video ini {w}×{h}."
 }

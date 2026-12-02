@@ -810,5 +810,22 @@
  "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe basiert auf diesen Open-Source-Komponenten und -Modellen. Danke an alle, die sie geschaffen haben.",
  "Licences and credits": "Lizenzen und Danksagungen",
  "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "In Keepframe genannte Produkt- und Firmennamen (etwa Log-Formate von Kameras und nach anderen Programmen benannte Tastaturbelegungen) sind Marken ihrer Inhaber und werden nur zur Beschreibung der Kompatibilität verwendet. Keepframe ist mit ihnen weder verbunden noch von ihnen unterstützt.",
- "Trademarks": "Marken"
+ "Trademarks": "Marken",
+ "Copied": "Kopiert",
+ "Copy caption": "Beschriftung kopieren",
+ "Copy description": "Beschreibung kopieren",
+ "Copy title": "Titel kopieren",
+ "Description": "Beschreibung",
+ "Hashtags": "Hashtags",
+ "Length {len} (limit {max})": "Länge {len} (Grenze {max})",
+ "Open {name}": "{name} öffnen",
+ "Post it": "Veröffentlichen",
+ "Shortened to fit {name}’s limit.": "Gekürzt auf die Grenze von {name}.",
+ "Show file": "Datei zeigen",
+ "Size {mb} MB (limit {max} MB)": "Größe {mb} MB (Grenze {max} MB)",
+ "Too big for {name}: {mb} MB, the limit is {max} MB. Export at a lower resolution.": "Zu groß für {name}: {mb} MB, die Grenze ist {max} MB. In niedrigerer Auflösung exportieren.",
+ "Too long for {name}: {len}, the limit is {max}.": "Zu lang für {name}: {len}, die Grenze ist {max}.",
+ "Upload the file there with your own account. Upload limits change; these checks are a guide.": "Laden Sie die Datei dort mit Ihrem eigenen Konto hoch. Limits ändern sich; diese Prüfungen sind ein Anhaltspunkt.",
+ "Vertical video": "Hochformat-Video",
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} erwartet ein Hochformat-Video (9:16). Dieses hat {w}×{h}."
 }

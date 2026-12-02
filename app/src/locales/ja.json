@@ -810,5 +810,22 @@
  "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe はこれらのオープンソースの部品とモデルで作られています。作者の皆さんに感謝します。",
  "Licences and credits": "ライセンスとクレジット",
  "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "Keepframe に記載の製品名・企業名（カメラのログ形式や他の編集ソフト名を冠したキー配列など）は各所有者の商標であり、互換性の説明にのみ使用しています。Keepframe はそれらと提携しておらず、承認も受けていません。",
- "Trademarks": "商標"
+ "Trademarks": "商標",
+ "Copied": "コピーしました",
+ "Copy caption": "キャプションをコピー",
+ "Copy description": "説明をコピー",
+ "Copy title": "タイトルをコピー",
+ "Description": "説明",
+ "Hashtags": "ハッシュタグ",
+ "Length {len} (limit {max})": "長さ {len}（上限 {max}）",
+ "Open {name}": "{name} を開く",
+ "Post it": "投稿する",
+ "Shortened to fit {name}’s limit.": "{name} の上限に合わせて短くしました。",
+ "Show file": "ファイルを表示",
+ "Size {mb} MB (limit {max} MB)": "サイズ {mb} MB（上限 {max} MB）",
+ "Too big for {name}: {mb} MB, the limit is {max} MB. Export at a lower resolution.": "{name} には大きすぎます：{mb} MB（上限 {max} MB）。解像度を下げて書き出してください。",
+ "Too long for {name}: {len}, the limit is {max}.": "{name} には長すぎます：{len}（上限 {max}）。",
+ "Upload the file there with your own account. Upload limits change; these checks are a guide.": "ご自身のアカウントでそこにファイルをアップロードしてください。上限は変わるため、このチェックは目安です。",
+ "Vertical video": "縦型動画",
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} は縦型動画（9:16）が必要です。この動画は {w}×{h} です。"
 }

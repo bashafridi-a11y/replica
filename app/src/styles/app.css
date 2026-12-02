@@ -434,3 +434,15 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .credits-table { width: 100%; border-collapse: collapse; font-size: var(--text-xs); margin-bottom: 8px; }
 .credits-table th, .credits-table td { text-align: start; vertical-align: top; padding: 4px 6px; border-bottom: 1px solid var(--border); }
 .credits-table a { color: var(--accent); word-break: break-all; }
+
+/* share helper */
+.share { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; padding-top: 10px; border-top: 1px solid var(--border); }
+.share-platforms { display: flex; flex-wrap: wrap; gap: 4px; }
+.share-platforms .chip { flex-direction: row; padding: 4px 10px; min-width: 0; font-size: var(--text-xs); }
+.share-checks { list-style: none; margin: 0; padding: 0; font-size: var(--text-xs); }
+.share-checks .ok { color: var(--success, #5c9); }
+.share-checks .bad { color: var(--warning, #e9a23b); }
+.share input, .share textarea { width: 100%; }
+.share-preview { white-space: pre-wrap; max-height: 140px; overflow: auto; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; font-size: var(--text-xs); margin: 0; }
+.share-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.share-actions a.btn { text-decoration: none; display: inline-flex; align-items: center; }

@@ -1,5 +1,5 @@
 import { AAC, detectAac } from './encoders';
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, protocol, shell } from 'electron';
 import { trackObject } from './tracking';
 import { detectScenes } from './scenes';
 import * as tr from './translate';
@@ -457,6 +457,12 @@ function registerIpc() {
   handle('track:cancel', (id: string) => tracks.cancel(id));
   // AI eraser: model file and processing jobs
   handle('inpaint:status', () => inpaintStatus());
+  // share helper: what the exported file is (length, size, shape), and copying text for pasting
+  handle('export:info', async (file: string) => {
+    const m = await probe(file);
+    return { durationMs: m.durationMs, width: m.width, height: m.height, sizeBytes: m.sizeBytes };
+  });
+  handle('clip:write', (text: string) => clipboard.writeText(String(text).slice(0, 100_000)));
   handle('app:policy', () => ({ aiEraser: researchModelsAllowed() }));
   handle('inpaint:download', () => downloadInpaintModel((p) => progress('inpaint-model', p)));
   handle('inpaint:begin', (projectId: string, asset: MediaAsset, key: string) => inpaints.begin(assets.get(asset.id)?.asset ?? asset, path.join(store.cache(projectId), 'variants'), key));

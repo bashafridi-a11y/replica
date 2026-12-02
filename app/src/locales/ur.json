@@ -810,5 +810,22 @@
  "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe ان اوپن سورس حصوں اور ماڈلز سے بنا ہے۔ انہیں بنانے والے سب لوگوں کا شکریہ۔",
  "Licences and credits": "لائسنس اور کریڈٹس",
  "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "Keepframe میں مذکور مصنوعات اور کمپنیوں کے نام (جیسے کیمرا لاگ فارمیٹس اور دوسرے ایڈیٹرز کے نام والے کی بورڈ لے آؤٹ) ان کے مالکان کے ٹریڈ مارک ہیں اور صرف مطابقت بتانے کے لیے استعمال ہوئے ہیں۔ Keepframe ان سے وابستہ نہیں اور نہ ان کی تائید رکھتا ہے۔",
- "Trademarks": "ٹریڈ مارکس"
+ "Trademarks": "ٹریڈ مارکس",
+ "Copied": "کاپی ہو گیا",
+ "Copy caption": "کیپشن کاپی کریں",
+ "Copy description": "تفصیل کاپی کریں",
+ "Copy title": "عنوان کاپی کریں",
+ "Description": "تفصیل",
+ "Hashtags": "ہیش ٹیگز",
+ "Length {len} (limit {max})": "دورانیہ {len} (حد {max})",
+ "Open {name}": "{name} کھولیں",
+ "Post it": "پوسٹ کریں",
+ "Shortened to fit {name}’s limit.": "{name} کی حد کے مطابق مختصر کیا گیا۔",
+ "Show file": "فائل دکھائیں",
+ "Size {mb} MB (limit {max} MB)": "سائز {mb} MB (حد {max} MB)",
+ "Too big for {name}: {mb} MB, the limit is {max} MB. Export at a lower resolution.": "{name} کے لیے بہت بڑا: {mb} MB، حد {max} MB ہے۔ کم ریزولوشن میں ایکسپورٹ کریں۔",
+ "Too long for {name}: {len}, the limit is {max}.": "{name} کے لیے بہت لمبا: {len}، حد {max} ہے۔",
+ "Upload the file there with your own account. Upload limits change; these checks are a guide.": "وہاں اپنے اکاؤنٹ سے فائل اپ لوڈ کریں۔ حدیں بدلتی رہتی ہیں؛ یہ جانچ رہنمائی کے لیے ہے۔",
+ "Vertical video": "عمودی ویڈیو",
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} عمودی ویڈیو (9:16) چاہتا ہے۔ یہ {w}×{h} ہے۔"
 }

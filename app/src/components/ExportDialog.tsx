@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SharePanel } from './SharePanel';
 import { exportSize } from '../../shared/layout';
 import { projectDuration } from '../../shared/timeline';
 import type { EncoderInfo, ExportSettings } from '../../shared/types';
@@ -115,6 +116,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               <div className="note" style={{ wordBreak: 'break-all' }}>{state.outPath}</div>
               <div className="note">{t("Encoder:")} {state.encoder}</div>
             </div>
+            {(settings.format ?? 'mp4') !== 'audio' && <SharePanel project={project} file={state.outPath} />}
             <div className="actions">
               <button className="btn" onClick={() => api.reveal(state.outPath)}>{t("Show in folder")}</button>
               <button className="btn primary" onClick={onClose}>{t("Done")}</button>

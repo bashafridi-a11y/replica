@@ -402,6 +402,9 @@ export interface Api {
   licences(): Promise<string>;
   /** features switched off until their licences are cleared */
   policy(): Promise<{ aiEraser: boolean }>;
+  /** an exported file's length, shape and size (share helper) */
+  exportInfo(file: string): Promise<{ durationMs: number; width: number; height: number; sizeBytes: number }>;
+  copyText(text: string): Promise<void>;
   piperCancel(): Promise<void>;
   piperRemove(id: string): Promise<void>;
   segmenterModel(): Promise<Uint8Array>;

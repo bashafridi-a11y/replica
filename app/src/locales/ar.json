@@ -810,5 +810,22 @@
  "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "بُني Keepframe بهذه المكونات والنماذج مفتوحة المصدر. شكراً لكل من صنعها.",
  "Licences and credits": "التراخيص والإشادات",
  "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "أسماء المنتجات والشركات المذكورة في Keepframe (مثل صيغ log للكاميرات وتخطيطات لوحة المفاتيح المسماة بأسماء محررات أخرى) علامات تجارية لأصحابها وتُستخدم فقط لوصف التوافق. Keepframe غير تابع لهم ولا يحظى بتأييدهم.",
- "Trademarks": "العلامات التجارية"
+ "Trademarks": "العلامات التجارية",
+ "Copied": "تم النسخ",
+ "Copy caption": "نسخ التعليق",
+ "Copy description": "نسخ الوصف",
+ "Copy title": "نسخ العنوان",
+ "Description": "الوصف",
+ "Hashtags": "الوسوم",
+ "Length {len} (limit {max})": "المدة {len} (الحد {max})",
+ "Open {name}": "فتح {name}",
+ "Post it": "انشره",
+ "Shortened to fit {name}’s limit.": "اختُصر ليناسب حد {name}.",
+ "Show file": "إظهار الملف",
+ "Size {mb} MB (limit {max} MB)": "الحجم {mb} م.ب (الحد {max} م.ب)",
+ "Too big for {name}: {mb} MB, the limit is {max} MB. Export at a lower resolution.": "كبير جداً على {name}: {mb} م.ب، والحد {max} م.ب. صدّر بدقة أقل.",
+ "Too long for {name}: {len}, the limit is {max}.": "طويل جداً على {name}: {len}، والحد {max}.",
+ "Upload the file there with your own account. Upload limits change; these checks are a guide.": "ارفع الملف هناك بحسابك الخاص. الحدود تتغير؛ هذه الفحوص إرشادية.",
+ "Vertical video": "فيديو عمودي",
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "يتوقع {name} فيديو عمودياً (9:16). هذا بحجم {w}×{h}."
 }

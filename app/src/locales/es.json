@@ -810,5 +810,22 @@
  "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe está hecho con estas piezas y modelos de código abierto. Gracias a todas las personas que los crearon.",
  "Licences and credits": "Licencias y créditos",
  "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "Los nombres de productos y empresas que aparecen en Keepframe (como formatos log de cámaras y distribuciones de teclado con el nombre de otros editores) son marcas de sus propietarios y solo se usan para describir la compatibilidad. Keepframe no está afiliado a ellos ni cuenta con su respaldo.",
- "Trademarks": "Marcas"
+ "Trademarks": "Marcas",
+ "Copied": "Copiado",
+ "Copy caption": "Copiar texto",
+ "Copy description": "Copiar descripción",
+ "Copy title": "Copiar título",
+ "Description": "Descripción",
+ "Hashtags": "Hashtags",
+ "Length {len} (limit {max})": "Duración {len} (límite {max})",
+ "Open {name}": "Abrir {name}",
+ "Post it": "Publícalo",
+ "Shortened to fit {name}’s limit.": "Acortado para el límite de {name}.",
+ "Show file": "Mostrar archivo",
+ "Size {mb} MB (limit {max} MB)": "Tamaño {mb} MB (límite {max} MB)",
+ "Too big for {name}: {mb} MB, the limit is {max} MB. Export at a lower resolution.": "Demasiado grande para {name}: {mb} MB, el límite es {max} MB. Exporta a menor resolución.",
+ "Too long for {name}: {len}, the limit is {max}.": "Demasiado largo para {name}: {len}, el límite es {max}.",
+ "Upload the file there with your own account. Upload limits change; these checks are a guide.": "Sube el archivo allí con tu propia cuenta. Los límites cambian; estas comprobaciones son orientativas.",
+ "Vertical video": "Vídeo vertical",
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} espera un vídeo vertical (9:16). Este es de {w}×{h}."
 }

@@ -810,5 +810,22 @@
  "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe 基于这些开源组件和模型构建。感谢所有创作者。",
  "Licences and credits": "许可与致谢",
  "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "Keepframe 中提到的产品和公司名称（例如相机 Log 格式以及以其他剪辑软件命名的快捷键方案）是其各自所有者的商标，仅用于说明兼容性。Keepframe 与它们无关联，也未获其认可。",
- "Trademarks": "商标"
+ "Trademarks": "商标",
+ "Copied": "已复制",
+ "Copy caption": "复制文案",
+ "Copy description": "复制简介",
+ "Copy title": "复制标题",
+ "Description": "简介",
+ "Hashtags": "话题标签",
+ "Length {len} (limit {max})": "时长 {len}（上限 {max}）",
+ "Open {name}": "打开 {name}",
+ "Post it": "发布",
+ "Shortened to fit {name}’s limit.": "已缩短以符合 {name} 的上限。",
+ "Show file": "显示文件",
+ "Size {mb} MB (limit {max} MB)": "大小 {mb} MB（上限 {max} MB）",
+ "Too big for {name}: {mb} MB, the limit is {max} MB. Export at a lower resolution.": "对 {name} 来说太大：{mb} MB，上限 {max} MB。请以更低分辨率导出。",
+ "Too long for {name}: {len}, the limit is {max}.": "对 {name} 来说太长：{len}，上限 {max}。",
+ "Upload the file there with your own account. Upload limits change; these checks are a guide.": "请用你自己的账号在那里上传文件。上传限制会变化，这些检查仅供参考。",
+ "Vertical video": "竖屏视频",
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} 需要竖屏视频（9:16），这个是 {w}×{h}。"
 }

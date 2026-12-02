@@ -810,5 +810,22 @@
  "Keepframe is built with these open-source parts and models. Thank you to everyone who made them.": "Keepframe est construit avec ces composants et modèles open source. Merci à toutes les personnes qui les ont créés.",
  "Licences and credits": "Licences et crédits",
  "Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.": "Les noms de produits et d'entreprises cités dans Keepframe (formats log de caméras, raccourcis clavier portant le nom d'autres logiciels) sont des marques de leurs propriétaires, utilisées uniquement pour décrire la compatibilité. Keepframe n'est ni affilié à eux ni approuvé par eux.",
- "Trademarks": "Marques"
+ "Trademarks": "Marques",
+ "Copied": "Copié",
+ "Copy caption": "Copier la légende",
+ "Copy description": "Copier la description",
+ "Copy title": "Copier le titre",
+ "Description": "Description",
+ "Hashtags": "Hashtags",
+ "Length {len} (limit {max})": "Durée {len} (limite {max})",
+ "Open {name}": "Ouvrir {name}",
+ "Post it": "Publier",
+ "Shortened to fit {name}’s limit.": "Raccourci pour respecter la limite de {name}.",
+ "Show file": "Afficher le fichier",
+ "Size {mb} MB (limit {max} MB)": "Taille {mb} Mo (limite {max} Mo)",
+ "Too big for {name}: {mb} MB, the limit is {max} MB. Export at a lower resolution.": "Trop lourd pour {name} : {mb} Mo, la limite est {max} Mo. Exportez en plus basse résolution.",
+ "Too long for {name}: {len}, the limit is {max}.": "Trop long pour {name} : {len}, la limite est {max}.",
+ "Upload the file there with your own account. Upload limits change; these checks are a guide.": "Mettez le fichier en ligne là-bas avec votre propre compte. Les limites changent ; ces vérifications sont indicatives.",
+ "Vertical video": "Vidéo verticale",
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} attend une vidéo verticale (9:16). Celle-ci fait {w}×{h}."
 }
