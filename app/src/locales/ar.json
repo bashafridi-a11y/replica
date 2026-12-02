@@ -827,5 +827,21 @@
  "Too long for {name}: {len}, the limit is {max}.": "طويل جداً على {name}: {len}، والحد {max}.",
  "Upload the file there with your own account. Upload limits change; these checks are a guide.": "ارفع الملف هناك بحسابك الخاص. الحدود تتغير؛ هذه الفحوص إرشادية.",
  "Vertical video": "فيديو عمودي",
- "{name} expects a vertical video (9:16). This one is {w}×{h}.": "يتوقع {name} فيديو عمودياً (9:16). هذا بحجم {w}×{h}."
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "يتوقع {name} فيديو عمودياً (9:16). هذا بحجم {w}×{h}.",
+ "Choose (required by YouTube)": "اختر (يطلبه YouTube)",
+ "Connect YouTube channel": "ربط قناة YouTube",
+ "Disconnect": "قطع الربط",
+ "Made for kids?": "مخصص للأطفال؟",
+ "No, it’s not made for kids": "لا، ليس مخصصاً للأطفال",
+ "Post directly to YouTube": "النشر مباشرة على YouTube",
+ "Private": "خاص",
+ "Public": "عام",
+ "Sign in with Google in your browser. Keepframe only asks to upload videos, and never sees your password.": "سجّل الدخول بحساب Google في متصفحك. يطلب Keepframe إذن رفع الفيديوهات فقط ولا يرى كلمة مرورك أبداً.",
+ "This video uses AI-generated or AI-altered content, so it will be marked as altered or synthetic content on YouTube.": "يستخدم هذا الفيديو محتوى مولّداً أو معدّلاً بالذكاء الاصطناعي، لذا سيُوسم على YouTube كمحتوى معدّل أو اصطناعي.",
+ "Unlisted": "غير مدرج",
+ "Upload to YouTube": "رفع إلى YouTube",
+ "Uploaded.": "تم الرفع.",
+ "Visibility": "الظهور",
+ "Waiting for Google…": "بانتظار Google…",
+ "Yes, it’s made for kids": "نعم، مخصص للأطفال"
 }

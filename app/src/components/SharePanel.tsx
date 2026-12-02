@@ -7,6 +7,7 @@ import { allKeywords } from '../../shared/library';
 import { projectDuration } from '../../shared/timeline';
 import { checkVideo, composeText, parseHashtags, PLATFORMS, type PlatformId, type VideoInfo } from '../../shared/share';
 import type { Project } from '../../shared/types';
+import { aiUses } from '../../shared/disclosure';
 import { api } from '../lib/api';
 import { t } from '../lib/i18n';
 
@@ -57,10 +58,94 @@ export function SharePanel({ project, file }: { project: Project; file: string }
                 <a className="btn primary" href={p.url} target="_blank" rel="noreferrer" data-testid="share-open">{t('Open {name}', { name: p.name })}</a>
               </div>
               <div className="note">{t('Upload the file there with your own account. Upload limits change; these checks are a guide.')}</div>
+              {(p.id === 'youtube' || p.id === 'shorts') && <YoutubePost project={project} file={file} title={composed.title ?? title} text={composed.text} tags={parseHashtags(tags)} />}
             </>
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** Post straight to the person's YouTube channel with the official API, after they sign in with Google. */
+function YoutubePost({ project, file, title, text, tags }: { project: Project; file: string; title: string; text: string; tags: string[] }) {
+  type St = Awaited<ReturnType<typeof api.youtubeStatus>>;
+  const [st, setSt] = useState<St | null>(null);
+  const [privacy, setPrivacy] = useState<'private' | 'unlisted' | 'public'>('private');
+  const [kids, setKids] = useState<'' | 'no' | 'yes'>('');
+  const [busy, setBusy] = useState<'connect' | 'upload' | null>(null);
+  const [pct, setPct] = useState(0);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const refresh = () => void api.youtubeStatus().then(setSt);
+  useEffect(refresh, []);
+  useEffect(() => api.onProgress((ch, x) => { if (ch === 'youtube') setPct(x); }), []);
+  if (!st?.configured) return null;
+  const synthetic = aiUses(project).length > 0;
+  const clean = (e: unknown) => String((e as Error).message).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  const connect = async () => {
+    setErr(null);
+    setBusy('connect');
+    try { await api.youtubeConnect(); } catch (e) { setErr(clean(e)); } finally { setBusy(null); refresh(); }
+  };
+  const upload = async () => {
+    setErr(null);
+    setDone(null);
+    setBusy('upload');
+    setPct(0);
+    try {
+      const id = await api.youtubeUpload({ file, title, description: text, tags, privacy, madeForKids: kids === 'yes', synthetic });
+      setDone(`https://youtu.be/${id}`);
+    } catch (e) {
+      const m = clean(e);
+      if (m !== 'cancelled') setErr(m);
+    } finally {
+      setBusy(null);
+      refresh();
+    }
+  };
+  return (
+    <div className="yt-post" data-testid="yt-post">
+      <b>{t('Post directly to YouTube')}</b>
+      {!st.connected ? (
+        <>
+          <div className="note">{t('Sign in with Google in your browser. Keepframe only asks to upload videos, and never sees your password.')}</div>
+          <button className="btn" disabled={busy !== null} onClick={() => void connect()} data-testid="yt-connect">{busy === 'connect' ? t('Waiting for Google…') : t('Connect YouTube channel')}</button>
+        </>
+      ) : (
+        <>
+          <div className="field wide">
+            <label>{t('Visibility')}</label>
+            <select value={privacy} onChange={(e) => setPrivacy(e.target.value as typeof privacy)} aria-label={t('Visibility')} data-testid="yt-privacy">
+              <option value="private">{t('Private')}</option>
+              <option value="unlisted">{t('Unlisted')}</option>
+              <option value="public">{t('Public')}</option>
+            </select>
+          </div>
+          <div className="field wide">
+            <label>{t('Made for kids?')}</label>
+            <select value={kids} onChange={(e) => setKids(e.target.value as typeof kids)} aria-label={t('Made for kids?')} data-testid="yt-kids">
+              <option value="">{t('Choose (required by YouTube)')}</option>
+              <option value="no">{t('No, it’s not made for kids')}</option>
+              <option value="yes">{t('Yes, it’s made for kids')}</option>
+            </select>
+          </div>
+          {synthetic && <div className="note" data-testid="yt-synthetic">{t('This video uses AI-generated or AI-altered content, so it will be marked as altered or synthetic content on YouTube.')}</div>}
+          {busy === 'upload' ? (
+            <>
+              <div className="progress"><div style={{ width: `${Math.round(pct * 100)}%` }} /></div>
+              <button className="btn ghost" onClick={() => void api.youtubeCancel()}>{t('Cancel')}</button>
+            </>
+          ) : (
+            <div className="share-actions">
+              <button className="btn primary" disabled={!kids} onClick={() => void upload()} data-testid="yt-upload">{t('Upload to YouTube')}</button>
+              <button className="btn ghost" onClick={async () => { await api.youtubeDisconnect(); refresh(); }}>{t('Disconnect')}</button>
+            </div>
+          )}
+          {done && <div className="note" data-testid="yt-done">✓ {t('Uploaded.')} <a href={done} target="_blank" rel="noreferrer">{done}</a></div>}
+        </>
+      )}
+      {err && <div className="error-box" data-testid="yt-error">{err}</div>}
     </div>
   );
 }

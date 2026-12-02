@@ -827,5 +827,21 @@
  "Too long for {name}: {len}, the limit is {max}.": "{name} には長すぎます：{len}（上限 {max}）。",
  "Upload the file there with your own account. Upload limits change; these checks are a guide.": "ご自身のアカウントでそこにファイルをアップロードしてください。上限は変わるため、このチェックは目安です。",
  "Vertical video": "縦型動画",
- "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} は縦型動画（9:16）が必要です。この動画は {w}×{h} です。"
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} は縦型動画（9:16）が必要です。この動画は {w}×{h} です。",
+ "Choose (required by YouTube)": "選択（YouTube の必須項目）",
+ "Connect YouTube channel": "YouTube チャンネルを接続",
+ "Disconnect": "接続を解除",
+ "Made for kids?": "子ども向け？",
+ "No, it’s not made for kids": "いいえ、子ども向けではありません",
+ "Post directly to YouTube": "YouTube に直接投稿",
+ "Private": "非公開",
+ "Public": "公開",
+ "Sign in with Google in your browser. Keepframe only asks to upload videos, and never sees your password.": "ブラウザで Google にログインしてください。Keepframe は動画のアップロード権限のみを求め、パスワードを見ることはありません。",
+ "This video uses AI-generated or AI-altered content, so it will be marked as altered or synthetic content on YouTube.": "この動画には AI で生成・加工したコンテンツが含まれるため、YouTube で「改変または合成されたコンテンツ」として表示されます。",
+ "Unlisted": "限定公開",
+ "Upload to YouTube": "YouTube にアップロード",
+ "Uploaded.": "アップロードしました。",
+ "Visibility": "公開設定",
+ "Waiting for Google…": "Google を待っています…",
+ "Yes, it’s made for kids": "はい、子ども向けです"
 }

@@ -97,6 +97,8 @@ jobs:
           # Windows signing (a code-signing certificate as base64 .pfx)
           WIN_CSC_LINK: ${{ secrets.WIN_CERT_PFX_BASE64 }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
+          # YouTube posting: the Google OAuth client secret (Desktop app client); without it the YouTube button is hidden
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
         run: |
           # refuse to package without this job's engines (an installer without ffmpeg can't import or export)
           for f in ffmpeg ffprobe whisper-cli pocketsphinx; do
@@ -104,6 +106,12 @@ jobs:
           done
           ls resources/models/whisper/ggml-base-q5_1.bin >/dev/null || { echo "missing Whisper model"; exit 1; }
           npm run build
+          if [ -n "$YOUTUBE_CLIENT_SECRET" ]; then
+            node -e 'require("fs").writeFileSync("dist-electron/electron/youtube.json", JSON.stringify({ clientSecret: process.env.YOUTUBE_CLIENT_SECRET }))'
+            echo "YouTube posting: configured"
+          else
+            echo "::warning::YOUTUBE_CLIENT_SECRET isn't set: this build can't post to YouTube."
+          fi
           # Linux: use the fpm installed above (electron-builder treats the variable being set at all as "on")
           if [ "${{ matrix.os }}" = "linux" ]; then export USE_SYSTEM_FPM=true; fi
           # unset signing settings whose secrets aren't set: electron-builder reads an empty CSC_LINK as "a file here"

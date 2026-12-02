@@ -827,5 +827,21 @@
  "Too long for {name}: {len}, the limit is {max}.": "对 {name} 来说太长：{len}，上限 {max}。",
  "Upload the file there with your own account. Upload limits change; these checks are a guide.": "请用你自己的账号在那里上传文件。上传限制会变化，这些检查仅供参考。",
  "Vertical video": "竖屏视频",
- "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} 需要竖屏视频（9:16），这个是 {w}×{h}。"
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} 需要竖屏视频（9:16），这个是 {w}×{h}。",
+ "Choose (required by YouTube)": "请选择（YouTube 要求）",
+ "Connect YouTube channel": "连接 YouTube 频道",
+ "Disconnect": "断开连接",
+ "Made for kids?": "面向儿童？",
+ "No, it’s not made for kids": "否，不面向儿童",
+ "Post directly to YouTube": "直接发布到 YouTube",
+ "Private": "私享",
+ "Public": "公开",
+ "Sign in with Google in your browser. Keepframe only asks to upload videos, and never sees your password.": "在浏览器中用 Google 登录。Keepframe 只请求上传视频的权限，永远看不到你的密码。",
+ "This video uses AI-generated or AI-altered content, so it will be marked as altered or synthetic content on YouTube.": "此视频使用了 AI 生成或修改的内容，因此会在 YouTube 上标记为经过修改或合成的内容。",
+ "Unlisted": "不公开列出",
+ "Upload to YouTube": "上传到 YouTube",
+ "Uploaded.": "已上传。",
+ "Visibility": "可见性",
+ "Waiting for Google…": "正在等待 Google…",
+ "Yes, it’s made for kids": "是，面向儿童"
 }

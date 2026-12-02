@@ -446,3 +446,4 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .share-preview { white-space: pre-wrap; max-height: 140px; overflow: auto; background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px 8px; font-size: var(--text-xs); margin: 0; }
 .share-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .share-actions a.btn { text-decoration: none; display: inline-flex; align-items: center; }
+.yt-post { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); }

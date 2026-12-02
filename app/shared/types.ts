@@ -405,6 +405,12 @@ export interface Api {
   /** an exported file's length, shape and size (share helper) */
   exportInfo(file: string): Promise<{ durationMs: number; width: number; height: number; sizeBytes: number }>;
   copyText(text: string): Promise<void>;
+  /** posting to YouTube with the official API (the person's own channel) */
+  youtubeStatus(): Promise<{ configured: boolean; connected: boolean }>;
+  youtubeConnect(): Promise<void>;
+  youtubeDisconnect(): Promise<void>;
+  youtubeCancel(): Promise<void>;
+  youtubeUpload(u: { file: string; title: string; description: string; tags: string[]; privacy: 'private' | 'unlisted' | 'public'; madeForKids: boolean; synthetic: boolean }): Promise<string>;
   piperCancel(): Promise<void>;
   piperRemove(id: string): Promise<void>;
   segmenterModel(): Promise<Uint8Array>;

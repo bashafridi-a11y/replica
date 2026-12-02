@@ -827,5 +827,21 @@
  "Too long for {name}: {len}, the limit is {max}.": "{name} کے لیے بہت لمبا: {len}، حد {max} ہے۔",
  "Upload the file there with your own account. Upload limits change; these checks are a guide.": "وہاں اپنے اکاؤنٹ سے فائل اپ لوڈ کریں۔ حدیں بدلتی رہتی ہیں؛ یہ جانچ رہنمائی کے لیے ہے۔",
  "Vertical video": "عمودی ویڈیو",
- "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} عمودی ویڈیو (9:16) چاہتا ہے۔ یہ {w}×{h} ہے۔"
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} عمودی ویڈیو (9:16) چاہتا ہے۔ یہ {w}×{h} ہے۔",
+ "Choose (required by YouTube)": "چنیں (YouTube کے لیے ضروری)",
+ "Connect YouTube channel": "YouTube چینل جوڑیں",
+ "Disconnect": "منقطع کریں",
+ "Made for kids?": "بچوں کے لیے بنا ہے؟",
+ "No, it’s not made for kids": "نہیں، یہ بچوں کے لیے نہیں",
+ "Post directly to YouTube": "براہِ راست YouTube پر پوسٹ کریں",
+ "Private": "نجی",
+ "Public": "عوامی",
+ "Sign in with Google in your browser. Keepframe only asks to upload videos, and never sees your password.": "اپنے براؤزر میں Google سے سائن اِن کریں۔ Keepframe صرف ویڈیو اپ لوڈ کرنے کی اجازت مانگتا ہے اور آپ کا پاس ورڈ کبھی نہیں دیکھتا۔",
+ "This video uses AI-generated or AI-altered content, so it will be marked as altered or synthetic content on YouTube.": "اس ویڈیو میں AI سے بنایا یا بدلا گیا مواد ہے، اس لیے YouTube پر اسے تبدیل شدہ یا مصنوعی مواد کے طور پر نشان زد کیا جائے گا۔",
+ "Unlisted": "غیر فہرست شدہ",
+ "Upload to YouTube": "YouTube پر اپ لوڈ کریں",
+ "Uploaded.": "اپ لوڈ ہو گیا۔",
+ "Visibility": "مرئیت",
+ "Waiting for Google…": "Google کا انتظار…",
+ "Yes, it’s made for kids": "ہاں، یہ بچوں کے لیے ہے"
 }

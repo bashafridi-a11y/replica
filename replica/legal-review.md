@@ -135,3 +135,14 @@ Also required before selling, from Apple and Microsoft (these are accounts, not 
 - **Apple Developer Program** ($99/year): signing and notarising the macOS app (already set up in the release workflow) and the iOS app.
 - **Windows code signing**: a certificate from a certificate authority, or Microsoft's Trusted Signing (Azure) service; plus a **Microsoft Partner Center** account if you publish in the Microsoft Store.
 - **Google Play Console** ($25 once) for Android.
+
+## 11. Posting to YouTube (YouTube API Services)
+
+Built: sign-in with Google (Desktop app OAuth client, loopback + PKCE, only the `youtube.upload` permission), resumable uploads, encrypted sign-in storage, and Disconnect revokes access at Google. The made-for-kids answer is required before uploading, and AI-generated or AI-altered videos are flagged with YouTube's `containsSyntheticMedia` setting.
+
+Before launch (YouTube API Services Terms of Service and Developer Policies; check the current versions):
+- **Privacy policy** must say what Keepframe does with YouTube data (it only uploads the video the person chose, keeps nothing else), link to the **Google Privacy Policy** (policies.google.com/privacy), and explain how to revoke access (Disconnect in Keepframe, or Google Account → Security → Third-party access).
+- **Terms of use** must tell users they're bound by the **YouTube Terms of Service** (youtube.com/t/terms) when they post.
+- **OAuth verification** of the `youtube.upload` permission (sensitive scope): homepage, privacy policy, demo video, verified domain. Until then the app stays in Testing: only listed test users, and sign-ins expire after 7 days.
+- **Quota**: 10,000 units/day by default; an upload costs about 1,600. More needs Google's YouTube API compliance audit.
+- **Client secret**: kept as the `YOUTUBE_CLIENT_SECRET` repository secret and added to the app at build time. Google treats desktop-app secrets as not truly confidential, but it is never committed to the repository.

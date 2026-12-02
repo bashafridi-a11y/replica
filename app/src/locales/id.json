@@ -827,5 +827,21 @@
  "Too long for {name}: {len}, the limit is {max}.": "Terlalu panjang untuk {name}: {len}, batasnya {max}.",
  "Upload the file there with your own account. Upload limits change; these checks are a guide.": "Unggah file di sana dengan akun Anda sendiri. Batas bisa berubah; pemeriksaan ini hanya panduan.",
  "Vertical video": "Video vertikal",
- "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} membutuhkan video vertikal (9:16). Video ini {w}×{h}."
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} membutuhkan video vertikal (9:16). Video ini {w}×{h}.",
+ "Choose (required by YouTube)": "Pilih (wajib dari YouTube)",
+ "Connect YouTube channel": "Hubungkan kanal YouTube",
+ "Disconnect": "Putuskan",
+ "Made for kids?": "Dibuat untuk anak-anak?",
+ "No, it’s not made for kids": "Tidak, bukan untuk anak-anak",
+ "Post directly to YouTube": "Posting langsung ke YouTube",
+ "Private": "Pribadi",
+ "Public": "Publik",
+ "Sign in with Google in your browser. Keepframe only asks to upload videos, and never sees your password.": "Masuk dengan Google di browser Anda. Keepframe hanya meminta izin mengunggah video dan tidak pernah melihat kata sandi Anda.",
+ "This video uses AI-generated or AI-altered content, so it will be marked as altered or synthetic content on YouTube.": "Video ini memakai konten buatan atau ubahan AI, jadi akan ditandai sebagai konten yang diubah atau sintetis di YouTube.",
+ "Unlisted": "Tidak publik",
+ "Upload to YouTube": "Unggah ke YouTube",
+ "Uploaded.": "Terunggah.",
+ "Visibility": "Visibilitas",
+ "Waiting for Google…": "Menunggu Google…",
+ "Yes, it’s made for kids": "Ya, untuk anak-anak"
 }

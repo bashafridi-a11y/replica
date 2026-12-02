@@ -827,5 +827,21 @@
  "Too long for {name}: {len}, the limit is {max}.": "Trop long pour {name} : {len}, la limite est {max}.",
  "Upload the file there with your own account. Upload limits change; these checks are a guide.": "Mettez le fichier en ligne là-bas avec votre propre compte. Les limites changent ; ces vérifications sont indicatives.",
  "Vertical video": "Vidéo verticale",
- "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} attend une vidéo verticale (9:16). Celle-ci fait {w}×{h}."
+ "{name} expects a vertical video (9:16). This one is {w}×{h}.": "{name} attend une vidéo verticale (9:16). Celle-ci fait {w}×{h}.",
+ "Choose (required by YouTube)": "Choisir (exigé par YouTube)",
+ "Connect YouTube channel": "Connecter la chaîne YouTube",
+ "Disconnect": "Déconnecter",
+ "Made for kids?": "Conçu pour les enfants ?",
+ "No, it’s not made for kids": "Non, ce n'est pas pour les enfants",
+ "Post directly to YouTube": "Publier directement sur YouTube",
+ "Private": "Privée",
+ "Public": "Publique",
+ "Sign in with Google in your browser. Keepframe only asks to upload videos, and never sees your password.": "Connectez-vous avec Google dans votre navigateur. Keepframe demande seulement à mettre en ligne des vidéos et ne voit jamais votre mot de passe.",
+ "This video uses AI-generated or AI-altered content, so it will be marked as altered or synthetic content on YouTube.": "Cette vidéo contient du contenu généré ou modifié par IA ; elle sera signalée comme contenu modifié ou synthétique sur YouTube.",
+ "Unlisted": "Non répertoriée",
+ "Upload to YouTube": "Mettre en ligne sur YouTube",
+ "Uploaded.": "En ligne.",
+ "Visibility": "Visibilité",
+ "Waiting for Google…": "En attente de Google…",
+ "Yes, it’s made for kids": "Oui, c'est pour les enfants"
 }
