@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { rollEdit, slideEdit, slipEdit } from '../../shared/trim';
 import {
   accepts,
   assetOf,
@@ -54,6 +55,7 @@ type DragState =
   | null;
 
 export function Timeline() {
+  const tool = useStore((st) => st.tool);
   const project = useStore((s) => s.project!);
   const pxPerSec = useStore((s) => s.pxPerSec);
   const snapping = useStore((s) => s.snapping);
@@ -162,6 +164,27 @@ export function Timeline() {
     e.stopPropagation();
     const s = useStore.getState();
     if (track.locked) return;
+    const tool = s.tool;
+    if (tool === 'slip' || tool === 'slide') {
+      // drag the body: slip shows other source in place; slide moves the clip between its neighbours
+      const id = leaderFor(s.project!, clip.id);
+      s.select([clip.id]);
+      s.begin();
+      const base = s.project!;
+      const x0 = e.clientX;
+      const move = (ev: PointerEvent) => {
+        const d = (ev.clientX - x0) / pxPerMs;
+        useStore.getState().live(() => (tool === 'slip' ? slipEdit(base, id, -d) : slideEdit(base, id, d)));
+      };
+      const up = () => {
+        useStore.getState().end();
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      return;
+    }
     const additive = e.shiftKey || e.ctrlKey || e.metaKey;
     if (additive) s.select([clip.id], true);
     else if (!s.selection.includes(clip.id)) s.select([clip.id]);
@@ -226,6 +249,24 @@ export function Timeline() {
     const base = findClip(s.project!, id)!.clip;
     const x0 = e.clientX;
     const exclude = new Set([clip.id, id]);
+    if (s.tool === 'roll') {
+      // roll the cut at this edge: with the clip after it (end) or before it (start)
+      const hit = findClip(s.project!, id)!;
+      const left = edge === 'end' ? hit.clip : hit.track.clips[hit.index - 1];
+      const before = s.project!;
+      const rollMove = (ev: PointerEvent) => {
+        const d = (ev.clientX - x0) / pxPerMs;
+        if (left) useStore.getState().live(() => rollEdit(before, left.id, d));
+      };
+      const rollUp = () => {
+        useStore.getState().end();
+        window.removeEventListener('pointermove', rollMove);
+        window.removeEventListener('pointerup', rollUp);
+      };
+      window.addEventListener('pointermove', rollMove);
+      window.addEventListener('pointerup', rollUp);
+      return;
+    }
     const move = (ev: PointerEvent) => {
       const d = (ev.clientX - x0) / pxPerMs;
       const raw = edge === 'start' ? base.startMs + d : base.startMs + base.durationMs + d;
@@ -299,6 +340,13 @@ export function Timeline() {
         <button className="icon-btn" title={t("Unlink")} onClick={A.unlinkSel} disabled={!selClip?.clip.linkId}><IconUnlink /></button>
         <button className="icon-btn" title={t("Freeze frame at playhead")} onClick={() => void A.freezeFrame()}><IconSnow /></button>
         <button className="icon-btn" title={t("Add/remove marker (M)")} onClick={A.toggleMarker} data-testid="marker"><IconMarker /></button>
+        <div className="tool-seg" role="radiogroup" aria-label={t("Timeline tool")}>
+          {([['select', t('Select and move (A)')], ['roll', t('Roll: move a cut between two clips (R)')], ['slip', t('Slip: show another part of the clip in the same place (Y)')], ['slide', t('Slide: move a clip between its neighbours (U)')]] as const).map(([id, label]) => (
+            <button key={id} role="radio" aria-checked={tool === id} className={tool === id ? 'on' : ''} title={label} onClick={() => useStore.getState().setTool(id)} data-testid={`tool-${id}`}>
+              {id === 'select' ? '↖' : id === 'roll' ? '⇹' : id === 'slip' ? '⇆' : '↔'}
+            </button>
+          ))}
+        </div>
         <span className="sep" />
         <button className={`icon-btn ${snapping ? 'on' : ''}`} title={t("Snapping (N)")} onClick={() => useStore.getState().toggleSnapping()} data-testid="snap"><IconMagnet /></button>
         <div className="zoom">

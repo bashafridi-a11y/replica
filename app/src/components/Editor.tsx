@@ -118,6 +118,10 @@ export function Editor() {
       else if (k === 'end') A.seek(Number.MAX_SAFE_INTEGER);
       else if (k === 'n') useStore.getState().toggleSnapping();
       else if (k === 'm') A.toggleMarker();
+      else if (k === 'a') useStore.getState().setTool('select');
+      else if (k === 'r') useStore.getState().setTool('roll');
+      else if (k === 'y') useStore.getState().setTool('slip');
+      else if (k === 'u') useStore.getState().setTool('slide');
       else if (k === 'escape') useStore.getState().select([]);
       else handled = false;
       if (handled) e.preventDefault();

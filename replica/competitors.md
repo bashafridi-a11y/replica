@@ -24,7 +24,7 @@ Each row says how we'd build it:
 |---|---|---|---|
 | A1 | Several timelines (sequences) per project | Pr, FCP | build |
 | A2 | Compound / nested clips | Pr, FCP, CC | build |
-| A3 | Trim tools: ripple, roll, slip, slide | Pr, FCP | build (ripple on the main track exists) |
+| A3 | Trim tools: ripple, roll, slip, slide | Pr, FCP | **done** (tool picker; R roll, Y slip, U slide, A select) |
 | A4 | Source viewer with in/out, insert / overwrite / append (three-point editing) | Pr, FCP | build |
 | A5 | Markers with names, notes and colours; chapter markers exported to MP4/YouTube | Pr, FCP | **done** (names and colours; chapters in MP4/M4A; YouTube chapter text with its rules) |
 | A6 | Scene-change detection (split a long clip at shot changes) | Pr, CC | **done** |

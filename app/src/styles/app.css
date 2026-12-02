@@ -353,3 +353,7 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .marker-colours button { width: 12px; height: 12px; border-radius: 50%; border: 1px solid transparent; padding: 0; cursor: pointer; }
 .marker-colours button.on { border-color: var(--text); }
 .ruler .marker.named .marker-name { position: absolute; left: 4px; top: -1px; font-size: 10px; white-space: nowrap; color: var(--text); pointer-events: none; }
+.tool-seg { display: inline-flex; border: 1px solid var(--border, #2a2e36); border-radius: 6px; overflow: hidden; margin-left: 6px; }
+.tool-seg button { background: none; border: 0; color: var(--text-dim); width: 26px; height: 24px; cursor: pointer; font-size: 13px; }
+.tool-seg button.on { background: var(--surface-2, #1d2026); color: var(--accent, #7ad); }
+.timeline.tool-slip .clip, .timeline.tool-slide .clip { cursor: ew-resize; }

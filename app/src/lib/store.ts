@@ -20,6 +20,8 @@ interface State {
   playing: boolean;
   pxPerSec: number;
   snapping: boolean;
+  /** timeline tool: select/move, or a pro trim tool */
+  tool: 'select' | 'roll' | 'slip' | 'slide';
   clipboard: Clip[];
   dirty: number; // bumps on every project change, drives autosave
   toasts: Toast[];
@@ -44,6 +46,7 @@ interface State {
   setPlaying(v: boolean): void;
   setZoom(pxPerSec: number): void;
   toggleSnapping(): void;
+  setTool(t: 'select' | 'roll' | 'slip' | 'slide'): void;
   setClipboard(c: Clip[]): void;
   toast(text: string, kind?: Toast['kind']): void;
 }
@@ -70,6 +73,7 @@ export const useStore = create<State>((set, get) => ({
   playing: false,
   pxPerSec: 60,
   snapping: true,
+  tool: 'select',
   clipboard: [],
   dirty: 0,
   toasts: [],
@@ -165,6 +169,7 @@ export const useStore = create<State>((set, get) => ({
   setPlaying: (v) => set({ playing: v }),
   setZoom: (pxPerSec) => set({ pxPerSec: Math.max(4, Math.min(800, pxPerSec)) }),
   toggleSnapping: () => set({ snapping: !get().snapping }),
+  setTool: (tool) => set({ tool }),
   setClipboard: (c) => set({ clipboard: c }),
   toast: (text, kind = 'info') => {
     const id = ++toastId;
