@@ -44,10 +44,20 @@ describe('caption translation', () => {
     expect(splitWords('hola  mundo')).toEqual(['hola', 'mundo']);
   });
 
-  it('runs a Marian-shaped model with the real tokenizer and onnxruntime-node', async () => {
-    const ort = await import('onnxruntime-node');
+  // the native runtime where this computer has one, else WebAssembly, as the app does (onnxruntime-node has no
+  // Intel Mac build, so on Intel Macs the app translates with WebAssembly)
+  const native = fs.existsSync(path.join(__dirname, '..', 'node_modules', 'onnxruntime-node', 'bin', 'napi-v6', process.platform, process.arch));
+  it(`runs a Marian-shaped model with the real tokenizer and ${native ? 'onnxruntime-node' : 'onnxruntime-web (WebAssembly)'}`, async () => {
+    let ort: typeof import('onnxruntime-node') | typeof import('onnxruntime-web/wasm');
+    if (native) ort = await import('onnxruntime-node');
+    else {
+      const web = await import('onnxruntime-web/wasm');
+      web.env.wasm.wasmPaths = path.join(__dirname, '..', 'node_modules', 'onnxruntime-web', 'dist') + path.sep;
+      web.env.wasm.numThreads = 1;
+      ort = web;
+    }
     const { Tokenizer } = await import('@huggingface/tokenizers');
-    const s = (f: string) => ort.InferenceSession.create(path.join(tiny, 'onnx', f));
+    const s = (f: string) => ort.InferenceSession.create(new Uint8Array(fs.readFileSync(path.join(tiny, 'onnx', f))));
     const m = marian(ort as unknown as OrtLike, (await s('encoder_model_quantized.onnx')) as unknown as OrtSession, (await s('decoder_model_quantized.onnx')) as unknown as OrtSession);
     const json = (f: string) => JSON.parse(fs.readFileSync(path.join(tiny, f), 'utf8'));
     const tok = new Tokenizer(json('tokenizer.json'), json('tokenizer_config.json'));
