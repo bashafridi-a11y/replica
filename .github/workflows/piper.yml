@@ -199,7 +199,11 @@ jobs:
           The complete corresponding source of what was built (Piper, piper-phonemize, espeak-ng) is attached as piper-source-2023.11.14-2.tar.gz.
           EOF
           if gh release view "$RELEASE_TAG" -R "$REPO" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" art/*.tar.gz --clobber -R "$REPO"
+            # never replace a published file: the app pins each file's SHA-256, so only add what's missing
+            have=$(gh release view "$RELEASE_TAG" -R "$REPO" --json assets --jq '.assets[].name')
+            for f in art/*.tar.gz; do
+              if echo "$have" | grep -qx "$(basename "$f")"; then echo "keep published $(basename "$f")"; else gh release upload "$RELEASE_TAG" "$f" -R "$REPO"; fi
+            done
           else
             gh release create "$RELEASE_TAG" art/*.tar.gz -R "$REPO" --title "Piper for macOS ($PIPER_TAG)" --notes-file notes.md --target "$GITHUB_SHA"
           fi

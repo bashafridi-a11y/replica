@@ -22,7 +22,7 @@ interface Build {
 }
 // macOS hashes are filled in from the CI build (piper voices workflow); an empty hash refuses the download
 const BUILDS: Record<string, Build> = {
-  'darwin-x64': { url: `${OWN_RELEASE}/piper_macos_x64.tar.gz`, sha256: '', mb: 25 },
+  'darwin-x64': { url: `${OWN_RELEASE}/piper_macos_x64.tar.gz`, sha256: '138111e2a3d5a514789b0af64843c8584d2ab80df4a6a885c2531b4be1111265', mb: 35 },
   'darwin-arm64': { url: `${OWN_RELEASE}/piper_macos_aarch64.tar.gz`, sha256: '', mb: 25 },
   'linux-x64': { url: `${UPSTREAM}/piper_linux_x86_64.tar.gz`, sha256: 'a50cb45f355b7af1f6d758c1b360717877ba0a398cc8cbe6d2a7a3a26e225992', mb: 26 },
   'linux-arm64': { url: `${UPSTREAM}/piper_linux_aarch64.tar.gz`, sha256: 'fea0fd2d87c54dbc7078d0f878289f404bd4d6eea6e7444a77835d1537ab88eb', mb: 26 },
