@@ -37,23 +37,21 @@ jobs:
           repository: rhasspy/piper
           ref: ${{ env.PIPER_TAG }}
           path: piper-src
-      # piper-phonemize downloads onnxruntime 1.14.1 for macOS, but those release files are gone (404). Use the
-      # library from the onnxruntime-node 1.20.1 npm package (Intel and Apple Silicon) and the headers of the same
-      # version from its source.
-      - name: onnxruntime 1.20.1 (library from npm, headers from source)
+      # piper-phonemize downloads onnxruntime 1.14.1 for macOS, but those release files are gone (404), and GitHub
+      # downloads from microsoft/onnxruntime fail. Use Microsoft's NuGet package (headers + macOS libraries).
+      - name: onnxruntime 1.20.1 (Microsoft NuGet package)
         run: |
           set -e
           V=1.20.1
-          npm pack "onnxruntime-node@$V" --silent
-          tar xzf "onnxruntime-node-$V.tgz"
-          mkdir -p ort/lib ort/include
-          cp "package/bin/napi-v3/darwin/${{ matrix.arch == 'x64' && 'x64' || 'arm64' }}/libonnxruntime.$V.dylib" ort/lib/
-          ln -sf "libonnxruntime.$V.dylib" ort/lib/libonnxruntime.dylib
-          curl -fsSL -o src.tgz "https://github.com/microsoft/onnxruntime/archive/refs/tags/v$V.tar.gz"
-          tar xzf src.tgz "onnxruntime-$V/include/onnxruntime/core/session"
-          cp onnxruntime-$V/include/onnxruntime/core/session/*.h ort/include/
-          ls ort/include ort/lib
-          file ort/lib/libonnxruntime.$V.dylib
+          curl -fsSL -o ort.nupkg "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/$V"
+          mkdir -p nupkg ort/lib ort/include && unzip -q ort.nupkg -d nupkg
+          H=$(dirname "$(find nupkg -name onnxruntime_cxx_api.h | head -1)")
+          cp "$H"/*.h ort/include/
+          L=$(find nupkg/runtimes/osx-${{ matrix.arch == 'x64' && 'x64' || 'arm64' }} -name 'libonnxruntime*.dylib' | head -1)
+          cp "$L" ort/lib/
+          ( cd ort/lib && B=$(basename "$L") && [ "$B" = libonnxruntime.dylib ] || ln -sf "$B" libonnxruntime.dylib )
+          ls -la ort/include ort/lib
+          file ort/lib/*.dylib
           echo "CPLUS_INCLUDE_PATH=$PWD/ort/include" >> "$GITHUB_ENV"
           echo "LIBRARY_PATH=$PWD/ort/lib" >> "$GITHUB_ENV"
           echo "ORT_LIB=$PWD/ort/lib" >> "$GITHUB_ENV"
