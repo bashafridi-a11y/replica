@@ -1,6 +1,7 @@
 // What to draw at time t: a pure description consumed by the WebGL compositor
 // (preview and export) and by the main process (which frames to decode for export).
 
+import { expandCompounds } from './compound';
 import { audioSilencedBySpeed, visualAt, sourceTime } from './anim';
 import { activeAreas, type EraseArea } from './erase';
 import { aiAreas, eraseKey } from './inpaint';
@@ -133,7 +134,8 @@ function layerFor(p: Project, track: Track, c: Clip, t: number): LayerDesc | nul
   };
 }
 
-export function describeFrame(p: Project, t: number): FrameDesc {
+export function describeFrame(project: Project, t: number): FrameDesc {
+  const p = expandCompounds(project); // compound clips play the clips inside them
   const items: FrameItem[] = [];
   for (const track of p.tracks) {
     if (track.hidden || track.kind === 'audio') continue;

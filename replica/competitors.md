@@ -22,13 +22,13 @@ Each row says how we'd build it:
 ### A. Pro editing core (Pr, FCP)
 | # | Feature | Has it | Plan |
 |---|---|---|---|
-| A1 | Several timelines (sequences) per project | Pr, FCP | build |
-| A2 | Compound / nested clips | Pr, FCP, CC | build |
+| A1 | Several timelines (sequences) per project | Pr, FCP | **done** (new, duplicate, rename, delete; switch as one undo step) |
+| A2 | Compound / nested clips | Pr, FCP, CC | **done** (Alt+G; double-click to open; trims, splits, nesting; position, size, turn, fade and volume apply inside) |
 | A3 | Trim tools: ripple, roll, slip, slide | Pr, FCP | **done** (tool picker; R roll, Y slip, U slide, A select) |
-| A4 | Source viewer with in/out, insert / overwrite / append (three-point editing) | Pr, FCP | build |
+| A4 | Source viewer with in/out, insert / overwrite / append (three-point editing) | Pr, FCP | **done** (Media tab source viewer; I/O; insert, overwrite, append with each layout's keys) |
 | A5 | Markers with names, notes and colours; chapter markers exported to MP4/YouTube | Pr, FCP | **done** (names and colours; chapters in MP4/M4A; YouTube chapter text with its rules) |
 | A6 | Scene-change detection (split a long clip at shot changes) | Pr, CC | **done** |
-| A7 | Keyboard layouts like Premiere and Final Cut | — | build |
+| A7 | Keyboard layouts like Premiere and Final Cut | — | **done** (Keepframe, Premiere Pro style, Final Cut Pro style; shortcut list in Settings) |
 | A8 | Bins, keywords, ratings, favourites, smart collections, search media by what's said | Pr, FCP | build |
 | A9 | Auditions (alternative takes in one slot) | FCP | build |
 | A10 | Multicam: sync angles by audio, switch angles live | Pr, FCP | build |

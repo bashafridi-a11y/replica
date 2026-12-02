@@ -77,11 +77,13 @@ export interface TextStyle {
   maxWidth?: number; // canvas px: shrink the text to fit this width (short-form captions stay inside the safe area)
 }
 
-export type ClipKind = 'media' | 'text' | 'effect';
+export type ClipKind = 'media' | 'text' | 'effect' | 'compound';
 
 export interface Clip {
   id: string;
   kind: ClipKind;
+  /** compound clip: plays a stretch (inMs, durationMs) of another timeline of the project */
+  compound?: { timelineId: string };
   assetId?: string;
   startMs: number; // position on the timeline
   durationMs: number;
@@ -234,7 +236,21 @@ export interface Project {
   tracks: Track[]; // index 0 is drawn at the bottom
   luts?: Lut[];
   markers?: Marker[];
+  /** the open timeline's id and name; the project's other timelines are in `timelines` */
+  timelineId?: string;
+  timelineName?: string;
+  timelines?: Timeline[];
+  timelineOrder?: string[]; // ids of the other timelines, in the order they were made
   /** Non-speech sounds the recogniser heard (laughter), in timeline ms; moved by cuts like captions are. */
+  soundEvents?: SoundEvent[];
+}
+
+/** A timeline that isn't open: its own tracks and markers (sequences, alternative cuts, compound clips' insides). */
+export interface Timeline {
+  id: string;
+  name: string;
+  tracks: Track[];
+  markers?: Marker[];
   soundEvents?: SoundEvent[];
 }
 
@@ -279,6 +295,8 @@ export interface Settings {
   defaultFps: number;
   /** interface language code, or 'auto' to follow the computer */
   language?: string;
+  /** keyboard layout: 'keepframe' | 'premiere' | 'finalcut' */
+  keymap?: 'keepframe' | 'premiere' | 'finalcut';
 }
 
 export interface EncoderInfo {

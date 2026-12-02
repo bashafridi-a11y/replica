@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { EncoderInfo, Settings } from '../../shared/types';
 import { api } from '../lib/api';
+import { useStore } from '../lib/store';
+import { COMMANDS, KEYMAPS, keysFor, prettyCombo, type Command, type KeymapId } from '../../shared/keymap';
 import { LANGUAGES, setLanguage, t } from '../lib/i18n';
 
 const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`);
@@ -20,6 +22,8 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
     setS(next);
     void api.setSettings(next);
   };
+  const mac = navigator.platform.toLowerCase().includes('mac');
+  const keys = keysFor(s.keymap ?? 'keepframe');
   const hw = enc?.h264.filter((e) => e !== 'libx264' && e !== 'libopenh264') ?? [];
   return (
     <div className="scrim" onMouseDown={onClose}>
@@ -31,6 +35,22 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <option value="auto">{t("Same as this computer")}</option>
             {LANGUAGES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}
           </select>
+        </div>
+        <div className="row">
+          <label htmlFor="ui-keymap">{t("Keyboard shortcuts")}</label>
+          <select id="ui-keymap" value={s.keymap ?? 'keepframe'} onChange={(e) => { const k = e.target.value as KeymapId; save({ keymap: k }); useStore.getState().setKeymap(k); }} data-testid="ui-keymap">
+            {(Object.keys(KEYMAPS) as KeymapId[]).map((k) => <option key={k} value={k}>{t(KEYMAPS[k].label)}</option>)}
+          </select>
+          <details className="shortcut-list">
+            <summary>{t("Show all shortcuts")}</summary>
+            <table data-testid="shortcut-table">
+              <tbody>
+                {(Object.keys(COMMANDS) as Command[]).filter((c) => keys[c]).map((c) => (
+                  <tr key={c}><td>{t(COMMANDS[c])}</td><td>{keys[c]!.map((k) => <kbd key={k}>{prettyCombo(k, mac)}</kbd>)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
         </div>
         <div className="row">
           <label className="check"><input type="checkbox" checked={s.hardwareEncoding} onChange={(e) => save({ hardwareEncoding: e.target.checked })} />  {t("Use hardware encoding when exporting")}</label>

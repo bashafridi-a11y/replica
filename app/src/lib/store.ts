@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { projectDuration } from '../../shared/timeline';
+import type { KeymapId } from '../../shared/keymap';
 import type { Clip, MediaAsset, Project } from '../../shared/types';
 
 const HISTORY = 200;
@@ -22,6 +23,10 @@ interface State {
   snapping: boolean;
   /** timeline tool: select/move, or a pro trim tool */
   tool: 'select' | 'roll' | 'slip' | 'slide';
+  keymap: KeymapId;
+  /** the source viewer: a media file with its marked in and out (ms) */
+  source: { assetId: string; inMs?: number; outMs?: number; atMs: number } | null;
+  fitTick: number; // bumped to ask the timeline to fit the project in view
   clipboard: Clip[];
   dirty: number; // bumps on every project change, drives autosave
   toasts: Toast[];
@@ -47,6 +52,9 @@ interface State {
   setZoom(pxPerSec: number): void;
   toggleSnapping(): void;
   setTool(t: 'select' | 'roll' | 'slip' | 'slide'): void;
+  setKeymap(k: KeymapId): void;
+  setSource(s: { assetId: string; inMs?: number; outMs?: number; atMs: number } | null): void;
+  requestFit(): void;
   setClipboard(c: Clip[]): void;
   toast(text: string, kind?: Toast['kind']): void;
 }
@@ -74,6 +82,9 @@ export const useStore = create<State>((set, get) => ({
   pxPerSec: 60,
   snapping: true,
   tool: 'select',
+  keymap: 'keepframe',
+  source: null,
+  fitTick: 0,
   clipboard: [],
   dirty: 0,
   toasts: [],
@@ -170,6 +181,9 @@ export const useStore = create<State>((set, get) => ({
   setZoom: (pxPerSec) => set({ pxPerSec: Math.max(4, Math.min(800, pxPerSec)) }),
   toggleSnapping: () => set({ snapping: !get().snapping }),
   setTool: (tool) => set({ tool }),
+  setKeymap: (keymap) => set({ keymap }),
+  setSource: (source) => set({ source }),
+  requestFit: () => set({ fitTick: get().fitTick + 1 }),
   setClipboard: (c) => set({ clipboard: c }),
   toast: (text, kind = 'info') => {
     const id = ++toastId;

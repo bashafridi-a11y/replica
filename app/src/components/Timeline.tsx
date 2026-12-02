@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { currentId, currentName, deleteTimeline, duplicateTimeline, listTimelines, newTimeline, renameTimeline, switchTimeline } from '../../shared/timelines';
 import { rollEdit, slideEdit, slipEdit } from '../../shared/trim';
 import {
   accepts,
@@ -127,6 +128,11 @@ export function Timeline() {
     if (d > 0) useStore.getState().setZoom(((viewW - PAD - 40) / d) * 1000);
     scrollRef.current!.scrollLeft = 0;
   };
+  const fitTick = useStore((st) => st.fitTick);
+  useEffect(() => {
+    if (fitTick) fit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitTick]);
 
   const snapMs = useCallback(
     (ms: number, exclude: Set<string>, alsoEdge?: number) => {
@@ -332,6 +338,7 @@ export function Timeline() {
   return (
     <section className="timeline" data-testid="timeline">
       <div className="tl-toolbar">
+        <TimelinePicker />
         <button className="icon-btn" title={t("Split (S / Ctrl+B)")} onClick={A.split} data-testid="split"><IconSplit /></button>
         <button className="icon-btn" title={t("Delete (Del)")} onClick={A.remove} disabled={!selection.length} data-testid="delete"><IconTrash /></button>
         <button className="icon-btn" title={t("Duplicate (Ctrl+D)")} onClick={A.duplicate} disabled={!selection.length}><IconDuplicate /></button>
@@ -398,6 +405,7 @@ export function Timeline() {
                       dragging={drag?.clipId === c.id}
                       onDown={onClipDown}
                       onTrim={onTrimDown}
+                      compoundName={c.compound ? project.timelines?.find((tl) => tl.id === c.compound!.timelineId)?.name : undefined}
                       onMenu={(e) => {
                         e.preventDefault();
                         if (!selection.includes(c.id)) useStore.getState().select([c.id]);
@@ -519,17 +527,19 @@ const ClipView = memo(function ClipView(props: {
   onDown: (e: React.PointerEvent, c: Clip, tr_: Track) => void;
   onTrim: (e: React.PointerEvent, c: Clip, edge: 'start' | 'end') => void;
   onMenu: (e: React.MouseEvent) => void;
+  compoundName?: string;
 }) {
   useLanguage(); // re-render tooltips when the interface language changes
   const { clip, track, asset, pxPerMs } = props;
   const isAudio = track.kind === 'audio' || clip.audioOnly || asset?.kind === 'audio';
-  const kind = clip.kind === 'text' ? 'text' : clip.kind === 'effect' ? 'effect' : isAudio ? 'audio' : 'video';
+  const kind = clip.kind === 'text' ? 'text' : clip.kind === 'effect' ? 'effect' : clip.kind === 'compound' ? 'compound' : isAudio ? 'audio' : 'video';
   const w = Math.max(2, clip.durationMs * pxPerMs);
   const offline = asset?.status === 'offline';
   const label =
     clip.kind === 'text' ? clip.text?.content.split('\n')[0] || t("Text")
       : clip.kind === 'effect' ? EFFECTS.find((e) => e.type === clip.effect?.type)?.name ?? t("Effect")
-        : asset?.name ?? t("Missing media");
+        : clip.kind === 'compound' ? `⧉ ${props.compoundName ?? t('Compound clip')}`
+          : asset?.name ?? t("Missing media");
   const kfTimes = props.selected ? [...new Set(Object.values(clip.keyframes ?? {}).flatMap((k) => k?.map((x) => x.t) ?? []))] : [];
   const badges = [
     clip.speed?.curve ? 'curve' : clip.speed && clip.speed.rate !== 1 ? `${clip.speed.rate}x` : null,
@@ -547,6 +557,7 @@ const ClipView = memo(function ClipView(props: {
       style={{ left: PAD + clip.startMs * pxPerMs, width: w, opacity: props.dragging ? 0.35 : undefined }}
       onPointerDown={(e) => props.onDown(e, clip, track)}
       onContextMenu={props.onMenu}
+      onDoubleClick={clip.kind === 'compound' ? () => A.openCompound(clip.id) : undefined}
       data-testid="clip"
       data-clip-id={clip.id}
     >
@@ -654,7 +665,39 @@ function ClipMenu({ at, onClose }: { at: { x: number; y: number; clipId: string 
       {item(t("Cut"), `${mod}X`, A.cut)}
       {item(t("Extract audio"), '', A.detachAudio, !(hit.track.kind !== 'audio' && a?.kind === 'video' && a.hasAudio && !hit.clip.linkId))}
       {item(t("Unlink"), '', A.unlinkSel, !hit.clip.linkId)}
+      {item(t("Make compound clip"), 'Alt+G', A.makeCompoundSel, hit.clip.kind === 'effect')}
+      {hit.clip.kind === 'compound' && item(t("Open compound clip"), '', () => A.openCompound(hit.clip.id))}
       {item(t("Delete"), t("Del"), A.remove)}
+    </div>
+  );
+}
+
+/** Which timeline is open, and making, copying, renaming and removing timelines. */
+function TimelinePicker() {
+  const project = useStore((s) => s.project!);
+  const list = listTimelines(project);
+  const open = currentId(project);
+  const go = (fn: (p: Project) => Project) => useStore.getState().commit(fn, []);
+  return (
+    <div className="tl-picker">
+      <select value={open} onChange={(e) => go((p) => switchTimeline(p, e.target.value))} aria-label={t("Timeline")} data-testid="tl-select">
+        {list.map((x) => <option key={x.id} value={x.id}>{x.name === 'Timeline 1' ? t('Timeline 1') : x.name}</option>)}
+      </select>
+      <button className="icon-btn" title={t("New timeline")} onClick={() => go((p) => newTimeline(p, t('Timeline {n}', { n: list.length + 1 })))} data-testid="tl-new">＋</button>
+      <button className="icon-btn" title={t("Duplicate this timeline")} onClick={() => go((p) => duplicateTimeline(p, t('{name} copy', { name: currentName(p) })))} data-testid="tl-duplicate">⧉</button>
+      <button className="icon-btn" title={t("Rename this timeline")} onClick={() => { const n = window.prompt(t('Timeline name'), currentName(project)); if (n?.trim()) go((p) => renameTimeline(p, currentId(p), n.trim())); }} data-testid="tl-rename">✎</button>
+      <button
+        className="icon-btn"
+        title={t("Delete this timeline")}
+        disabled={list.length < 2}
+        onClick={() => {
+          if (!window.confirm(t('Delete the timeline “{name}”? Undo brings it back.', { name: currentName(project) }))) return;
+          go((p) => { const id = currentId(p); const other = listTimelines(p).find((x) => x.id !== id)!; return deleteTimeline(switchTimeline(p, other.id), id); });
+        }}
+        data-testid="tl-delete"
+      >
+        ✕
+      </button>
     </div>
   );
 }

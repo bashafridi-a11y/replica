@@ -1,5 +1,6 @@
 // Renders the project's sound to a WAV with ffmpeg. Pure: builds the arguments only.
 
+import { expandCompounds } from './compound';
 import { avgSpeed, baseValue } from './anim';
 import { audioSource, hasSound } from './frame';
 import { assetOf, projectDuration } from './timeline';
@@ -50,7 +51,8 @@ export interface AudioPlan {
   clips: number;
 }
 
-export function buildAudio(project: Project, outWav: string): AudioPlan {
+export function buildAudio(original: Project, outWav: string): AudioPlan {
+  const project = expandCompounds(original); // compound clips play the clips inside them
   const total = Math.max(100, projectDuration(project));
   const inputs: string[] = [];
   const filters: string[] = [];

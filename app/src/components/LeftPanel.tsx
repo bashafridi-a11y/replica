@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { baseClip, placeClips } from '../../shared/timeline';
 import { FILMSTRIP_TILE_W, MediaAsset, TextStyle } from '../../shared/types';
 import * as A from '../lib/actions';
-import { api, mediaUrl } from '../lib/api';
+import { api, mediaUrl, previewSrc } from '../lib/api';
 import { shortDuration } from '../lib/format';
 import { drawPeaks, loadPeaks, tileHeight } from '../lib/peaks';
 import { useStore } from '../lib/store';
@@ -92,11 +92,61 @@ function MediaTab() {
         <button className="btn primary" onClick={() => void A.pickAndImport()} data-testid="import"><IconPlus />  {t("Import")}</button>
         <div className="note">{t("or drop videos, photos and sound here")}</div>
       </div>
+      <SourceViewer />
       {assets.length > 0 && (
         <div className="media-grid">
           {assets.map((a) => <AssetTile key={a.id} a={a} />)}
         </div>
       )}
+    </div>
+  );
+}
+
+const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}.${Math.floor((ms % 1000) / 100)}`;
+
+/** The source viewer: play a media file, mark in and out, then insert, overwrite or append it at the playhead. */
+function SourceViewer() {
+  const src = useStore((s) => s.source);
+  const a = useStore((s) => (s.source ? s.project!.assets.find((x) => x.id === s.source!.assetId) : undefined));
+  const ref = useRef<HTMLVideoElement>(null);
+  if (!src || !a) return null;
+  const dur = a.kind === 'image' ? 0 : a.durationMs;
+  const set = (patch: Partial<NonNullable<typeof src>>) => useStore.getState().setSource({ ...useStore.getState().source!, ...patch });
+  const seek = (ms: number) => {
+    set({ atMs: ms });
+    if (ref.current) ref.current.currentTime = ms / 1000;
+  };
+  const inMs = src.inMs ?? 0;
+  const outMs = src.outMs ?? dur;
+  return (
+    <div className="source-viewer" data-testid="source-viewer">
+      <div className="source-head">
+        <b title={a.name}>{a.name}</b>
+        <button className="btn ghost" style={{ height: 22 }} onClick={() => A.openSource(null)} aria-label={t("Close the source viewer")}>×</button>
+      </div>
+      {a.kind === 'video' || a.kind === 'audio' ? (
+        <video ref={ref} src={previewSrc(a)} className="source-video" onTimeUpdate={(e) => set({ atMs: Math.round(e.currentTarget.currentTime * 1000) })} controls={false} muted={false} />
+      ) : (
+        <img src={previewSrc(a)} className="source-video" alt="" />
+      )}
+      {dur > 0 && (
+        <>
+          <div className="source-bar">
+            <div className="source-range" style={{ left: `${(inMs / dur) * 100}%`, width: `${((outMs - inMs) / dur) * 100}%` }} />
+            <input type="range" min={0} max={dur} value={src.atMs} onChange={(e) => seek(Number(e.target.value))} aria-label={t("Position in the source")} data-testid="source-scrub" />
+          </div>
+          <div className="source-row">
+            <button className="btn ghost" onClick={() => { const v = ref.current; if (v) void (v.paused ? v.play() : v.pause()); }}>{t("Play / pause")}</button>
+            <button className="btn" onClick={() => A.markSource('in')} title={t("Mark in (source)")} data-testid="source-in">{t("In")} {mmss(inMs)}</button>
+            <button className="btn" onClick={() => A.markSource('out')} title={t("Mark out (source)")} data-testid="source-out">{t("Out")} {mmss(outMs)}</button>
+          </div>
+        </>
+      )}
+      <div className="source-row">
+        <button className="btn primary" onClick={() => A.sourceEdit('insert')} title={t("Insert source at playhead")} data-testid="source-insert">{t("Insert")}</button>
+        <button className="btn" onClick={() => A.sourceEdit('overwrite')} title={t("Overwrite with source at playhead")} data-testid="source-overwrite">{t("Overwrite")}</button>
+        <button className="btn" onClick={() => A.sourceEdit('append')} title={t("Append source to the end")} data-testid="source-append">{t("Append")}</button>
+      </div>
     </div>
   );
 }
@@ -144,6 +194,7 @@ function AssetTile({ a }: { a: MediaAsset }) {
       {a.status === 'offline' && <span className="state badge" style={{ color: 'var(--danger)' }}><IconWarn />  {t("Missing")}</span>}
       {a.kind !== 'image' && <span className="badge dur">{shortDuration(a.durationMs)}</span>}
       {a.status !== 'offline' && <button className="add" title={t("Add at playhead")} onClick={() => A.addAsset(a)} data-testid="asset-add">+</button>}
+      {a.status !== 'offline' && <button className="add source" title={t("Open in the source viewer (mark in and out)")} onClick={() => A.openSource(a)} data-testid="asset-source">◧</button>}
       <div className="meta">
         <span className="name">{a.name}</span>
         {a.status === 'offline' && <button className="btn" style={{ height: 22, padding: '0 6px' }} onClick={() => void A.relink(a)}>{t("Relink")}</button>}

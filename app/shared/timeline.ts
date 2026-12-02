@@ -113,6 +113,12 @@ export function assetOf(p: Project, c: Clip): MediaAsset | undefined {
 
 /** Longest the clip may be given its source, in-point and speed. */
 export function maxDuration(p: Project, c: Clip): number {
+  if (c.kind === 'compound') {
+    // as far as the timeline inside it goes
+    const tl = (p.timelines ?? []).find((t) => t.id === c.compound?.timelineId);
+    const len = tl ? tl.tracks.reduce((m, t) => Math.max(m, trackDuration(t)), 0) : c.durationMs;
+    return Math.max(MIN_CLIP_MS, len - c.inMs);
+  }
   const a = assetOf(p, c);
   if (!a || a.kind === 'image' || c.kind !== 'media') return Number.POSITIVE_INFINITY;
   return Math.max(MIN_CLIP_MS, (a.durationMs - c.inMs) / avgSpeed(c.speed));
@@ -258,7 +264,7 @@ export function splitAt(project: Project, atMs: number, ids: string[]): { projec
             c.speed = { rate: (mid - c.inMs) / leftDur, keepPitch: c.speed.keepPitch };
             right.speed = { rate: (end - mid) / right.durationMs, keepPitch: c.speed.keepPitch };
           }
-        }
+        } else if (c.kind === 'compound') right.inMs = c.inMs + leftDur;
         right.fadeInMs = 0;
         c.fadeOutMs = 0;
         shiftKeyframes(right, -leftDur, right.durationMs);
@@ -305,7 +311,8 @@ export function trimClip(project: Project, clipId: string, edge: 'start' | 'end'
   const hit = findClip(p, clipId);
   if (!hit || hit.track.locked) return project;
   const { track, clip: c, index } = hit;
-  const isMedia = c.kind === 'media' && assetOf(p, c)?.kind !== 'image';
+  // clips with a start point in a source: footage, and compound clips (in the timeline inside them)
+  const isMedia = (c.kind === 'media' && assetOf(p, c)?.kind !== 'image') || c.kind === 'compound';
   if (edge === 'end') {
     let end = toMs;
     if (track.kind !== 'main') {
@@ -491,6 +498,9 @@ export function removeAsset(project: Project, assetId: string): Project {
   const ids = project.tracks.flatMap((t) => t.clips.filter((c) => c.assetId === assetId).map((c) => c.id));
   const p = clone(deleteClips(project, ids));
   p.assets = p.assets.filter((a) => a.id !== assetId);
+  // the project's other timelines lose their clips of it too (main tracks close up)
+  p.timelines = p.timelines?.map((tl) => ({ ...tl, tracks: tl.tracks.map((t) => ({ ...t, clips: t.clips.filter((c) => c.assetId !== assetId) })) }));
+  for (const tl of p.timelines ?? []) for (const t of tl.tracks) if (t.kind === 'main') packMain(t);
   return p;
 }
 

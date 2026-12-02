@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as A from '../lib/actions';
 import { api, isMac } from '../lib/api';
 import { useStore } from '../lib/store';
+import { comboOf, KEYMAPS } from '../../shared/keymap';
 import { ExportDialog } from './ExportDialog';
 import { IconBack, IconExport, IconRedo, IconUndo } from './icons';
 import { Inspector } from './Inspector';
@@ -12,7 +13,10 @@ import { t } from '../lib/i18n';
 
 const isTyping = () => {
   const el = document.activeElement as HTMLElement | null;
-  return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+  if (!el) return false;
+  // sliders, checkboxes and buttons don't take text: shortcuts still work while they have focus
+  if (el.tagName === 'INPUT') return !['range', 'checkbox', 'radio', 'button', 'color'].includes((el as HTMLInputElement).type);
+  return el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
 };
 
 function runCommand(cmd: string) {
@@ -76,7 +80,10 @@ export function Editor() {
   }, []);
 
   useEffect(() => {
-    void api.getSettings().then((s) => s.previewQuality && useStore.getState().setPreviewQuality(s.previewQuality));
+    void api.getSettings().then((s) => {
+      if (s.previewQuality) useStore.getState().setPreviewQuality(s.previewQuality);
+      if (s.keymap) useStore.getState().setKeymap(s.keymap);
+    });
   }, []);
 
   // background media jobs (filmstrips, waveforms, proxies)
@@ -96,34 +103,45 @@ export function Editor() {
       const k = e.key.toLowerCase();
       if (mod && isMac && ['z', 'x', 'c', 'v', 'd', 'a'].includes(k)) return; // handled by the app menu
       if (useStore.getState().gestureBase) return;
-      let handled = true;
-      if (mod && k === 'z' && !e.shiftKey) runCommand('undo');
-      else if (mod && ((k === 'z' && e.shiftKey) || k === 'y')) runCommand('redo');
-      else if (mod && k === 'x') runCommand('cut');
-      else if (mod && k === 'c') runCommand('copy');
-      else if (mod && k === 'v') runCommand('paste');
-      else if (mod && k === 'd') runCommand('duplicate');
-      else if (mod && k === 'a') runCommand('selectAll');
-      else if (mod && k === 'b') A.split();
-      else if (mod && k === 'e') setExporting(true);
-      else if (mod && (k === '=' || k === '+')) useStore.getState().setZoom(useStore.getState().pxPerSec * 1.25);
-      else if (mod && k === '-') useStore.getState().setZoom(useStore.getState().pxPerSec / 1.25);
-      else if (mod) handled = false;
-      else if (k === ' ') A.togglePlay();
-      else if (k === 's') A.split();
-      else if (k === 'delete' || k === 'backspace') A.remove();
-      else if (k === 'arrowleft') A.stepFrames(e.shiftKey ? -useStore.getState().project!.canvas.fps : -1);
-      else if (k === 'arrowright') A.stepFrames(e.shiftKey ? useStore.getState().project!.canvas.fps : 1);
-      else if (k === 'home') A.seek(0);
-      else if (k === 'end') A.seek(Number.MAX_SAFE_INTEGER);
-      else if (k === 'n') useStore.getState().toggleSnapping();
-      else if (k === 'm') A.toggleMarker();
-      else if (k === 'a') useStore.getState().setTool('select');
-      else if (k === 'r') useStore.getState().setTool('roll');
-      else if (k === 'y') useStore.getState().setTool('slip');
-      else if (k === 'u') useStore.getState().setTool('slide');
-      else if (k === 'escape') useStore.getState().select([]);
-      else handled = false;
+      const s = useStore.getState();
+      const map = KEYMAPS[s.keymap] ?? KEYMAPS.keepframe;
+      const cmd = map.keys[comboOf(e, isMac)];
+      if (!cmd) return;
+      const fps = s.project!.canvas.fps;
+      const handled = true;
+      switch (cmd) {
+        case 'undo': case 'redo': case 'cut': case 'copy': case 'paste': case 'duplicate': case 'selectAll': runCommand(cmd); break;
+        case 'split': A.split(); break;
+        case 'delete': A.remove(); break;
+        case 'export': setExporting(true); break;
+        case 'zoomIn': s.setZoom(s.pxPerSec * 1.25); break;
+        case 'zoomOut': s.setZoom(s.pxPerSec / 1.25); break;
+        case 'zoomFit': s.requestFit(); break;
+        case 'playPause': A.togglePlay(); break;
+        case 'play': if (!s.playing) A.togglePlay(); break;
+        case 'pause': s.setPlaying(false); break;
+        case 'frameBack': A.stepFrames(-1); break;
+        case 'frameFwd': A.stepFrames(1); break;
+        case 'framesBack': A.stepFrames(-(map.framesStep === 30 ? fps : map.framesStep)); break;
+        case 'framesFwd': A.stepFrames(map.framesStep === 30 ? fps : map.framesStep); break;
+        case 'prevEdit': A.seekEdit(-1); break;
+        case 'nextEdit': A.seekEdit(1); break;
+        case 'start': A.seek(0); break;
+        case 'end': A.seek(Number.MAX_SAFE_INTEGER); break;
+        case 'snapping': s.toggleSnapping(); break;
+        case 'marker': A.toggleMarker(); break;
+        case 'deselect': s.select([]); break;
+        case 'toolSelect': s.setTool('select'); break;
+        case 'toolRoll': s.setTool('roll'); break;
+        case 'toolSlip': s.setTool('slip'); break;
+        case 'toolSlide': s.setTool('slide'); break;
+        case 'compound': A.makeCompoundSel(); break;
+        case 'markIn': if (!s.source) return; A.markSource('in'); break;
+        case 'markOut': if (!s.source) return; A.markSource('out'); break;
+        case 'insertEdit': A.sourceEdit('insert'); break;
+        case 'overwriteEdit': A.sourceEdit('overwrite'); break;
+        case 'appendEdit': A.sourceEdit('append'); break;
+      }
       if (handled) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);

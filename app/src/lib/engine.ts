@@ -2,6 +2,7 @@
 // WebGL compositor to draw describeFrame(project, t). Picture and sound are separate
 // elements so speed, pitch, reverse and denoise variants all work the same way.
 
+import { expandCompounds } from '../../shared/compound';
 import { propAt, speedAt, avgSpeed } from '../../shared/anim';
 import { getTrack } from './landmarks';
 import { audioSource, describeFrame, frameLayers, hasSound, LayerDesc, sourceKey } from '../../shared/frame';
@@ -155,7 +156,8 @@ export class Engine {
     }
   }
 
-  frame(p: Project, t: number, playing: boolean) {
+  frame(project: Project, t: number, playing: boolean) {
+    const p = expandCompounds(project); // compound clips play the clips inside them
     const fps = p.canvas.fps;
     const desc = describeFrame(p, t);
     const active = frameLayers(desc);

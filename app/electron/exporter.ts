@@ -2,6 +2,7 @@
 // the renderer composites them with the same WebGL compositor as the preview and
 // streams RGBA back; ffmpeg encodes it with the pre-rendered audio.
 
+import { expandCompounds } from '../shared/compound';
 import { chapters, ffmetadata } from '../shared/chapters';
 import { ChildProcess, spawn } from 'child_process';
 import fs from 'fs';
@@ -150,7 +151,8 @@ export class Exporter {
   private jobs = new Map<string, Job>();
 
   async begin(args: { project: Project; outPath: string; settings: ExportSettings; workDir: string }) {
-    const { project, settings } = args;
+    const { settings } = args;
+    const project = expandCompounds(args.project); // compound clips play the clips inside them
     const missing = project.assets.filter((a) => a.status === 'offline' && project.tracks.some((t) => t.clips.some((c) => c.assetId === a.id)));
     if (missing.length) throw new Error(`Media offline: ${missing.map((a) => a.name).join(', ')}. Relink it before exporting.`);
     const id = uid('exp');

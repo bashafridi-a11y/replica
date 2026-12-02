@@ -32,6 +32,9 @@ import { useStore } from './store';
 import { t, tk, tn } from './i18n';
 import { onsets } from '../../shared/beats';
 import { sceneCuts } from '../../shared/scenes';
+import { allTracks, switchTimeline } from '../../shared/timelines';
+import { makeCompound } from '../../shared/compound';
+import { appendEdit, insertEdit, overwriteEdit, sourceClip } from '../../shared/threepoint';
 
 const S = () => useStore.getState();
 const P = () => S().project!;
@@ -116,6 +119,18 @@ export function seek(ms: number) {
   S().setPlayhead(ms);
 }
 
+/** Jump the playhead to the previous or next cut (any clip's start or end) on the timeline. */
+export function seekEdit(dir: -1 | 1) {
+  const s = S();
+  const edges = [...new Set(P().tracks.flatMap((tr_) => tr_.clips.flatMap((c) => [c.startMs, c.startMs + c.durationMs])))].sort((a, b) => a - b);
+  const at = s.playheadMs;
+  const to = dir > 0 ? edges.find((e) => e > at + 1) : [...edges].reverse().find((e) => e < at - 1);
+  if (to !== undefined) {
+    s.setPlaying(false);
+    s.setPlayhead(to);
+  }
+}
+
 /** "+" on a media tile: video/images go onto the main track at the playhead, audio onto an audio track. */
 export function addAsset(a: MediaAsset, atMs = S().playheadMs, trackId?: string) {
   const p = P();
@@ -165,7 +180,7 @@ export async function relink(a: MediaAsset) {
 }
 
 export function removeMedia(a: MediaAsset) {
-  const used = P().tracks.some((tr_) => tr_.clips.some((c) => c.assetId === a.id));
+  const used = allTracks(P()).some((tr_) => tr_.clips.some((c) => c.assetId === a.id));
   if (used && !window.confirm(t("\"{name}\" is used on the timeline. Remove it and its clips?", { name: a.name }))) return;
   S().commit((p) => removeAsset(p, a.id));
 }
@@ -607,4 +622,42 @@ export async function splitAtScenes(clipId: string) {
     return q;
   });
   S().toast(tn(cuts.length + 1, 'Split into {n} shot', 'Split into {n} shots'), 'success');
+}
+
+/** Fold the selected clips into one compound clip (their own timeline inside). One undo step. */
+export function makeCompoundSel() {
+  const { selection } = S();
+  if (!selection.length) return S().toast(t('Select the clips to fold into a compound clip'));
+  const n = (P().timelines ?? []).length + 1;
+  const { project, clipId } = makeCompound(P(), selection, t('Compound clip {n}', { n }));
+  if (!clipId) return;
+  S().commit(() => project, [clipId]);
+  S().toast(t('Compound clip made. Double-click it to edit what is inside.'), 'success');
+}
+
+/** Open the timeline inside a compound clip. */
+export function openCompound(clipId: string) {
+  const c = findClip(P(), clipId)?.clip;
+  if (!c?.compound) return;
+  S().commit((p) => switchTimeline(p, c.compound!.timelineId), []);
+}
+
+/** Open a media file in the source viewer (or close it with null). */
+export function openSource(a: MediaAsset | null) {
+  S().setSource(a ? { assetId: a.id, atMs: 0 } : null);
+}
+export function markSource(which: 'in' | 'out') {
+  const s = S().source;
+  if (!s) return;
+  S().setSource({ ...s, [which === 'in' ? 'inMs' : 'outMs']: Math.round(s.atMs) });
+}
+/** Put the source's marked part on the timeline: insert at the playhead, overwrite there, or append. One undo step. */
+export function sourceEdit(how: 'insert' | 'overwrite' | 'append') {
+  const s = S().source;
+  const a = s && P().assets.find((x) => x.id === s.assetId);
+  if (!s || !a) return S().toast(t('Open a clip in the source viewer first (Media tab)'));
+  const c = sourceClip(a, s.inMs, s.outMs);
+  const at = S().playheadMs;
+  S().commit((p) => (how === 'insert' ? insertEdit(p, a, c, at) : how === 'overwrite' ? overwriteEdit(p, a, c, at) : appendEdit(p, a, c)), [c.id]);
+  if (how !== 'overwrite') S().setPlayhead(how === 'insert' ? at + c.durationMs : projectDuration(P()));
 }
