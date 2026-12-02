@@ -284,9 +284,9 @@ export interface ExportSettings {
   height: 480 | 720 | 1080 | 1440 | 2160;
   fps: 24 | 25 | 30 | 50 | 60;
   quality: 'low' | 'recommended' | 'high';
-  codec: 'h264' | 'hevc';
+  codec: 'h264' | 'hevc' | 'prores' | 'dnxhr'; // prores/dnxhr: master files (.mov)
   hardware: boolean; // use a hardware encoder when one works, else fall back to software
-  format?: 'mp4' | 'gif' | 'audio'; // default mp4
+  format?: 'mp4' | 'gif' | 'audio' | 'mov'; // default mp4; mov: a master file for other editors
   loudness?: 'off' | 'social' | 'podcast'; // EBU R128 normalisation: -14 / -16 LUFS
 }
 

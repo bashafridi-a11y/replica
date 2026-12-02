@@ -314,7 +314,7 @@ function registerIpc() {
   });
 
   handle('export:pick', async (name: string, ext: string = 'mp4') => {
-    const label = ext === 'gif' ? 'GIF animation' : ext === 'm4a' ? 'Audio (AAC)' : 'MP4 video';
+    const label = ext === 'gif' ? 'GIF animation' : ext === 'm4a' ? 'Audio (AAC)' : ext === 'mov' ? 'Master file (QuickTime)' : 'MP4 video';
     const r = await dialog.showSaveDialog(win!, {
       defaultPath: path.join(app.getPath(ext === 'm4a' ? 'music' : 'videos'), `${name.replace(/[\\/:*?"<>|]/g, '_') || 'video'}.${ext}`),
       filters: [{ name: label, extensions: [ext] }],

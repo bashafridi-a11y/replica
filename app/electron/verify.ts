@@ -57,7 +57,7 @@ export async function normalizeLoudness(input: string, output: string, target: n
 // ---------- verification ----------
 
 export interface Expectation {
-  format: 'mp4' | 'gif' | 'audio';
+  format: 'mp4' | 'gif' | 'audio' | 'mov';
   durationMs: number;
   width?: number;
   height?: number;
@@ -77,7 +77,7 @@ export async function verifyExport(file: string, e: Expectation): Promise<string
   const v = info.streams.find((s) => s.codec_type === 'video');
   const a = info.streams.find((s) => s.codec_type === 'audio');
   if (e.format !== 'audio' && !v) return 'The exported file has no picture.';
-  if (e.format === 'mp4' && !a) return 'The exported file has no sound track.';
+  if ((e.format === 'mp4' || e.format === 'mov') && !a) return 'The exported file has no sound track.';
   if (v && e.width && (v.width !== e.width || v.height !== e.height)) return `The exported picture is ${v.width}×${v.height}, expected ${e.width}×${e.height}.`;
   const dur = Number(info.format.duration ?? 0) * 1000;
   const tol = Math.max(250, e.durationMs * 0.02);

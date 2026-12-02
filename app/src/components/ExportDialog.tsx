@@ -53,7 +53,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   const used = (id: string) => project.tracks.some((tr_) => tr_.clips.some((c) => c.assetId === id));
   const offline = project.assets.filter((a) => a.status === 'offline' && used(a.id));
   const pendingVariants = project.assets.filter((a) => used(a.id) && (a.pendingVariants?.length ?? 0) > 0);
-  const hw = encoders?.[settings.codec].filter((e) => !isSoftware(e)) ?? [];
+  const hw = (settings.codec === 'h264' || settings.codec === 'hevc' ? encoders?.[settings.codec] : undefined)?.filter((e) => !isSoftware(e)) ?? [];
   const hevcOk = (encoders?.hevc.length ?? 1) > 0;
 
   const starting = useRef(false);
@@ -68,7 +68,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   };
   const startOnce = async () => {
     const fmt = settings.format ?? 'mp4';
-    const outPath = await api.pickExport(project.name, fmt === 'gif' ? 'gif' : fmt === 'audio' ? 'm4a' : 'mp4');
+    const outPath = await api.pickExport(project.name, fmt === 'gif' ? 'gif' : fmt === 'audio' ? 'm4a' : fmt === 'mov' ? 'mov' : 'mp4');
     if (!outPath) return;
     handle.current = { cancelled: false };
     const go = async (s: ExportSettings): Promise<void> => {
@@ -90,7 +90,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
   };
 
   const running = state.kind === 'running';
-  const set = <K extends keyof ExportSettings>(k: K, v: ExportSettings[K]) => setSettings({ ...settings, [k]: v });
+  const set = <K extends keyof ExportSettings>(k: K, v: ExportSettings[K]) => {
+    const next = { ...settings, [k]: v };
+    // each format has its own codecs: keep the codec one the format can use
+    if (k === 'format') next.codec = v === 'mov' ? (settings.codec === 'dnxhr' ? 'dnxhr' : 'prores') : settings.codec === 'hevc' ? 'hevc' : 'h264';
+    setSettings(next);
+  };
   const seg = <T extends string | number>(k: keyof ExportSettings, opts: readonly T[], label: (v: T) => string, disabled?: (v: T) => boolean) => (
     <div className="seg">
       {opts.map((o) => (
@@ -133,12 +138,15 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
                 return pr && pr.aspect !== 'any' && pr.aspect !== a ? <div className="note" style={{ color: 'var(--warning)' }}>{t("This project is {shape}; {preset} expects {wanted}. Change the canvas in Project settings to fit.", { shape: t(SHAPE[a]), preset: t(pr.name), wanted: t(SHAPE[pr.aspect]) })}</div> : null;
               })()}
             </div>
-            <div className="row"><label>{t("Format")}</label>{seg('format', ['mp4', 'gif', 'audio'] as const, (f) => (f === 'mp4' ? t("MP4 video") : f === 'gif' ? 'GIF' : t("Audio only")))}</div>
+            <div className="row"><label>{t("Format")}</label>{seg('format', ['mp4', 'mov', 'gif', 'audio'] as const, (f) => (f === 'mp4' ? t("MP4 video") : f === 'mov' ? t("Master file") : f === 'gif' ? 'GIF' : t("Audio only")))}</div>
             {settings.format !== 'audio' && <>
             <div className="row"><label>{t("Resolution")}</label>{seg('height', [480, 720, 1080, 1440, 2160] as const, (h) => (h === 2160 ? '4K' : h === 1440 ? '2K' : `${h}p`))}</div>
             <div className="row"><label>{t("Frame rate")}</label>{seg('fps', [24, 25, 30, 50, 60] as const, String)}</div>
             <div className="row"><label>{t("Quality")}</label>{seg('quality', ['low', 'recommended', 'high'] as const, (q) => q[0].toUpperCase() + q.slice(1))}</div>
             </>}
+            {settings.format === 'mov' && (
+              <div className="row"><label>{t("Codec")}</label>{seg('codec', ['prores', 'dnxhr'] as const, (c) => (c === 'prores' ? 'ProRes' : 'DNxHR'))}</div>
+            )}
             {(settings.format ?? 'mp4') === 'mp4' && <>
             <div className="row"><label>{t("Codec")}</label>{seg('codec', ['h264', 'hevc'] as const, (c) => (c === 'h264' ? 'H.264' : t("HEVC (H.265)")), (c) => c === 'hevc' && !hevcOk)}</div>
             <div className="row">
@@ -156,7 +164,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
               </div>
             )}
             <div className="note">
-              {settings.format === 'audio' ? t("AAC audio (.m4a) of the whole mix") : settings.format === 'gif' ? t("GIF · {w}×{h} · up to 15 fps, loops", { w: out.w, h: out.h }) : t("MP4 · {w}×{h} · about {v2} MB", { w: out.w, h: out.h, v2: estMB < 1 ? '<1' : Math.round(estMB) })}  {t("· no watermark")}
+              {settings.format === 'mov' ? t("{codec} {level} · {w}×{h} · 4:2:2 with uncompressed sound, for other editing apps (large files)", { codec: settings.codec === 'dnxhr' ? 'DNxHR' : 'ProRes', level: settings.codec === 'dnxhr' ? { low: 'LB', recommended: 'SQ', high: 'HQ' }[settings.quality] : { low: 'LT', recommended: '422', high: 'HQ' }[settings.quality], w: out.w, h: out.h }) : settings.format === 'audio' ? t("AAC audio (.m4a) of the whole mix") : settings.format === 'gif' ? t("GIF · {w}×{h} · up to 15 fps, loops", { w: out.w, h: out.h }) : t("MP4 · {w}×{h} · about {v2} MB", { w: out.w, h: out.h, v2: estMB < 1 ? '<1' : Math.round(estMB) })}  {t("· no watermark")}
             </div>
             <div className="note" style={{ marginTop: 4 }} data-testid="export-promise">{t("Everything on your timeline exports, free, forever. Every file is checked before it's saved.")}</div>
             {offline.length > 0 && <div className="error-box" style={{ marginTop: 12 }}>{t("Missing media: {files}. Relink it from the Media panel to export.", { files: offline.map((a) => a.name).join(', ') })}</div>}

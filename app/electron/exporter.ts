@@ -132,6 +132,16 @@ async function videoSize(file: string) {
 
 const isSoftware = (enc: string) => enc === 'libx264' || enc === 'libx265' || enc === 'libopenh264';
 
+/** Master files: ProRes (LT / 422 / HQ) or DNxHR (LB / SQ / HQ), 4:2:2, with uncompressed sound. */
+export function masterArgs(s: ExportSettings): { video: string[]; pixFmt: string } {
+  if (s.codec === 'dnxhr') {
+    const profile = { low: 'dnxhr_lb', recommended: 'dnxhr_sq', high: 'dnxhr_hq' }[s.quality];
+    return { video: ['-c:v', 'dnxhd', '-profile:v', profile], pixFmt: 'yuv422p' };
+  }
+  const profile = { low: '1', recommended: '2', high: '3' }[s.quality]; // LT, 422, HQ
+  return { video: ['-c:v', 'prores_ks', '-profile:v', profile, '-vendor', 'apl0'], pixFmt: 'yuv422p10le' };
+}
+
 function encoderArgs(enc: string, s: ExportSettings, w: number, h: number): string[] {
   const crf = { low: 28, recommended: 21, high: 17 }[s.quality] + (enc === 'libx265' ? 4 : 0);
   if (enc === 'libopenh264') {
@@ -184,7 +194,7 @@ export class Exporter {
       chapIn.push('-f', 'ffmetadata', '-i', meta);
     }
     const chapMap = (index: number) => (chap.length ? ['-map_metadata', String(index), '-map_chapters', String(index)] : []);
-    const ext = path.extname(args.outPath) || (fmt === 'gif' ? '.gif' : fmt === 'audio' ? '.m4a' : '.mp4');
+    const ext = path.extname(args.outPath) || (fmt === 'gif' ? '.gif' : fmt === 'audio' ? '.m4a' : fmt === 'mov' ? '.mov' : '.mp4');
     const tmpOutFor = path.join(path.dirname(args.outPath), `.${path.basename(args.outPath, ext)}.part${ext}`);
     if (fmt === 'audio') {
       // audio only: no frames to render, just encode the mix
@@ -218,16 +228,20 @@ export class Exporter {
     }
 
     // 2. encoder fed with raw RGBA on stdin (rows arrive bottom-up from WebGL: vflip)
-    const encs = await detectEncoders();
-    const list = encs[settings.codec];
-    if (!list.length) throw new Error(`No ${settings.codec.toUpperCase()} encoder available`);
-    const enc = settings.hardware ? list[0] : list[list.length - 1];
+    const master = fmt === 'mov' ? masterArgs({ ...settings, codec: settings.codec === 'dnxhr' ? 'dnxhr' : 'prores' }) : null;
+    let enc = master ? (settings.codec === 'dnxhr' ? 'dnxhd' : 'prores_ks') : '';
+    if (!master) {
+      const encs = await detectEncoders();
+      const list = encs[settings.codec === 'hevc' ? 'hevc' : 'h264'];
+      if (!list.length) throw new Error(`No ${settings.codec.toUpperCase()} encoder available`);
+      enc = settings.hardware ? list[0] : list[list.length - 1];
+    }
     const tmpOut = tmpOutFor;
     const proc = spawn(
       FFMPEG(),
       ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(settings.fps), '-i', 'pipe:0',
-        '-i', mix, ...chapIn, '-map', '0:v', '-map', '1:a', ...chapMap(2), '-vf', 'vflip,format=yuv420p', ...encoderArgs(enc, settings, w, h),
-        '-c:a', 'aac', '-b:a', '192k', '-t', (total / 1000).toFixed(3), '-movflags', '+faststart', tmpOut],
+        '-i', mix, ...chapIn, '-map', '0:v', '-map', '1:a', ...chapMap(2), '-vf', `vflip,format=${master ? master.pixFmt : 'yuv420p'}`, ...(master ? master.video : encoderArgs(enc, settings, w, h)),
+        ...(master ? ['-c:a', 'pcm_s16le'] : ['-c:a', 'aac', '-b:a', '192k']), '-t', (total / 1000).toFixed(3), '-movflags', '+faststart', tmpOut],
       { windowsHide: true },
     );
     const job: Job = {
