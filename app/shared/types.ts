@@ -21,6 +21,9 @@ export interface MediaAsset {
   channels?: number;
   colorSpace?: string; // ffprobe color_space of the video stream ('unknown' when untagged)
   hdr?: 'pq' | 'hlg'; // HDR video (from the file's transfer tag)
+  audioStream?: number; // which audio track to use (a:N), when not the first: the first one ffmpeg can decode
+  audioTracks?: number; // how many audio tracks the file has, when more than one
+  pixFmt?: string; // video pixel format (the browser can't play every H.264 kind)
   generated?: 'sticker' | 'voice' | 'freeze'; // made by the app, not the user's own media
   codec: string;
   sizeBytes: number;

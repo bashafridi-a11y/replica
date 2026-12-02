@@ -162,7 +162,7 @@ export class InpaintJobs {
       const video = await workingVideoArgs('variant', w, h, fps);
       enc = spawn(FFMPEG(), [
         '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-r', String(fps), '-i', 'pipe:0',
-        '-i', asset.path, '-map', '0:v', '-map', '1:a?', ...video, '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', tmp,
+        '-i', asset.path, '-map', '0:v', ...(asset.hasAudio ? ['-map', `1:a:${asset.audioStream ?? 0}`, '-c:a', 'aac', '-b:a', '192k'] : ['-an']),  ...video, '-shortest', '-movflags', '+faststart', tmp,
       ], { windowsHide: true });
       done = new Promise((r) => enc!.on('close', (c) => r(c ?? -1)));
       enc.stderr!.on('data', (d: Buffer) => (job.err = (job.err + d.toString()).slice(-2000)));

@@ -92,3 +92,31 @@ Only reproduced bugs are listed. Severity: S1 data loss, security or core flow b
 - **Fix:** an in-app text prompt (`src/components/Ask.tsx`), used for timeline names, bin names and keywords.
 - **Tests:** `e2e/timelines.spec.ts` now renames a timeline; `e2e/library.spec.ts` names a bin and adds keywords through the prompt.
 - **Status:** fixed.
+
+## BUG-9 (S2): iPhone clips with spatial audio first can't be exported or captioned
+
+- **Found by:** testing with the user's own iPhone footage (`IMG_3158.mov`).
+- **Steps:** import an iPhone video whose first audio track is spatial audio (APAC) and whose second is AAC, put it on the timeline, export (or make captions).
+- **Expected:** the export has the clip's sound.
+- **Actual:** the audio mix reads the first audio track (`[n:a]`), which ffmpeg can't decode: "Decoding requested, but no decoder found for: none". Reproduced on the user's Mac with the ffmpeg bundled in the installed app.
+- **Fix:** at import the first decodable audio track is chosen and remembered (`audioStream`); the mix, preview copy, waveform, reverse, stabilise, denoise and the AI eraser read exactly that track. Files with several audio tracks always get a preview copy (the browser plays the first track).
+- **Tests:** `e2e/iphone.spec.ts` builds a file whose first audio track ffmpeg reports as unknown (as it does APAC), imports and exports it, and checks the export has sound. It fails on the old code.
+- **Status:** fixed. Clips imported before the fix keep the old track choice until re-imported.
+
+## BUG-10 (S2): an iPhone clip with only spatial audio can't be used
+
+- **Found by:** the user's `IMG_3207.MOV`.
+- **Steps:** import a video whose only audio track is spatial audio.
+- **Expected:** it imports as a silent clip.
+- **Actual:** it counted as having sound, and its preview copy failed (same decoder error), so it couldn't be used.
+- **Fix:** a file with no decodable audio track counts as silent and gets a preview copy without sound.
+- **Tests:** `e2e/iphone.spec.ts`.
+- **Status:** fixed.
+
+## BUG-11 (S3): 4:4:4 H.264 shows black in the preview
+
+- **Found by:** the user's `patty_she_animated.mp4` (H.264 High 4:4:4).
+- **Actual:** the app played it directly, but the browser only decodes 8-bit 4:2:0 H.264.
+- **Fix:** H.264 that isn't 8-bit 4:2:0 gets a preview copy.
+- **Tests:** `e2e/iphone.spec.ts` (a 4:4:4 file gets a preview copy).
+- **Status:** fixed.

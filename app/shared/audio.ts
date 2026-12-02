@@ -84,7 +84,8 @@ export function buildAudio(original: Project, outWav: string): AudioPlan {
       if (c.fadeInMs > 0) parts.push(`afade=t=in:st=0:d=${sec(c.fadeInMs)}`);
       if (c.fadeOutMs > 0) parts.push(`afade=t=out:st=${sec(c.durationMs - c.fadeOutMs)}:d=${sec(c.fadeOutMs)}`);
       if (c.startMs > 0) parts.push(`adelay=${Math.round(c.startMs)}:all=1`);
-      filters.push(`[${i}:a]${parts.join(',')}[a${i}]`);
+      // the original file's chosen track (iPhones may put an undecodable spatial track first); derived files have one
+      filters.push(`[${i}:a:${src.file === a.path ? (a.audioStream ?? 0) : 0}]${parts.join(',')}[a${i}]`);
       labels.push(`a${i}`);
     }
   }

@@ -18,6 +18,7 @@ interface ProbeStream {
   channels?: number;
   color_space?: string;
   color_transfer?: string;
+  pix_fmt?: string;
   codec_type: string;
   codec_name: string;
   width?: number;
@@ -36,7 +37,7 @@ export async function probe(file: string): Promise<Omit<MediaAsset, 'id' | 'stat
   const info = JSON.parse(r.stdout.toString()) as { streams: ProbeStream[]; format: { duration?: string } };
   const v = info.streams.find((s) => s.codec_type === 'video' && s.codec_name !== 'mjpeg' && s.codec_name !== 'png') ??
     info.streams.find((s) => s.codec_type === 'video');
-  const a = info.streams.find((s) => s.codec_type === 'audio');
+  const { stream: a, index: audioStream, count: audioTracks } = pickAudio(info.streams);
   const ext = path.extname(file).toLowerCase();
   const isImage = IMAGE_EXT.has(ext) || (!!v && !a && !info.format.duration) || (!!v && ['png', 'mjpeg', 'webp', 'bmp'].includes(v.codec_name) && !a && Number(info.format.duration ?? 0) < 0.1);
   if (!v && !a) throw new Error(`${path.basename(file)} has no video or audio`);
@@ -59,6 +60,9 @@ export async function probe(file: string): Promise<Omit<MediaAsset, 'id' | 'stat
     fps: de ? Math.round((nu / de) * 100) / 100 : 30,
     hasAudio: !!a && kind !== 'image',
     channels: a?.channels,
+    ...(a && audioStream > 0 ? { audioStream } : {}),
+    ...(audioTracks > 1 || (audioTracks === 1 && !a) ? { audioTracks } : {}),
+    ...(kind === 'video' && v?.pix_fmt ? { pixFmt: v.pix_fmt } : {}),
     colorSpace: kind === 'video' ? (v?.color_space ?? 'unknown') : undefined,
     ...(kind === 'video' && hdrOf(v?.color_transfer) ? { hdr: hdrOf(v?.color_transfer) } : {}),
     hasVideo: !!v,
@@ -67,10 +71,28 @@ export async function probe(file: string): Promise<Omit<MediaAsset, 'id' | 'stat
   };
 }
 
+/**
+ * The audio track to use: the first one ffmpeg can decode. iPhones also store spatial audio (APAC), which it can't,
+ * sometimes as the first track and sometimes as the only one (then the clip counts as silent).
+ */
+export function pickAudio(streams: ProbeStream[]): { stream: ProbeStream | undefined; index: number; count: number } {
+  const all = streams.filter((s) => s.codec_type === 'audio');
+  const index = all.findIndex((s) => !!s.codec_name && s.codec_name !== 'unknown' && s.codec_name !== 'none');
+  return { stream: index >= 0 ? all[index] : undefined, index: Math.max(0, index), count: all.length };
+}
+
+/** ffmpeg args that take the asset's chosen audio track from input `input` (only for the original file). */
+export const audioMap = (a: Pick<MediaAsset, 'audioStream'>, input = 0) => ['-map', `${input}:a:${a.audioStream ?? 0}`];
+
+// The browser only plays plain 8-bit 4:2:0 H.264 (not 4:4:4 or 10-bit).
+const PLAYABLE_PIX = new Set(['yuv420p', 'yuvj420p']);
+
 export function needsProxy(a: Omit<MediaAsset, 'id' | 'status'>, audioCodec?: string): boolean {
   const ext = path.extname(a.path).toLowerCase();
-  // HDR always gets a working copy: the app converts it to normal colour itself, so the browser mustn't as well
-  if (a.kind === 'video') return !!a.hdr || !PLAYABLE_VIDEO.has(a.codec) || !PLAYABLE_CONTAINERS.has(ext) || a.width > MAX_PREVIEW_W * 1.1 || a.height > MAX_PREVIEW_W * 1.1;
+  // HDR always gets a working copy: the app converts it to normal colour itself, so the browser mustn't as well.
+  // So do files with several audio tracks (the browser plays the first, which may be one it can't decode).
+  if (a.kind === 'video') return !!a.hdr || !PLAYABLE_VIDEO.has(a.codec) || !PLAYABLE_CONTAINERS.has(ext) || a.width > MAX_PREVIEW_W * 1.1 || a.height > MAX_PREVIEW_W * 1.1
+    || (a.codec === 'h264' && !!a.pixFmt && !PLAYABLE_PIX.has(a.pixFmt)) || (a.audioTracks ?? 1) > 1 || (a.audioStream ?? 0) > 0 || (!a.hasAudio && (a.audioTracks ?? 0) > 0);
   if (a.kind === 'audio') return !PLAYABLE_AUDIO.has(audioCodec ?? a.codec) || !PLAYABLE_AUDIO_EXT.has(ext);
   if (a.kind === 'image') return ext === '.heic' || ext === '.tif' || ext === '.tiff';
   return false;
@@ -86,7 +108,7 @@ export async function makeProxy(a: MediaAsset, cacheDir: string): Promise<string
   }
   if (a.kind === 'audio') {
     const out = path.join(cacheDir, `${a.id}.proxy.m4a`);
-    const r = await run(FFMPEG(), ['-hide_banner', '-y', '-loglevel', 'error', '-i', a.path, '-vn', '-c:a', 'aac', '-b:a', '160k', out]);
+    const r = await run(FFMPEG(), ['-hide_banner', '-y', '-loglevel', 'error', '-i', a.path, ...audioMap(a), '-vn', '-c:a', 'aac', '-b:a', '160k', out]);
     if (r.code !== 0) throw new Error(r.stderr);
     return out;
   }
@@ -95,9 +117,9 @@ export async function makeProxy(a: MediaAsset, cacheDir: string): Promise<string
   const pw = Math.min(1280, a.width || 1280);
   const ph = Math.round((pw * (a.height || 720)) / (a.width || 1280));
   const r = await run(FFMPEG(), [
-    '-hide_banner', '-y', '-loglevel', 'error', '-i', a.path,
+    '-hide_banner', '-y', '-loglevel', 'error', '-i', a.path, '-map', '0:v:0', ...(a.hasAudio ? audioMap(a) : []),
     '-vf', `scale='min(1280,iw)':-2${hdrFix(a)}`, ...(await workingVideoArgs('proxy', pw, ph, a.fps || 30)), ...hdrTags(a),
-    '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', tmp,
+    ...(a.hasAudio ? ['-c:a', 'aac', '-b:a', '128k'] : ['-an']), '-movflags', '+faststart', tmp,
   ]);
   if (r.code !== 0) throw new Error(r.stderr);
   fs.renameSync(tmp, out);
@@ -132,7 +154,7 @@ export function makeWaveform(a: MediaAsset, cacheDir: string): Promise<string> {
   const sr = 8000;
   const per = sr / WAVEFORM_RATE;
   return new Promise((resolve, reject) => {
-    const p = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-i', a.path, '-vn', '-ac', '1', '-ar', String(sr), '-f', 's16le', 'pipe:1'], { windowsHide: true });
+    const p = spawn(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-i', a.path, ...audioMap(a), '-vn', '-ac', '1', '-ar', String(sr), '-f', 's16le', 'pipe:1'], { windowsHide: true });
     const peaks: number[] = [];
     let max = 0;
     let count = 0;
@@ -235,7 +257,7 @@ async function makeReversed(a: MediaAsset, dir: string): Promise<string> {
   for (let i = 0; i < n; i++) {
     const seg = path.join(tmp, `seg${String(i).padStart(5, '0')}.mp4`);
     const vf = ['reverse', ...(a.width > 3840 ? ['scale=3840:-2'] : [])].join(',') + hdrFix(a);
-    await ff(['-ss', (i * segSec).toFixed(3), '-t', segSec.toFixed(3), '-i', a.path, '-vf', vf,
+    await ff(['-ss', (i * segSec).toFixed(3), '-t', segSec.toFixed(3), '-i', a.path, '-map', '0:v:0', ...(a.hasAudio ? audioMap(a) : []), '-vf', vf,
       ...(a.hasAudio ? ['-af', 'areverse', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000'] : ['-an']), ...(await variantVideo(a)), seg]);
     parts.unshift(seg); // last segment first
   }
@@ -248,7 +270,7 @@ async function makeReversed(a: MediaAsset, dir: string): Promise<string> {
 
 async function makeStabilized(a: MediaAsset, dir: string): Promise<string> {
   const out = path.join(dir, `${a.id}.stabilized.mp4`);
-  const audio = a.hasAudio ? ['-c:a', 'aac', '-b:a', '192k'] : ['-an'];
+  const audio = ['-map', '0:v:0', ...(a.hasAudio ? [...audioMap(a), '-c:a', 'aac', '-b:a', '192k'] : ['-an'])];
   if (await hasFilter('vidstabdetect')) {
     const trf = path.join(dir, `${a.id}.trf`);
     const trfEsc = trf.replace(/\\/g, '/').replace(/:/g, '\\:');
@@ -264,7 +286,7 @@ async function makeStabilized(a: MediaAsset, dir: string): Promise<string> {
 
 async function makeDenoised(a: MediaAsset, dir: string): Promise<string> {
   const out = path.join(dir, `${a.id}.denoised.m4a`);
-  await ff(['-i', a.path, '-vn', '-af', 'highpass=f=70,afftdn=nr=14:nf=-35:tn=1,lowpass=f=15000', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', out]);
+  await ff(['-i', a.path, ...audioMap(a), '-vn', '-af', 'highpass=f=70,afftdn=nr=14:nf=-35:tn=1,lowpass=f=15000', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', out]);
   return out;
 }
 
