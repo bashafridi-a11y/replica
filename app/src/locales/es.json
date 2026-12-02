@@ -732,7 +732,6 @@
  "Camera / HDR": "Cámara / HDR",
  "Footage": "Metraje",
  "HDR (HLG)": "HDR (HLG)",
- "HDR (PQ / HDR10 / Dolby Vision)": "HDR (PQ / HDR10 / Dolby Vision)",
  "HDR video: converted to normal colour so it looks right everywhere.": "Vídeo HDR: se convierte a color normal para que se vea bien en todas partes.",
  "Normal (Rec.709)": "Normal (Rec.709)",
  "Shot in a log profile? Pick the camera's log here to get normal colour back.": "¿Grabado en perfil log? Elige aquí el log de la cámara para recuperar el color normal.",
@@ -806,5 +805,6 @@
  "Remove this voice": "Quitar esta voz",
  "Speaking…": "Hablando…",
  "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "La primera voz también descarga el programa de voz (unos 25 MB). Funciona como un programa aparte e incluye espeak-ng (GPL-3.0) para la pronunciación.",
- "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "Las voces ✦ naturales funcionan sin conexión en este ordenador; las demás son las voces integradas del sistema."
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "Las voces ✦ naturales funcionan sin conexión en este ordenador; las demás son las voces integradas del sistema.",
+ "HDR (PQ / HDR10)": "HDR (PQ / HDR10)"
 }

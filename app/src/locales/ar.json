@@ -732,7 +732,6 @@
  "Camera / HDR": "الكاميرا / HDR",
  "Footage": "اللقطات",
  "HDR (HLG)": "HDR (HLG)",
- "HDR (PQ / HDR10 / Dolby Vision)": "HDR (PQ / HDR10 / Dolby Vision)",
  "HDR video: converted to normal colour so it looks right everywhere.": "فيديو HDR: يُحوَّل إلى ألوان عادية ليظهر بشكل صحيح في كل مكان.",
  "Normal (Rec.709)": "عادي (Rec.709)",
  "Shot in a log profile? Pick the camera's log here to get normal colour back.": "صوّرت بملف log؟ اختر هنا ملف log الخاص بالكاميرا لاستعادة الألوان العادية.",
@@ -806,5 +805,6 @@
  "Remove this voice": "إزالة هذا الصوت",
  "Speaking…": "جارٍ النطق…",
  "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "يُنزَّل مع أول صوت برنامج الصوت أيضاً (نحو 25 ميغابايت). يعمل كبرنامج منفصل ويتضمن espeak-ng ‏(GPL-3.0) للنطق.",
- "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "الأصوات الطبيعية ✦ تعمل دون اتصال على هذا الحاسوب؛ والبقية أصوات حاسوبك المدمجة."
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "الأصوات الطبيعية ✦ تعمل دون اتصال على هذا الحاسوب؛ والبقية أصوات حاسوبك المدمجة.",
+ "HDR (PQ / HDR10)": "HDR (PQ / HDR10)"
 }

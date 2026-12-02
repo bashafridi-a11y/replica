@@ -99,10 +99,18 @@ jobs:
           cd dist && tar czf "../piper_macos_${{ matrix.arch }}.tar.gz" piper && cd ..
           shasum -a 256 "piper_macos_${{ matrix.arch }}.tar.gz"
           echo "SHA256 piper_macos_${{ matrix.arch }}.tar.gz $(shasum -a 256 piper_macos_${{ matrix.arch }}.tar.gz | cut -d' ' -f1)"
+      - name: Corresponding source (GPL-3.0 for espeak-ng): exactly what was built
+        if: matrix.arch == 'x64'
+        run: |
+          tar czf piper-source-${{ env.PIPER_TAG }}.tar.gz --exclude='*.o' --exclude='*.a' --exclude='*.dylib' --exclude='CMakeFiles' \
+            piper-src/src piper-src/CMakeLists.txt piper-src/LICENSE.md piper-src/VERSION $(find piper-src/build -maxdepth 4 -type d -name '*_external' -path '*/src/*')
+          ls -la piper-source-*.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: piper_macos_${{ matrix.arch }}
-          path: piper_macos_${{ matrix.arch }}.tar.gz
+          path: |
+            piper_macos_${{ matrix.arch }}.tar.gz
+            piper-source-*.tar.gz
 
   voices:
     runs-on: ubuntu-24.04
@@ -170,6 +178,8 @@ jobs:
           - onnxruntime: MIT licence
 
           Keepframe downloads this on first use and runs it as a separate program. It is not part of the Keepframe installer.
+
+          The complete corresponding source of what was built (Piper, piper-phonemize, espeak-ng) is attached as piper-source-2023.11.14-2.tar.gz.
           EOF
           if gh release view "$RELEASE_TAG" -R "$REPO" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" art/*.tar.gz --clobber -R "$REPO"

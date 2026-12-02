@@ -732,7 +732,6 @@
  "Camera / HDR": "Kamera / HDR",
  "Footage": "Rekaman",
  "HDR (HLG)": "HDR (HLG)",
- "HDR (PQ / HDR10 / Dolby Vision)": "HDR (PQ / HDR10 / Dolby Vision)",
  "HDR video: converted to normal colour so it looks right everywhere.": "Video HDR: diubah ke warna normal agar tampak benar di mana saja.",
  "Normal (Rec.709)": "Normal (Rec.709)",
  "Shot in a log profile? Pick the camera's log here to get normal colour back.": "Merekam dengan profil log? Pilih log kamera di sini untuk mendapatkan warna normal kembali.",
@@ -806,5 +805,6 @@
  "Remove this voice": "Hapus suara ini",
  "Speaking…": "Berbicara…",
  "The first voice also downloads the voice program (about 25 MB). It runs as a separate program and includes espeak-ng (GPL-3.0) for pronunciation.": "Suara pertama juga mengunduh program suara (sekitar 25 MB). Program ini berjalan terpisah dan menyertakan espeak-ng (GPL-3.0) untuk pelafalan.",
- "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "Suara alami ✦ berjalan offline di komputer ini; yang lain adalah suara bawaan komputer Anda."
+ "✦ natural voices run offline on this computer; the others are your computer's built-in voices.": "Suara alami ✦ berjalan offline di komputer ini; yang lain adalah suara bawaan komputer Anda.",
+ "HDR (PQ / HDR10)": "HDR (PQ / HDR10)"
 }

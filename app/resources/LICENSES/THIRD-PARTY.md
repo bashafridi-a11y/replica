@@ -15,3 +15,25 @@
 | Inter, Montserrat, Bebas Neue, Playfair Display, Permanent Marker, JetBrains Mono, Noto Sans (Arabic, Hebrew, Devanagari, Thai, JP, SC, KR) | SIL OFL 1.1 | bundled fonts |
 
 FFmpeg is LGPL: you may replace `bin/ffmpeg` with your own build. Keepframe calls it as a separate program and does not link to it.
+| onnxruntime-node | MIT | runs the AI eraser and caption translation on the computer's processor |
+| @huggingface/tokenizers | Apache-2.0 | splits text into words for caption translation |
+| OPUS-MT translation models (Helsinki-NLP, ONNX conversions by Xenova), downloaded on first use | CC BY 4.0 | caption translation. Credit: Jörg Tiedemann and Santhosh Thottingal, "OPUS-MT — Building open translation services for the World" (EAMT 2020), Language Technology Research Group, University of Helsinki |
+
+## Natural voices (downloaded on first use, not part of the installer)
+
+| component | licence | how it's used |
+| --- | --- | --- |
+| Piper text to speech | MIT | separate program, downloaded with the first natural voice. Source: https://github.com/rhasspy/piper |
+| espeak-ng (inside the Piper download) | GPL-3.0-or-later | pronunciation, run inside the separate Piper program. Source: https://github.com/rhasspy/espeak-ng (the macOS build is made from source by `.github/workflows/piper.yml`) |
+| onnxruntime (inside the Piper download) | MIT | runs the voice models |
+
+Voice models (Piper voices, MIT), each trained on a dataset with its own licence:
+
+| voice | dataset and licence | credit |
+| --- | --- | --- |
+| Alba (British English) | University of Edinburgh, https://datashare.ed.ac.uk/handle/10283/3270, CC BY 4.0 | Voice data: Alba, University of Edinburgh Centre for Speech Technology Research |
+| Siwis (French) | SIWIS database, https://datashare.is.ed.ac.uk/handle/10283/2353, CC BY 4.0 | Voice data: SIWIS French speech synthesis database, University of Edinburgh |
+| MLS (Dutch) | Multilingual LibriSpeech, http://openslr.org/94/, CC BY 4.0 | Voice data: Multilingual LibriSpeech (Pratap et al., 2020) |
+| Davefx (Spanish), Faber (Brazilian Portuguese), Fettah (Turkish) | NabuCasa voice-datasets, CC0 | – |
+| Ald (Mexican Spanish) | rmcpantoja/Ald_Mexican_Spanish_speech_dataset, Unlicense | – |
+| Thorsten (German) | Thorsten-Voice by Thorsten Müller, CC0 | – |

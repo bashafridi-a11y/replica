@@ -17,8 +17,8 @@ test('a downloaded natural voice reads a title aloud', async () => {
   const dir = path.join(tmp, 'piper');
   fs.mkdirSync(path.join(dir, 'voices'), { recursive: true });
   // a voice that looks downloaded (the stand-in program doesn't read it)
-  fs.writeFileSync(path.join(dir, 'voices', 'en_US-lessac-medium.onnx'), Buffer.from([0x08, 0x07]));
-  fs.writeFileSync(path.join(dir, 'voices', 'en_US-lessac-medium.onnx.json'), '{}');
+  fs.writeFileSync(path.join(dir, 'voices', 'en_GB-alba-medium.onnx'), Buffer.from([0x08, 0x07]));
+  fs.writeFileSync(path.join(dir, 'voices', 'en_GB-alba-medium.onnx.json'), '{}');
   const log = path.join(tmp, 'args.txt');
   const stub = path.join(tmp, 'piper-stub.sh');
   fs.writeFileSync(stub, `#!/bin/sh
@@ -48,13 +48,13 @@ ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=220:d=$(echo "$n" | a
 
   // the natural voices list shows the downloaded one as ready, and offers the others for download
   await page.getByTestId('natural-voices').click();
-  await expect(page.getByTestId('nv-remove-en_US-lessac-medium')).toBeVisible();
+  await expect(page.getByTestId('nv-remove-en_GB-alba-medium')).toBeVisible();
   await expect(page.getByTestId('nv-get-de_DE-thorsten-medium')).toContainText('63 MB');
   // it's in the voice picker, marked ✦
-  const opt = page.getByTestId('tts-voice').locator('option[value="piper:en_US-lessac-medium"]');
+  const opt = page.getByTestId('tts-voice').locator('option[value="piper:en_GB-alba-medium"]');
   await expect(opt).toHaveCount(1);
-  await expect(opt).toContainText('✦ Lessac');
-  await page.getByTestId('tts-voice').selectOption('piper:en_US-lessac-medium');
+  await expect(opt).toContainText('✦ Alba');
+  await page.getByTestId('tts-voice').selectOption('piper:en_GB-alba-medium');
   await page.getByTestId('tts-make').click();
 
   // a voice-over clip appears, as long as the stand-in made it (10 words: 1 s)
@@ -63,7 +63,7 @@ ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=220:d=$(echo "$n" | a
   expect(Math.abs(voice.durationMs - 1000)).toBeLessThan(150);
   // the program was given the voice and the text (from stdin, never on the command line)
   const args = fs.readFileSync(log, 'utf8').split('\n');
-  expect(args[args.indexOf('--model') + 1]).toBe(path.join(dir, 'voices', 'en_US-lessac-medium.onnx'));
+  expect(args[args.indexOf('--model') + 1]).toBe(path.join(dir, 'voices', 'en_GB-alba-medium.onnx'));
   expect(args).toContain('--length_scale');
   expect(fs.readFileSync(`${log}.text`, 'utf8')).toBe(words);
   expect(args.join(' ')).not.toContain('Welcome');

@@ -11,7 +11,7 @@ export type InputSetting = 'auto' | InputKind;
 export const INPUTS: { id: InputSetting; label: string }[] = [
   { id: 'auto', label: tk('Automatic') },
   { id: 'none', label: tk('Normal (Rec.709)') },
-  { id: 'pq', label: tk('HDR (PQ / HDR10 / Dolby Vision)') },
+  { id: 'pq', label: tk('HDR (PQ / HDR10)') },
   { id: 'hlg', label: tk('HDR (HLG)') },
   { id: 'slog3', label: tk('Sony S-Log3') },
   { id: 'vlog', label: tk('Panasonic V-Log') },
