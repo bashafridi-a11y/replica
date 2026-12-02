@@ -37,6 +37,15 @@ jobs:
           repository: rhasspy/piper
           ref: ${{ env.PIPER_TAG }}
           path: piper-src
+      - name: onnxruntime headers and library (piper-phonemize downloads it but doesn't add its include folder on macOS)
+        run: |
+          set -e
+          ORT=onnxruntime-osx-${{ matrix.arch == 'x64' && 'x86_64' || 'arm64' }}-1.14.1
+          curl -sSL -o ort.tgz "https://github.com/microsoft/onnxruntime/releases/download/v1.14.1/$ORT.tgz"
+          tar xzf ort.tgz
+          echo "CPLUS_INCLUDE_PATH=$PWD/$ORT/include" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=$PWD/$ORT/lib" >> "$GITHUB_ENV"
+          echo "ORT_LIB=$PWD/$ORT/lib" >> "$GITHUB_ENV"
       - name: Build
         working-directory: piper-src
         run: |
@@ -51,7 +60,7 @@ jobs:
           cp -R piper-src/install/* dist/piper/
           cd dist/piper
           # every dylib the build made, plus onnxruntime, wherever cmake put them
-          find ../../piper-src/build ../../piper-src/install -name "*.dylib" -exec cp -n {} . \; 2>/dev/null || true
+          find ../../piper-src/build ../../piper-src/install "$ORT_LIB" -name "*.dylib" -exec cp -n {} . \; 2>/dev/null || true
           rm -rf *.dSYM pkgconfig include lib
           for b in piper piper_phonemize espeak-ng; do
             [ -f "$b" ] || continue
