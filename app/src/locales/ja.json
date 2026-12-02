@@ -768,5 +768,22 @@
  "Search names, keywords and what's said": "名前・キーワード・発言を検索",
  "Take out of the bin": "ビンから出す",
  "{n} star": "星 {n}",
- "{n} stars": "星 {n}"
+ "{n} stars": "星 {n}",
+ "Add text or a sticker above this clip first": "まずこのクリップの上にテキストかステッカーを追加してください",
+ "Choose text or sticker…": "テキストかステッカーを選択…",
+ "Couldn't track: {message}": "追跡できませんでした: {message}",
+ "Drag a box around the object to track": "追跡する物体を囲むようにドラッグしてください",
+ "Drag a box around the object…": "物体を囲むようにドラッグ…",
+ "Hide it": "隠す",
+ "No": "いいえ",
+ "Nothing to track here.": "ここには追跡するものがありません。",
+ "Pin a clip": "クリップを固定",
+ "Pinned: it now follows the object": "固定しました：物体を追従します",
+ "That clip doesn't overlap the tracked part.": "そのクリップは追跡した部分と重なっていません。",
+ "Track again from the playhead": "再生ヘッドから再追跡",
+ "Track an object from the playhead": "再生ヘッドから物体を追跡",
+ "Tracked": "追跡しました",
+ "Tracked for {s} s": "{s} 秒間追跡",
+ "Tracked, but the object was lost after {s} s: check the end.": "追跡しましたが、{s} 秒後に物体を見失いました。終わりを確認してください。",
+ "Tracking": "トラッキング"
 }

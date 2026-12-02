@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, shell } from 'electron';
+import { trackObject } from './tracking';
 import { detectScenes } from './scenes';
 import * as tr from './translate';
 import { MODEL_FILES, type TranslateTarget } from '../shared/translate';
@@ -452,6 +453,7 @@ function registerIpc() {
   });
   handle('inpaint:cancelNative', () => { nativeCancel = true; });
   handle('media:scenes', (a: MediaAsset) => detectScenes(a));
+  handle('media:track', (a: MediaAsset, fromMs: number, toMs: number, start: { x: number; y: number }, box: { w: number; h: number }) => trackObject(a, fromMs, toMs, start, box));
   handle('translate:status', () => tr.translateStatus().map(({ code, ready }) => ({ code, ready })));
   handle('translate:download', (code: TranslateTarget) => tr.downloadTranslateModel(code, (p) => progress('translate', p, code)));
   handle('translate:native', (code: TranslateTarget, texts: string[]) => tr.translateNative(code, texts, (p) => progress('translate', p, code)));

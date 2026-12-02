@@ -768,5 +768,22 @@
  "Search names, keywords and what's said": "搜索名称、关键词和说过的话",
  "Take out of the bin": "移出素材箱",
  "{n} star": "{n} 星",
- "{n} stars": "{n} 星"
+ "{n} stars": "{n} 星",
+ "Add text or a sticker above this clip first": "请先在此片段上方添加文字或贴纸",
+ "Choose text or sticker…": "选择文字或贴纸…",
+ "Couldn't track: {message}": "无法跟踪：{message}",
+ "Drag a box around the object to track": "在要跟踪的物体周围拖出一个框",
+ "Drag a box around the object…": "在物体周围拖出一个框…",
+ "Hide it": "遮挡",
+ "No": "否",
+ "Nothing to track here.": "这里没有可跟踪的内容。",
+ "Pin a clip": "固定片段",
+ "Pinned: it now follows the object": "已固定：现在会跟随物体",
+ "That clip doesn't overlap the tracked part.": "该片段与跟踪部分不重叠。",
+ "Track again from the playhead": "从播放头重新跟踪",
+ "Track an object from the playhead": "从播放头跟踪物体",
+ "Tracked": "已跟踪",
+ "Tracked for {s} s": "已跟踪 {s} 秒",
+ "Tracked, but the object was lost after {s} s: check the end.": "已跟踪，但物体在 {s} 秒后丢失：请检查结尾。",
+ "Tracking": "跟踪"
 }

@@ -33,6 +33,8 @@ interface State {
   dirty: number; // bumps on every project change, drives autosave
   toasts: Toast[];
   picking: ((hex: string) => void) | null; // eyedropper on the preview
+  trackPick: string | null; // object tracking: the clip whose object is being boxed on the preview
+  setTrackPick(id: string | null): void;
   previewQuality: 'full' | 'half' | 'quarter';
   setPreviewQuality(q: 'full' | 'half' | 'quarter'): void;
   setPicking(cb: ((hex: string) => void) | null): void;
@@ -93,6 +95,8 @@ export const useStore = create<State>((set, get) => ({
   dirty: 0,
   toasts: [],
   picking: null,
+  trackPick: null,
+  setTrackPick: (id) => set({ trackPick: id }),
   previewQuality: 'full',
   setPreviewQuality: (q) => set({ previewQuality: q }),
   setPicking: (cb) => set({ picking: cb }),

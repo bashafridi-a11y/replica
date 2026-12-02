@@ -9,6 +9,7 @@ import { Engine } from '../lib/engine';
 import { timecode } from '../lib/format';
 import { useStore } from '../lib/store';
 import { scope, type ScopeKind } from '../../shared/scopes';
+import { sourcePoint } from '../../shared/tracker';
 import { coveredText, SAFE_ZONES, type SafeZone } from '../../shared/safezones';
 import { measureText } from '../lib/text';
 import { IconPause, IconPlay } from './icons';
@@ -59,6 +60,8 @@ export function Preview() {
   const quality = useStore((s) => s.previewQuality);
   const playing = useStore((s) => s.playing);
   const picking = useStore((s) => !!s.picking);
+  const trackPick = useStore((s) => s.trackPick);
+  const [trackBox, setTrackBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [guides, setGuides] = useState<{ v: boolean; h: boolean }>({ v: false, h: false });
 
   // fit canvas into the stage
@@ -149,6 +152,37 @@ export function Preview() {
       const cb = s.picking;
       s.setPicking(null);
       cb(hex);
+      return;
+    }
+    if (s.trackPick) {
+      // object tracking: drag a box around the object
+      e.preventDefault();
+      const id = s.trackPick;
+      const a0 = toCanvas(e);
+      setTrackBox({ x0: a0.x, y0: a0.y, x1: a0.x, y1: a0.y });
+      const move = (ev: PointerEvent) => { const b = toCanvas(ev); setTrackBox({ x0: a0.x, y0: a0.y, x1: b.x, y1: b.y }); };
+      const up = (ev: PointerEvent) => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        setTrackBox(null);
+        const b = toCanvas(ev);
+        const st = useStore.getState();
+        st.setTrackPick(null);
+        const p = st.project!;
+        const c = findClip(p, id)?.clip;
+        if (!c) return;
+        const W = p.canvas.width;
+        const H = p.canvas.height;
+        const q0 = sourcePoint(p, c, st.playheadMs, Math.min(a0.x, b.x) - W / 2, Math.min(a0.y, b.y) - H / 2);
+        const q1 = sourcePoint(p, c, st.playheadMs, Math.max(a0.x, b.x) - W / 2, Math.max(a0.y, b.y) - H / 2);
+        if (!q0 || !q1) return;
+        const w = Math.abs(q1.u - q0.u);
+        const h = Math.abs(q1.v - q0.v);
+        if (w < 0.01 || h < 0.01) return st.toast(t('Drag a box around the object to track'));
+        void A.trackClip(id, { u: (q0.u + q1.u) / 2, v: (q0.v + q1.v) / 2 }, { w: Math.min(0.5, w), h: Math.min(0.5, h) });
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
       return;
     }
     if (e.target !== canvasRef.current && e.target !== stageRef.current) return;
@@ -247,12 +281,14 @@ export function Preview() {
 
   return (
     <section className="preview">
-      <div className={`stage ${picking ? 'picking' : ''}`} ref={stageRef} onPointerDown={onStageDown}>
+      <div className={`stage ${picking || trackPick ? 'picking' : ''}`} ref={stageRef} onPointerDown={onStageDown}>
         <canvas ref={canvasRef} style={{ width: size.w, height: size.h, position: 'absolute', left: size.left, top: size.top }} data-testid="preview-canvas" />
         {zone && <SafeZoneOverlay zone={zone} box={size} />}
         {scopeKind && <ScopeOverlay kind={scopeKind} engine={engineRef} />}
-        <Handles ds={ds} left={size.left} top={size.top} onMove={startMove} onScale={startScale} onRotate={startRotate} />
-        <EraseOutlines ds={ds} left={size.left} top={size.top} />
+        {trackPick && <div className="track-hint">{t('Drag a box around the object to track')}</div>}
+        {trackBox && <div className="track-box" style={{ left: size.left + Math.min(trackBox.x0, trackBox.x1) * ds, top: size.top + Math.min(trackBox.y0, trackBox.y1) * ds, width: Math.abs(trackBox.x1 - trackBox.x0) * ds, height: Math.abs(trackBox.y1 - trackBox.y0) * ds }} />}
+        {!trackPick && <Handles ds={ds} left={size.left} top={size.top} onMove={startMove} onScale={startScale} onRotate={startRotate} />}
+        {!trackPick && <EraseOutlines ds={ds} left={size.left} top={size.top} />}
         {guides.v && <div className="guide" style={{ left: size.left + size.w / 2, top: size.top, width: 1, height: size.h }} />}
         {guides.h && <div className="guide" style={{ top: size.top + size.h / 2, left: size.left, height: 1, width: size.w }} />}
       </div>

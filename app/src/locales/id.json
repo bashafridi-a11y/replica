@@ -768,5 +768,22 @@
  "Search names, keywords and what's said": "Cari nama, kata kunci, dan ucapan",
  "Take out of the bin": "Keluarkan dari bin",
  "{n} star": "{n} bintang",
- "{n} stars": "{n} bintang"
+ "{n} stars": "{n} bintang",
+ "Add text or a sticker above this clip first": "Tambahkan teks atau stiker di atas klip ini dulu",
+ "Choose text or sticker…": "Pilih teks atau stiker…",
+ "Couldn't track: {message}": "Tidak bisa melacak: {message}",
+ "Drag a box around the object to track": "Seret kotak di sekitar objek yang akan dilacak",
+ "Drag a box around the object…": "Seret kotak di sekitar objek…",
+ "Hide it": "Sembunyikan",
+ "No": "Tidak",
+ "Nothing to track here.": "Tidak ada yang bisa dilacak di sini.",
+ "Pin a clip": "Sematkan klip",
+ "Pinned: it now follows the object": "Disematkan: kini mengikuti objek",
+ "That clip doesn't overlap the tracked part.": "Klip itu tidak tumpang tindih dengan bagian yang dilacak.",
+ "Track again from the playhead": "Lacak lagi dari playhead",
+ "Track an object from the playhead": "Lacak objek dari playhead",
+ "Tracked": "Terlacak",
+ "Tracked for {s} s": "Terlacak selama {s} dtk",
+ "Tracked, but the object was lost after {s} s: check the end.": "Terlacak, tetapi objek hilang setelah {s} dtk: periksa bagian akhir.",
+ "Tracking": "Pelacakan"
 }

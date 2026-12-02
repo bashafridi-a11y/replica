@@ -88,6 +88,8 @@ uniform float uVignette, uSharpen;
 uniform int uHasWheels;
 uniform vec3 uLift, uGamma, uGain; // colour wheels
 uniform int uHasCurves;
+uniform vec4 uCensor; // tracked blur/pixelate patch: centre and size in source uv (w = 0: none)
+uniform vec2 uCensorK; // kind (1 blur, 2 pixelate), amount 0..1
 uniform int uInput; // HDR / camera log kind (shared/hdr.ts INPUT_CODE); 0 = normal
 uniform mat3 uGamut; // its gamut into Rec.709
 uniform float uInGain;
@@ -204,6 +206,33 @@ void main() {
     if (cov <= 0.0) continue;
     vec3 fillc = (uEraseB[i].x < 0.5 && uHasPlate == 1) ? texture(uPlate, suv).rgb : ringFill(suv, i);
     col = mix(col, fillc, cov);
+  }
+  if (uCensor.z > 0.0) {
+    // a soft-edged ellipse over the tracked object
+    vec2 d = (suv - uCensor.xy) / (uCensor.zw * 0.5);
+    float m = 1.0 - smoothstep(0.85, 1.0, length(d));
+    if (m > 0.0) {
+      vec3 hid;
+      if (uCensorK.x > 1.5) {
+        // pixelate: blocks a fraction of the patch wide, each the average of its area
+        vec2 cell = max(uCensor.zw * mix(0.12, 0.35, uCensorK.y), uTexel);
+        vec2 c0 = floor(suv / cell) * cell;
+        hid = vec3(0.0);
+        for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) hid += texture(uTex, c0 + (vec2(float(i), float(j)) + 0.5) / 5.0 * cell).rgb;
+        hid /= 25.0;
+      } else {
+        // blur: a wide disc average
+        vec2 r = uCensor.zw * mix(0.1, 0.35, uCensorK.y);
+        vec3 acc = vec3(0.0);
+        for (int i = 0; i < 24; i++) {
+          float a = float(i) * 2.39996;
+          float rr = sqrt((float(i) + 0.5) / 24.0);
+          acc += texture(uTex, suv + vec2(cos(a), sin(a)) * r * rr).rgb;
+        }
+        hid = acc / 24.0;
+      }
+      col = mix(col, hid, m);
+    }
   }
   if (uSharpen > 0.0) {
     vec3 n = texture(uTex, suv + vec2(uTexel.x, 0.0)).rgb + texture(uTex, suv - vec2(uTexel.x, 0.0)).rgb

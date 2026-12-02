@@ -29,6 +29,7 @@ import {
 import type { MediaAsset, Project, TextStyle } from '../../shared/types';
 import { api } from './api';
 import { soloProject, speechFromLines } from '../../shared/library';
+import { pinKeyframes } from '../../shared/tracker';
 import { useStore } from './store';
 import { t, tk, tn } from './i18n';
 import { onsets } from '../../shared/beats';
@@ -730,4 +731,41 @@ export async function indexSpeech(onProgress?: (done: number, total: number) => 
   }
   onProgress?.(n, todo.length);
   return n;
+}
+
+// ---------- object tracking ----------
+/**
+ * Track the object boxed on the preview (centre and size in source fractions) from the playhead to the clip's end.
+ * One undo step; the clip keeps the track so blur and pins can use it.
+ */
+export async function trackClip(clipId: string, centre: { u: number; v: number }, box: { w: number; h: number }) {
+  const p = P();
+  const hit = findClip(p, clipId);
+  const a = hit && assetOf(p, hit.clip);
+  if (!hit || !a || a.kind !== 'video') return;
+  const c = hit.clip;
+  const local = Math.min(c.durationMs, Math.max(0, S().playheadMs - c.startMs));
+  const from = sourceTime(c, local);
+  const to = sourceTime(c, c.durationMs);
+  try {
+    const pts = await api.trackObject(a, Math.min(from, to), Math.max(from, to), { x: centre.u, y: centre.v }, box);
+    if (!pts.length) throw new Error(t('Nothing to track here.'));
+    const lost = pts.findIndex((q) => q.score < 0.35);
+    S().commit((pp) => updateClip(pp, clipId, (cc) => { cc.tracking = { points: pts.map(({ ms, x, y }) => ({ ms, x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000 })), box: { w: box.w, h: box.h } }; }), [clipId]);
+    S().toast(lost > 0 ? t('Tracked, but the object was lost after {s} s: check the end.', { s: ((pts[lost].ms - pts[0].ms) / 1000).toFixed(1) }) : t('Tracked'), lost > 0 ? 'info' : 'success');
+  } catch (e) {
+    S().toast(t("Couldn't track: {message}", { message: (e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') }), 'error');
+  }
+}
+
+/** Make another clip follow the tracked object (position keyframes, editable). One undo step. */
+export function pinToTrack(trackedId: string, targetId: string) {
+  const p = P();
+  const a = findClip(p, trackedId)?.clip;
+  const b = findClip(p, targetId)?.clip;
+  if (!a || !b) return;
+  const kf = pinKeyframes(p, a, b);
+  if (!kf) return S().toast(t('That clip doesn\'t overlap the tracked part.'));
+  S().commit((pp) => updateClip(pp, targetId, (cc) => { cc.keyframes = { ...(cc.keyframes ?? {}), x: kf.x, y: kf.y }; }), [targetId]);
+  S().toast(t('Pinned: it now follows the object'), 'success');
 }

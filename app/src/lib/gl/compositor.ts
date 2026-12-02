@@ -430,6 +430,9 @@ export class Compositor {
       gl.uniform3f(u('uGamma'), ...wheels.gamma);
       gl.uniform3f(u('uGain'), ...wheels.gain);
     }
+    const cz = l.kind === 'media' ? l.censor : undefined;
+    gl.uniform4f(u('uCensor'), cz?.x ?? 0, cz?.y ?? 0, cz?.w ?? 0, cz?.h ?? 0);
+    gl.uniform2f(u('uCensorK'), cz ? (cz.kind === 'pixelate' ? 2 : 1) : 0, cz?.amount ?? 0);
     // HDR / camera log first (GLSL mat3 is column-major, ours row-major: transpose)
     const ik = l.kind === 'media' && l.input ? l.input : 'none';
     gl.uniform1i(u('uInput'), INPUT_CODE[ik]);

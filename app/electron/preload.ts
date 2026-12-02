@@ -64,6 +64,7 @@ const api: Api = {
   translateCancel: () => inv('translate:cancel'),
   translateModelFiles: (code) => inv('translate:files', code),
   detectScenes: (asset) => inv('media:scenes', asset),
+  trackObject: (asset, fromMs, toMs, start, box) => inv('media:track', asset, fromMs, toMs, start, box),
   saveRecording: (projectId, bytes, name) => inv('rec:save', projectId, bytes, name),
   matteBegin: (projectId, asset) => inv('matte:begin', projectId, asset),
   matteFrame: (id, n) => inv('matte:frame', id, n),

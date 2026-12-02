@@ -9,6 +9,7 @@ import { hasFigure, hasRetouch, type Figure, type Retouch } from './retouch';
 import { activeWord } from './captions';
 import { assetOf, clipEnd } from './timeline';
 import { resolveInput, type InputKind } from './hdr';
+import { censorAt } from './tracker';
 import type { BlendMode, Chroma, Clip, ColorAdjust, Effect, MediaAsset, Mask, Project, Track, Transition } from './types';
 
 export interface LayerDesc {
@@ -34,6 +35,7 @@ export interface LayerDesc {
   blend: BlendMode;
   color?: ColorAdjust;
   input?: InputKind; // HDR / camera log to Rec.709, first thing in the shader
+  censor?: { x: number; y: number; w: number; h: number; kind: 'blur' | 'pixelate'; amount: number }; // tracked blur, source uv
   filter?: { id: string; intensity: number };
   lut?: { id: string; intensity: number };
   mask?: Mask;
@@ -124,7 +126,9 @@ function layerFor(p: Project, track: Track, c: Clip, t: number): LayerDesc | nul
   const areas = c.stabilize ? [] : activeAreas(c).filter((e) => !(baked && e.method === 'ai')).map((e) => (e.method === 'ai' ? { ...e, method: 'fill' as const } : e));
   const erase = areas.length ? { areas, ...(a.variants?.plate && a.kind === 'video' ? { plate: a.variants.plate } : {}) } : undefined;
   const input = resolveInput(c.colorInput, a);
+  const cz = censorAt(c, local);
   return {
+    ...(cz ? { censor: { ...cz, kind: c.censor!.kind, amount: c.censor!.amount ?? 0.6 } } : {}),
     ...(input !== 'none' ? { input } : {}),
     ...base,
     ...(matte ? { matte } : {}),

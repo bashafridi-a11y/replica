@@ -272,6 +272,7 @@ function ClipInspector({ p, clip, trackKind }: { p: Project; clip: Clip; trackKi
               {clip.stabilize && asset?.pendingVariants?.includes('stabilized') && <div className="note"><span className="spinner" />  {t("Analysing…")}</div>}
             </Section>
           )}
+          {isVideo && <TrackingSection clip={clip} commit={commit} />}
           {trackKind === 'main' && <TransitionSection p={p} clip={clip} edit={edit} />}
         </>
       )}
@@ -520,6 +521,50 @@ function SpeedSection({ clip, isVideo, pending }: { clip: Clip; isVideo: boolean
         </Section>
       )}
     </>
+  );
+}
+
+/** Object tracking: box an object on the preview; then blur or pixelate it, or pin another clip to it. */
+function TrackingSection({ clip, commit }: { clip: Clip; commit: Commit }) {
+  const picking = useStore((s) => s.trackPick === clip.id);
+  const p = useStore((s) => s.project!);
+  const tr = clip.tracking;
+  // clips above it in time that could follow the object: text, stickers, pictures, videos on other tracks
+  const end = clip.startMs + clip.durationMs;
+  const pins = p.tracks.filter((x) => x.kind !== 'main' && x.kind !== 'audio' && x.kind !== 'effect').flatMap((x) => x.clips).filter((c) => c.id !== clip.id && c.startMs < end && c.startMs + c.durationMs > clip.startMs);
+  const label = (c: Clip) => (c.kind === 'text' ? `T  ${(c.text?.content ?? '').slice(0, 24)}` : (assetOf(p, c)?.name ?? c.kind));
+  return (
+    <Section title={t("Tracking")} onReset={tr ? () => commit((c) => { delete c.tracking; delete c.censor; }) : undefined}>
+      <button className={`btn ${picking ? 'primary' : ''}`} onClick={() => useStore.getState().setTrackPick(picking ? null : clip.id)} data-testid="track-start">
+        {picking ? t("Drag a box around the object…") : tr ? t("Track again from the playhead") : t("Track an object from the playhead")}
+      </button>
+      {tr && (
+        <>
+          <div className="note" data-testid="track-info">{t("Tracked for {s} s", { s: ((tr.points[tr.points.length - 1].ms - tr.points[0].ms) / 1000).toFixed(1) })}</div>
+          <div className="field wide">
+            <label>{t("Hide it")}</label>
+            <select aria-label={t("Hide it")} value={clip.censor?.kind ?? ''} onChange={(e) => commit((c) => { if (e.target.value) c.censor = { ...(c.censor ?? {}), kind: e.target.value as 'blur' | 'pixelate' }; else delete c.censor; })} data-testid="censor">
+              <option value="">{t("No")}</option>
+              <option value="blur">{t("Blur")}</option>
+              <option value="pixelate">{t("Pixelate")}</option>
+            </select>
+          </div>
+          {clip.censor && (
+            <div className="field wide">
+              <label>{t("Strength")}</label>
+              <input type="range" min={0} max={100} value={Math.round((clip.censor.amount ?? 0.6) * 100)} onChange={(e) => commit((c) => { c.censor = { ...c.censor!, amount: Number(e.target.value) / 100 }; }, 'censor')} aria-label={t("Strength")} />
+            </div>
+          )}
+          <div className="field wide">
+            <label>{t("Pin a clip")}</label>
+            <select aria-label={t("Pin a clip")} value="" onChange={(e) => e.target.value && A.pinToTrack(clip.id, e.target.value)} disabled={!pins.length} data-testid="pin-target">
+              <option value="">{pins.length ? t("Choose text or sticker…") : t("Add text or a sticker above this clip first")}</option>
+              {pins.map((c) => <option key={c.id} value={c.id}>{label(c)}</option>)}
+            </select>
+          </div>
+        </>
+      )}
+    </Section>
   );
 }
 

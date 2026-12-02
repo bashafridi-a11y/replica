@@ -74,7 +74,7 @@ Each row says how we'd build it:
 |---|---|---|---|
 | E1 | Long video → short clips | CC | **done** (AI tab, batch with other tasks) |
 | E2 | Auto montage to the music's beat | CC | **done** (AI tab: tempo and beat grid, pace, length, beat bump) |
-| E3 | Object and face tracking: pin text, stickers or blur to a moving thing | Pr, FCP, CC | build |
+| E3 | Object and face tracking: pin text, stickers or blur to a moving thing | Pr, FCP, CC | **done** for objects: box it on the preview, then blur/pixelate it or pin a clip (editable keyframes). Tracks forward from the playhead; automatic face finding still to build |
 | E4 | Object mask: isolate any object over time | Pr, FCP | build (person-only today) |
 | E5 | Smooth slow motion (optical flow frame interpolation) | Pr, FCP, CC | **done** (motion-interpolated copy, 4x frames) |
 | E6 | Video and image upscaling | CC | build (offline model) |

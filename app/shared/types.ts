@@ -41,6 +41,12 @@ export interface MediaAsset {
   speech?: SpeechLine[]; // what's said, for search (source ms)
 }
 
+/** An object tracked through a media clip: its centre over source time (0..1 of the frame) and its size. */
+export interface Tracking {
+  points: { ms: number; x: number; y: number }[];
+  box: { w: number; h: number }; // fractions of the frame
+}
+
 export interface Bin {
   id: string;
   name: string;
@@ -121,6 +127,8 @@ export interface Clip {
   stabilize?: boolean;
   /** slow motion with made-up in-between frames (a copy with 4× the frames), instead of repeated frames */
   smoothSlow?: boolean;
+  tracking?: Tracking; // a followed patch of the picture (object tracking)
+  censor?: { kind: 'blur' | 'pixelate'; amount?: number; grow?: number }; // hide the tracked patch
   colorInput?: import('./hdr').InputSetting; // HDR / camera log conversion (default: automatic, from the file)
   denoise?: boolean;
   transition?: Transition; // between this clip and the next one on the main track
@@ -404,6 +412,8 @@ export interface Api {
   translateCancel(): Promise<void>;
   translateModelFiles(code: string): Promise<{ dir: string; files: string[] }>;
   detectScenes(asset: MediaAsset): Promise<number[]>;
+  /** follow a patch of a video (centre and size: fractions of the frame) from one source time to another */
+  trackObject(asset: MediaAsset, fromMs: number, toMs: number, start: { x: number; y: number }, box: { w: number; h: number }): Promise<{ ms: number; x: number; y: number; score: number }[]>;
   saveRecording(projectId: string, bytes: Uint8Array, name: string): Promise<MediaAsset>;
   matteBegin(projectId: string, asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
   matteFrame(jobId: string, n: number): Promise<FrameLayer | null>;

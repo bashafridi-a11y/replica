@@ -768,5 +768,22 @@
  "Search names, keywords and what's said": "Cherchez noms, mots-clés et paroles",
  "Take out of the bin": "Sortir du chutier",
  "{n} star": "{n} étoile",
- "{n} stars": "{n} étoiles"
+ "{n} stars": "{n} étoiles",
+ "Add text or a sticker above this clip first": "Ajoutez d'abord un texte ou un sticker au-dessus de ce clip",
+ "Choose text or sticker…": "Choisissez un texte ou un sticker…",
+ "Couldn't track: {message}": "Suivi impossible : {message}",
+ "Drag a box around the object to track": "Tracez un cadre autour de l'objet à suivre",
+ "Drag a box around the object…": "Tracez un cadre autour de l'objet…",
+ "Hide it": "Le masquer",
+ "No": "Non",
+ "Nothing to track here.": "Rien à suivre ici.",
+ "Pin a clip": "Épingler un clip",
+ "Pinned: it now follows the object": "Épinglé : il suit maintenant l'objet",
+ "That clip doesn't overlap the tracked part.": "Ce clip ne chevauche pas la partie suivie.",
+ "Track again from the playhead": "Suivre à nouveau depuis la tête de lecture",
+ "Track an object from the playhead": "Suivre un objet depuis la tête de lecture",
+ "Tracked": "Suivi",
+ "Tracked for {s} s": "Suivi pendant {s} s",
+ "Tracked, but the object was lost after {s} s: check the end.": "Suivi, mais l'objet a été perdu après {s} s : vérifiez la fin.",
+ "Tracking": "Suivi"
 }

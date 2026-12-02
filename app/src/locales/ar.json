@@ -768,5 +768,22 @@
  "Search names, keywords and what's said": "ابحث في الأسماء والكلمات المفتاحية والكلام",
  "Take out of the bin": "إخراج من الحاوية",
  "{n} star": "{n} نجمة",
- "{n} stars": "{n} نجوم"
+ "{n} stars": "{n} نجوم",
+ "Add text or a sticker above this clip first": "أضف أولاً نصاً أو ملصقاً فوق هذا المقطع",
+ "Choose text or sticker…": "اختر نصاً أو ملصقاً…",
+ "Couldn't track: {message}": "تعذّر التتبع: {message}",
+ "Drag a box around the object to track": "اسحب مربعاً حول العنصر المراد تتبعه",
+ "Drag a box around the object…": "اسحب مربعاً حول العنصر…",
+ "Hide it": "إخفاؤه",
+ "No": "لا",
+ "Nothing to track here.": "لا يوجد ما يمكن تتبعه هنا.",
+ "Pin a clip": "تثبيت مقطع",
+ "Pinned: it now follows the object": "تم التثبيت: يتبع العنصر الآن",
+ "That clip doesn't overlap the tracked part.": "هذا المقطع لا يتداخل مع الجزء المتتبَّع.",
+ "Track again from the playhead": "التتبع مجدداً من موضع التشغيل",
+ "Track an object from the playhead": "تتبّع عنصراً من موضع التشغيل",
+ "Tracked": "تم التتبع",
+ "Tracked for {s} s": "تم التتبع لمدة {s} ث",
+ "Tracked, but the object was lost after {s} s: check the end.": "تم التتبع، لكن العنصر فُقد بعد {s} ث: تحقّق من النهاية.",
+ "Tracking": "التتبع"
 }

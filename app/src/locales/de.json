@@ -768,5 +768,22 @@
  "Search names, keywords and what's said": "Namen, Schlagwörter und Gesprochenes suchen",
  "Take out of the bin": "Aus der Ablage nehmen",
  "{n} star": "{n} Stern",
- "{n} stars": "{n} Sterne"
+ "{n} stars": "{n} Sterne",
+ "Add text or a sticker above this clip first": "Fügen Sie zuerst Text oder einen Sticker über diesem Clip hinzu",
+ "Choose text or sticker…": "Text oder Sticker wählen…",
+ "Couldn't track: {message}": "Verfolgung nicht möglich: {message}",
+ "Drag a box around the object to track": "Ziehen Sie einen Rahmen um das zu verfolgende Objekt",
+ "Drag a box around the object…": "Rahmen um das Objekt ziehen…",
+ "Hide it": "Verbergen",
+ "No": "Nein",
+ "Nothing to track here.": "Hier gibt es nichts zu verfolgen.",
+ "Pin a clip": "Clip anheften",
+ "Pinned: it now follows the object": "Angeheftet: folgt jetzt dem Objekt",
+ "That clip doesn't overlap the tracked part.": "Dieser Clip überschneidet sich nicht mit dem verfolgten Teil.",
+ "Track again from the playhead": "Ab Abspielposition neu verfolgen",
+ "Track an object from the playhead": "Objekt ab Abspielposition verfolgen",
+ "Tracked": "Verfolgt",
+ "Tracked for {s} s": "{s} s lang verfolgt",
+ "Tracked, but the object was lost after {s} s: check the end.": "Verfolgt, aber das Objekt ging nach {s} s verloren: prüfen Sie das Ende.",
+ "Tracking": "Verfolgung"
 }

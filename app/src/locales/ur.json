@@ -768,5 +768,22 @@
  "Search names, keywords and what's said": "نام، کلیدی الفاظ اور کہی گئی باتیں تلاش کریں",
  "Take out of the bin": "بِن سے نکالیں",
  "{n} star": "{n} اسٹار",
- "{n} stars": "{n} اسٹار"
+ "{n} stars": "{n} اسٹار",
+ "Add text or a sticker above this clip first": "پہلے اس کلپ کے اوپر ٹیکسٹ یا اسٹیکر شامل کریں",
+ "Choose text or sticker…": "ٹیکسٹ یا اسٹیکر چنیں…",
+ "Couldn't track: {message}": "ٹریک نہیں ہو سکا: {message}",
+ "Drag a box around the object to track": "ٹریک کرنے کے لیے چیز کے گرد باکس کھینچیں",
+ "Drag a box around the object…": "چیز کے گرد باکس کھینچیں…",
+ "Hide it": "اسے چھپائیں",
+ "No": "نہیں",
+ "Nothing to track here.": "یہاں ٹریک کرنے کو کچھ نہیں۔",
+ "Pin a clip": "کلپ پن کریں",
+ "Pinned: it now follows the object": "پن ہو گیا: اب یہ چیز کے ساتھ چلے گا",
+ "That clip doesn't overlap the tracked part.": "وہ کلپ ٹریک شدہ حصے سے نہیں ملتی۔",
+ "Track again from the playhead": "پلے ہیڈ سے دوبارہ ٹریک کریں",
+ "Track an object from the playhead": "پلے ہیڈ سے کسی چیز کو ٹریک کریں",
+ "Tracked": "ٹریک ہو گیا",
+ "Tracked for {s} s": "{s} سیکنڈ تک ٹریک ہوا",
+ "Tracked, but the object was lost after {s} s: check the end.": "ٹریک ہوا، مگر {s} سیکنڈ بعد چیز کھو گئی: آخر چیک کریں۔",
+ "Tracking": "ٹریکنگ"
 }
