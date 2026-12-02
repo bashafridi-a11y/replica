@@ -28,7 +28,7 @@ jobs:
         include:
           - runner: macos-15-intel
             arch: x64
-          - runner: macos-15
+          - runner: macos-latest
             arch: aarch64
     runs-on: ${{ matrix.runner }}
     steps:
@@ -171,6 +171,8 @@ jobs:
 
   release:
     needs: [build-mac, voices]
+    # publish whichever macOS builds passed (GitHub's Apple Silicon runners are sometimes unavailable)
+    if: always() && needs.voices.result == 'success'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
