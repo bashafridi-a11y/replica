@@ -60,7 +60,7 @@
   "build": {
     "appId": "app.keepframe.desktop",
     "productName": "Keepframe",
-    "copyright": "Copyright © 2026 Keepframe",
+    "copyright": "Copyright \u00a9 2026 Keepframe",
     "directories": {
       "output": "release",
       "buildResources": "resources/brand"
@@ -101,7 +101,10 @@
       "gatekeeperAssess": false,
       "entitlements": "resources/entitlements.mac.plist",
       "entitlementsInherit": "resources/entitlements.mac.plist",
-      "minimumSystemVersion": "11.0"
+      "minimumSystemVersion": "11.0",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Keepframe records voice-overs with your microphone. Recordings stay on this computer."
+      }
     },
     "win": {
       "target": [

@@ -386,6 +386,7 @@ export interface Api {
   translateCancel(): Promise<void>;
   translateModelFiles(code: string): Promise<{ dir: string; files: string[] }>;
   detectScenes(asset: MediaAsset): Promise<number[]>;
+  saveRecording(projectId: string, bytes: Uint8Array, name: string): Promise<MediaAsset>;
   matteBegin(projectId: string, asset: MediaAsset): Promise<{ jobId: string; frames: number; width: number; height: number; fps: number }>;
   matteFrame(jobId: string, n: number): Promise<FrameLayer | null>;
   matteWrite(jobId: string, gray: Uint8Array): Promise<void>;

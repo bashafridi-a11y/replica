@@ -3,6 +3,7 @@ import { baseClip, placeClips } from '../../shared/timeline';
 import { FILMSTRIP_TILE_W, MediaAsset, TextStyle } from '../../shared/types';
 import * as A from '../lib/actions';
 import { api, mediaUrl, previewSrc } from '../lib/api';
+import { VoiceRecorder } from './VoiceRecorder';
 import { shortDuration } from '../lib/format';
 import { drawPeaks, loadPeaks, tileHeight } from '../lib/peaks';
 import { useStore } from '../lib/store';
@@ -233,6 +234,7 @@ function AudioTab() {
         <button className="btn primary" onClick={() => void A.pickAndImport()}><IconPlus />  {t("Import music")}</button>
         <div className="note">{t("Use music you own or have a license for. MP3, WAV, M4A, FLAC, OGG.")}</div>
       </div>
+      <VoiceRecorder />
       <div style={{ marginTop: 10 }}>
         {assets.map((a) => <AudioRow key={a.id} a={a} />)}
       </div>

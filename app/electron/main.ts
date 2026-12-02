@@ -362,6 +362,23 @@ function registerIpc() {
   });
 
   handle('tts:voices', () => tts.voices());
+  // a voice-over recorded in the app: kept with the project (not the cache), as AAC
+  handle('rec:save', async (projectId: string, bytes: Uint8Array, name: string) => {
+    const dir = path.join(DATA, projectId, 'recordings');
+    fs.mkdirSync(dir, { recursive: true });
+    const id = uid('rec');
+    const raw = path.join(dir, `${id}.webm`);
+    const out = path.join(dir, `${id}.m4a`);
+    fs.writeFileSync(raw, Buffer.from(bytes));
+    const r = await run(FFMPEG(), ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-vn', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', out]);
+    fs.rmSync(raw, { force: true });
+    if (r.code !== 0) throw new Error(`Couldn't save the recording: ${r.stderr.trim().split('\n').pop()}`);
+    const meta = await probe(out);
+    const asset: MediaAsset = { ...meta, generated: 'voice', name, id: uid('ast'), status: 'processing' };
+    allowAsset(asset);
+    processAsset(projectId, asset);
+    return asset;
+  });
   handle('tts:speak', async (a: { projectId: string; text: string; voice: string; rate: number }) => {
     const out = path.join(store.cache(a.projectId), 'tts', `${uid('tts')}.wav`);
     await tts.speak(a.text, a.voice, a.rate, out);

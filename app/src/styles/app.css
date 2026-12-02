@@ -389,3 +389,7 @@ input[type='color'] { width: 32px; height: 26px; border: 1px solid var(--border)
 .wheel-dot { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid #000; pointer-events: none; }
 .scope-overlay { position: absolute; left: 8px; bottom: 8px; width: 256px; height: 128px; background: #000; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; image-rendering: pixelated; z-index: 3; pointer-events: none; }
 .scope-overlay.vectorscope { width: 128px; height: 128px; border-radius: 50%; }
+.vo-panel { border: 1px solid var(--border, #2a2e36); border-radius: 8px; padding: 8px; margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.vo-meter { height: 8px; border-radius: 4px; background: var(--surface-2, #1d2026); overflow: hidden; }
+.vo-meter > div { height: 100%; transition: width 60ms linear; }
+.vo-count { font-size: 32px; font-weight: 700; text-align: center; color: var(--accent, #7ad); }

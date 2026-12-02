@@ -24,6 +24,8 @@ interface State {
   /** timeline tool: select/move, or a pro trim tool */
   tool: 'select' | 'roll' | 'slip' | 'slide';
   keymap: KeymapId;
+  /** recording a voice-over: the preview plays silently */
+  recording: boolean;
   /** the source viewer: a media file with its marked in and out (ms) */
   source: { assetId: string; inMs?: number; outMs?: number; atMs: number } | null;
   fitTick: number; // bumped to ask the timeline to fit the project in view
@@ -53,6 +55,7 @@ interface State {
   toggleSnapping(): void;
   setTool(t: 'select' | 'roll' | 'slip' | 'slide'): void;
   setKeymap(k: KeymapId): void;
+  setRecording(v: boolean): void;
   setSource(s: { assetId: string; inMs?: number; outMs?: number; atMs: number } | null): void;
   requestFit(): void;
   setClipboard(c: Clip[]): void;
@@ -83,6 +86,7 @@ export const useStore = create<State>((set, get) => ({
   snapping: true,
   tool: 'select',
   keymap: 'keepframe',
+  recording: false,
   source: null,
   fitTick: 0,
   clipboard: [],
@@ -182,6 +186,7 @@ export const useStore = create<State>((set, get) => ({
   toggleSnapping: () => set({ snapping: !get().snapping }),
   setTool: (tool) => set({ tool }),
   setKeymap: (keymap) => set({ keymap }),
+  setRecording: (recording) => set({ recording }),
   setSource: (source) => set({ source }),
   requestFit: () => set({ fitTick: get().fitTick + 1 }),
   setClipboard: (c) => set({ clipboard: c }),

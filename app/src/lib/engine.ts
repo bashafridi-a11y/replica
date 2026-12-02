@@ -2,6 +2,7 @@
 // WebGL compositor to draw describeFrame(project, t). Picture and sound are separate
 // elements so speed, pitch, reverse and denoise variants all work the same way.
 
+import { useStore } from './store';
 import { expandCompounds } from '../../shared/compound';
 import { propAt, speedAt, avgSpeed } from '../../shared/anim';
 import { getTrack } from './landmarks';
@@ -218,7 +219,8 @@ export class Engine {
         const local = Math.max(0, t - c.startMs);
         const r = avgSpeed(c.speed);
         const target = (src.inMs + local * r) / 1000;
-        const gain = inside ? Math.max(0, propAt(c, 'volume', local)) * gainAt({ ...c, volume: 1 }, local) : 0;
+        // while recording a voice-over the preview is silent, so it doesn't leak into the microphone
+        const gain = inside && !useStore.getState().recording ? Math.max(0, propAt(c, 'volume', local)) * gainAt({ ...c, volume: 1 }, local) : 0;
         if (s.gain) s.gain.gain.value = gain;
         const el = s.el;
         if (playing && inside) {
