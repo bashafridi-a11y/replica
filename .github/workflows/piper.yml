@@ -97,7 +97,7 @@ jobs:
           cd dist && tar czf "../piper_macos_${{ matrix.arch }}.tar.gz" piper && cd ..
           shasum -a 256 "piper_macos_${{ matrix.arch }}.tar.gz"
           echo "SHA256 piper_macos_${{ matrix.arch }}.tar.gz $(shasum -a 256 piper_macos_${{ matrix.arch }}.tar.gz | cut -d' ' -f1)"
-      - name: Corresponding source (GPL-3.0 for espeak-ng): exactly what was built
+      - name: "Corresponding source (GPL-3.0 for espeak-ng), exactly what was built"
         if: matrix.arch == 'x64'
         run: |
           tar czf piper-source-${{ env.PIPER_TAG }}.tar.gz --exclude='*.o' --exclude='*.a' --exclude='*.dylib' --exclude='CMakeFiles' \
