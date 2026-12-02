@@ -48,8 +48,11 @@ jobs:
           H=$(dirname "$(find nupkg -name onnxruntime_cxx_api.h | head -1)")
           cp "$H"/*.h ort/include/
           L=$(find nupkg/runtimes/osx-${{ matrix.arch == 'x64' && 'x64' || 'arm64' }} -name 'libonnxruntime*.dylib' | head -1)
-          cp "$L" ort/lib/
-          ( cd ort/lib && B=$(basename "$L") && [ "$B" = libonnxruntime.dylib ] || ln -sf "$B" libonnxruntime.dylib )
+          # store it under the name it identifies itself by (what programs linked to it will ask for)
+          ID=$(basename "$(otool -D "$L" | tail -1)")
+          cp "$L" "ort/lib/$ID"
+          [ "$ID" = libonnxruntime.dylib ] || ln -sf "$ID" ort/lib/libonnxruntime.dylib
+          echo "onnxruntime id: $ID"
           ls -la ort/include ort/lib
           file ort/lib/*.dylib
           echo "CPLUS_INCLUDE_PATH=$PWD/ort/include" >> "$GITHUB_ENV"
@@ -82,7 +85,7 @@ jobs:
           [ -d dist/piper/espeak-ng-data ] || cp -R pp-install/share/espeak-ng-data dist/piper/
           cd dist/piper
           # every dylib the build made, plus onnxruntime, wherever cmake put them
-          find ../../piper-src/build ../../piper-src/install ../../pp-install "$ORT_LIB" -name "*.dylib" -exec cp -n {} . \; 2>/dev/null || true
+          find ../../piper-src/build ../../piper-src/install ../../pp-install "$ORT_LIB" -name "*.dylib" -exec cp -nL {} . \; 2>/dev/null || true
           rm -rf *.dSYM pkgconfig include lib
           for b in piper piper_phonemize espeak-ng; do
             [ -f "$b" ] || continue
