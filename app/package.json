@@ -15,7 +15,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "dist": "npm run build && electron-builder",
-    "dist:dir": "npm run build && electron-builder --dir"
+    "dist:dir": "npm run build && electron-builder --dir",
+    "notices": "node scripts/notices.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.1",

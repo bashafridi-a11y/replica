@@ -1,5 +1,7 @@
 # Third-party software in Keepframe
 
+A summary. The complete list, with every package's version, copyright holders and full licence text, is in THIRD_PARTY_NOTICES.md (Settings → Licences and credits → Open full notices).
+
 | component | licence | how it's used |
 | --- | --- | --- |
 | Electron, Chromium, Node.js | MIT / BSD-style | application shell |
@@ -12,7 +14,8 @@
 | LaMa inpainting model (downloaded on first use, not bundled) | Apache-2.0 | AI eraser |
 | MediaPipe Tasks Vision + selfie segmenter, face landmarker and pose landmarker (lite) models | Apache-2.0 | background removal, face retouch, body shape |
 | React, Zustand, Immer | MIT | user interface |
-| Inter, Montserrat, Bebas Neue, Playfair Display, Permanent Marker, JetBrains Mono, Noto Sans (Arabic, Hebrew, Devanagari, Thai, JP, SC, KR) | SIL OFL 1.1 | bundled fonts |
+| Inter, Montserrat, Bebas Neue, Playfair Display, JetBrains Mono, Noto Sans (Arabic, Hebrew, Devanagari, Thai, JP, SC, KR) | SIL OFL 1.1 | bundled fonts |
+| Permanent Marker (Font Diner, Inc.) | Apache-2.0 | bundled font |
 
 FFmpeg is LGPL: you may replace `bin/ffmpeg` with your own build. Keepframe calls it as a separate program and does not link to it.
 | onnxruntime-node | MIT | runs the AI eraser and caption translation on the computer's processor |

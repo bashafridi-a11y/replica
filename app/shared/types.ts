@@ -400,6 +400,8 @@ export interface Api {
   piperDownload(id: string): Promise<void>;
   /** the third-party licences and credits file shipped with the app (markdown) */
   licences(): Promise<string>;
+  /** opens THIRD_PARTY_NOTICES.md (every package's licence text) in the system's viewer */
+  openNotices(): Promise<string>;
   /** features switched off until their licences are cleared */
   policy(): Promise<{ aiEraser: boolean }>;
   /** an exported file's length, shape and size (share helper) */

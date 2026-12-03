@@ -52,6 +52,7 @@ export function Credits({ onClose }: { onClose: () => void }) {
       <div className="modal credits" onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-label={t('Licences and credits')} data-testid="credits">
         <h2>{t('Licences and credits')}</h2>
         <p className="note">{t('Keepframe is built with these open-source parts and models. Thank you to everyone who made them.')}</p>
+        <button className="btn" onClick={() => void api.openNotices()} data-testid="open-notices">{t('Open full notices (every licence text)')}</button>
         {md === null ? <span className="spinner" /> : blocks}
         <h3>{t('Trademarks')}</h3>
         <p className="note" data-testid="trademarks">{t('Product and company names mentioned in Keepframe (such as camera log formats and keyboard layouts named after other editors) are trademarks of their owners and are used only to describe compatibility. Keepframe is not affiliated with or endorsed by them.')}</p>

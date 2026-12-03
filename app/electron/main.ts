@@ -405,6 +405,11 @@ function registerIpc() {
   });
 
   // open-source licences and credits, shown in Settings → Licences and credits
+  handle('app:openNotices', async () => {
+    const rp = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath ?? '';
+    for (const f of [path.join(rp, 'LICENSES', 'THIRD_PARTY_NOTICES.md'), path.join(__dirname, '..', '..', 'resources', 'LICENSES', 'THIRD_PARTY_NOTICES.md')]) if (fs.existsSync(f)) return shell.openPath(f);
+    return 'not found';
+  });
   handle('app:licences', () => {
     const rp = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath ?? '';
     for (const f of [path.join(rp, 'LICENSES', 'THIRD-PARTY.md'), path.join(__dirname, '..', '..', 'resources', 'LICENSES', 'THIRD-PARTY.md')]) if (fs.existsSync(f)) return fs.readFileSync(f, 'utf8');

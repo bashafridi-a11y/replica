@@ -105,6 +105,7 @@ jobs:
             ls resources/bin/${{ matrix.os }}-${{ matrix.arch }}/$f* >/dev/null 2>&1 || { echo "missing engine: $f"; exit 1; }
           done
           ls resources/models/whisper/ggml-base-q5_1.bin >/dev/null || { echo "missing Whisper model"; exit 1; }
+          npm run notices # THIRD_PARTY_NOTICES.md from what this build ships
           npm run build
           if [ -n "$YOUTUBE_CLIENT_SECRET" ]; then
             node -e 'require("fs").writeFileSync("dist-electron/electron/youtube.json", JSON.stringify({ clientSecret: process.env.YOUTUBE_CLIENT_SECRET }))'
