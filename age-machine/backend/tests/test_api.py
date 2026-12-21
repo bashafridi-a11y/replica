@@ -26,7 +26,7 @@ def make(detector=None, estimator=None, engine=None, settings=None):
     app = main.create_app(settings=settings or Settings(), detector=detector or FakeDetector(),
                           estimator=estimator,
                           engine_factory=(lambda: engine) if engine else None)
-    return TestClient(app), app
+    return TestClient(app, base_url="http://127.0.0.1:8765"), app
 
 
 def upload(c, age=30, gender="man", data=None):
@@ -228,3 +228,87 @@ def test_settings_roundtrip(am_home):
     cur["low_memory"] = True
     assert c.put("/api/settings", json=cur).status_code == 200
     assert c.get("/api/settings").json()["low_memory"] is True
+
+
+def test_foreign_host_header_rejected():
+    c, _ = make()
+    r = c.get("/api/sessions", headers={"Host": "evil.example:8765"})
+    assert r.status_code == 400
+
+
+def test_localhost_host_header_allowed():
+    c, _ = make()
+    assert c.get("/api/status", headers={"Host": "localhost:8765"}).status_code == 200
+
+
+def test_cross_origin_write_rejected():
+    c, app = make()
+    upload(c)
+    r = c.post("/api/delete-all", json={"confirm": "DELETE"},
+               headers={"Origin": "http://evil.example"})
+    assert r.status_code == 403
+    assert len(app.state.storage.list_sessions()) == 1
+    r = c.post("/api/photos", files={"file": ("me.jpg", jpeg(), "image/jpeg")},
+               data={"current_age": "30", "gender": "man"}, headers={"Origin": "null"})
+    assert r.status_code == 403
+
+
+def test_same_origin_write_allowed():
+    c, _ = make()
+    r = c.post("/api/delete-all", json={"confirm": "DELETE"},
+               headers={"Origin": "http://127.0.0.1:8765"})
+    assert r.status_code == 200
+
+
+def test_real_engine_refuses_session_without_age_check():
+    from agemachine.schemas import PhotoCheck
+    c, app = make(settings=Settings(engine="sdxl_instantid"), estimator=FakeEstimator())
+    chk = PhotoCheck(shot_type="face", width=8, height=8, faces=1, people=1, blur_score=100,
+                     yaw_deg=0, estimated_age=None, age_check_available=False, issues=[])
+    sess = app.state.storage.create_session(Image.new("RGB", (8, 8)), 30, "man", chk)
+    r = c.post("/api/jobs", json={"session_id": sess.id, "mode": "slider", "target_age": 40,
+                                  "options": {}})
+    assert r.status_code == 409
+    assert "Upload it again" in r.json()["message"]
+
+
+class StubbornEngine(MockEngine):
+    """Ignores cancel for a while, like a long model step."""
+    def __init__(self):
+        super().__init__(delay=0.0)
+        self.started = threading.Event()
+
+    def transform(self, img, req, progress, cancelled):
+        self.started.set()
+        time.sleep(1.0)
+        return img
+
+
+def test_delete_all_refuses_when_job_wont_stop(monkeypatch):
+    monkeypatch.setattr(main, "DELETE_WAIT_SECONDS", 0.2)
+    eng = StubbornEngine()
+    c, app = make(engine=eng)
+    sid = upload(c).json()["session"]["id"]
+    jid = c.post("/api/jobs", json={"session_id": sid, "mode": "slider", "target_age": 50,
+                                    "options": {}}).json()["job_id"]
+    assert eng.started.wait(5)
+    r = c.post("/api/delete-all", json={"confirm": "DELETE"})
+    assert r.status_code == 409
+    assert "still" in r.json()["message"]
+    assert len(app.state.storage.list_sessions()) == 1
+    wait_job(c, jid)
+
+
+def test_delete_all_includes_previous_storage_folders(tmp_path):
+    c, app = make()
+    upload(c)
+    old_root = app.state.storage.root
+    cur = c.get("/api/settings").json()
+    cur["storage_dir"] = str(tmp_path / "new place")
+    assert c.put("/api/settings", json=cur).status_code == 200
+    upload(c)
+    assert c.post("/api/delete-all", json={"confirm": "DELETE"}).json() == {"deleted": 2}
+    from agemachine.storage import Storage
+    assert Storage(old_root).list_sessions() == []
+    assert not any(p.is_file() for p in (old_root / "sessions").rglob("*")) \
+        if (old_root / "sessions").exists() else True

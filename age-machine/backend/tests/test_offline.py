@@ -56,3 +56,36 @@ def test_settings_roundtrip(am_home):
     config.save_settings(s)
     assert (am_home / "settings.json").exists()
     assert config.load_settings() == s
+
+
+def test_blocks_dns_lookup_of_external_name():
+    offline.install()
+    with pytest.raises(offline.OfflineViolation):
+        socket.getaddrinfo("example.com", 80)
+    with pytest.raises(offline.OfflineViolation):
+        socket.gethostbyname("example.com")
+
+
+def test_create_connection_by_name_blocked_before_dns():
+    offline.install()
+    with pytest.raises(offline.OfflineViolation):
+        socket.create_connection(("example.com", 80), timeout=1)
+
+
+def test_local_names_still_resolve():
+    offline.install()
+    assert socket.getaddrinfo("127.0.0.1", 80)
+    assert socket.getaddrinfo("localhost", 80)
+    assert socket.getaddrinfo(None, 80, flags=socket.AI_PASSIVE)
+
+
+def test_blocks_udp_sendto_external():
+    offline.install()
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        with pytest.raises(offline.OfflineViolation):
+            s.sendto(b"x", ("192.0.2.1", 9))
+        with pytest.raises(offline.OfflineViolation):
+            s.sendto(b"x", 0, ("192.0.2.1", 9))
+    finally:
+        s.close()

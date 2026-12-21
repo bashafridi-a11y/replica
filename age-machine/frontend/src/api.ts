@@ -26,7 +26,7 @@ export interface JobStatus {
 }
 export interface Settings {
   storage_dir: string | null; engine: "mock" | "sdxl_instantid"; low_memory: boolean;
-  quality: "fast" | "balanced" | "best"; face_restore: boolean;
+  quality: "fast" | "balanced" | "best"; face_restore: boolean; previous_storage_dirs?: string[];
 }
 export interface Status {
   engine: string; test_mode: boolean; banner: string | null; age_check_available: boolean;

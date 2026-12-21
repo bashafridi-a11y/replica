@@ -19,6 +19,8 @@ class Settings(BaseModel):
     low_memory: bool = False
     quality: Literal["fast", "balanced", "best"] = "balanced"
     face_restore: bool = True
+    # Folders used before the current one; "Delete all my photos" empties them too.
+    previous_storage_dirs: list[str] = []
 
 
 def home() -> Path:

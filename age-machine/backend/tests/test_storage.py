@@ -108,3 +108,11 @@ def test_no_permission_plain_message(s, monkeypatch):
     with pytest.raises(st.StorageError) as e:
         s.create_session(_img(), 30, "man", _check())
     assert "can't write to" in str(e.value) and "Settings" in str(e.value)
+
+
+def test_add_result_after_session_deleted_writes_nothing(s):
+    rec = s.create_session(_img(), 30, "man", _check())
+    s.delete_session(rec.id)
+    with pytest.raises(st.StorageError):
+        s.add_result(rec.id, _img(), {"mode": "slider", "target_age": 50, "seed": 1})
+    assert not (s.root / "sessions" / rec.id).exists()

@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path as FsPath
 from typing import Annotated, Any, Callable, Literal
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, File, Form, HTTPException, Path, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
 
 from . import age_gate, config, safety
@@ -23,8 +26,13 @@ log = logging.getLogger("agemachine")
 HOST = "127.0.0.1"
 PORT = 8765
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+DELETE_WAIT_SECONDS = 30.0
+LOCAL_HOSTS = ["127.0.0.1", "localhost"]
 TEST_MODE_BANNER = ("Test mode: the age and safety checks aren't installed yet. "
                     "Results are not real.")
+NOT_AGE_CHECKED = ("This photo was added before the age check was installed. "
+                   "Upload it again so it can be checked.")
+CROSS_SITE = "Age Machine blocked a request that came from another website."
 AGE_CHECK_MISSING = ("The age check isn't installed yet. Run setup to install it "
                      "before generating real images.")
 
@@ -46,6 +54,20 @@ def create_app(settings: Settings | None = None, detector: Detector | None = Non
                estimator: age_gate.AgeEstimator | None = None,
                engine_factory: Callable[[], AgeTransformer] | None = None) -> FastAPI:
     app = FastAPI(title="Age Machine", docs_url=None, redoc_url=None, openapi_url=None)
+    # Only answer to this computer's own names: stops other websites reaching the
+    # app through DNS rebinding.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
+
+    @app.middleware("http")
+    async def same_origin_writes(request: Request, call_next):
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            if origin is not None and urlsplit(origin).hostname not in LOCAL_HOSTS:
+                return JSONResponse({"message": CROSS_SITE}, status_code=403)
+            if request.headers.get("sec-fetch-site") == "cross-site":
+                return JSONResponse({"message": CROSS_SITE}, status_code=403)
+        return await call_next(request)
+
     st = app.state
     st.settings = settings or config.load_settings()
     st.storage = Storage(config.storage_root(st.settings))
@@ -159,9 +181,12 @@ def create_app(settings: Settings | None = None, detector: Detector | None = Non
     # jobs
     @app.post("/api/jobs")
     def create_job(body: JobIn):
-        _session_or_404(body.session_id)
-        if not test_mode() and st.estimator is None:
-            raise HTTPException(409, AGE_CHECK_MISSING)
+        session = _session_or_404(body.session_id)
+        if not test_mode():
+            if st.estimator is None:
+                raise HTTPException(409, AGE_CHECK_MISSING)
+            if not session.check.age_check_available:
+                raise HTTPException(409, NOT_AGE_CHECKED)
         jid = st.jobs.submit(body.session_id, body.mode, [body.target_age], body.options)
         return {"job_id": jid}
 
@@ -186,9 +211,14 @@ def create_app(settings: Settings | None = None, detector: Detector | None = Non
     def put_settings(body: Settings):
         if body.engine != "mock":
             raise HTTPException(400, "Only the test engine is available until phase 2.")
+        previous = list(st.settings.previous_storage_dirs)
         if body.storage_dir != st.settings.storage_dir:
+            old = str(st.storage.root)
+            if old not in previous:
+                previous.append(old)
             st.storage = Storage(config.storage_root(body))
             st.jobs.storage = st.storage
+        body.previous_storage_dirs = [d for d in previous if d != str(st.storage.root)]
         st.settings = body
         config.save_settings(body)
         return body.model_dump()
@@ -205,8 +235,16 @@ def create_app(settings: Settings | None = None, detector: Detector | None = Non
     def delete_all(body: DeleteAllIn):
         if body.confirm != "DELETE":
             raise HTTPException(400, "Type DELETE to confirm.")
-        st.jobs.cancel_all_and_wait(timeout=30)
-        return {"deleted": st.storage.delete_all()}
+        if not st.jobs.cancel_all_and_wait(timeout=DELETE_WAIT_SECONDS):
+            raise HTTPException(409, "A picture is still being made and couldn't be stopped "
+                                     "yet. Nothing was deleted. Try again in a moment.")
+        deleted = st.storage.delete_all()
+        for d in st.settings.previous_storage_dirs:
+            if (FsPath(d) / "agemachine.db").is_file():
+                deleted += Storage(FsPath(d)).delete_all()
+        st.settings.previous_storage_dirs = []
+        config.save_settings(st.settings)
+        return {"deleted": deleted}
 
     # web app
     dist = config.FRONTEND_DIST

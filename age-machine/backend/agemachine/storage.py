@@ -94,15 +94,17 @@ class Storage:
         rec = SessionRecord(id=uuid.uuid4().hex, created_at=_now(), current_age=current_age,
                             gender=gender, shot_type=check.shot_type, width=img.width,
                             height=img.height, check=check)
-        try:
-            self._write(img, self.original_path(rec.id))
-        except StorageError:
-            shutil.rmtree(self.sessions_dir / rec.id, ignore_errors=True)
-            raise
-        with self._db() as con:
-            con.execute("INSERT INTO sessions VALUES(?,?,?,?,?,?,?,?)",
-                        (rec.id, rec.created_at, rec.current_age, rec.gender, rec.shot_type,
-                         rec.width, rec.height, check.model_dump_json()))
+        with self._lock:
+            try:
+                self._write(img, self.original_path(rec.id))
+                with self._db() as con:
+                    con.execute("INSERT INTO sessions VALUES(?,?,?,?,?,?,?,?)",
+                                (rec.id, rec.created_at, rec.current_age, rec.gender,
+                                 rec.shot_type, rec.width, rec.height,
+                                 check.model_dump_json()))
+            except Exception:
+                shutil.rmtree(self.sessions_dir / rec.id, ignore_errors=True)
+                raise
         return rec
 
     @staticmethod
@@ -124,31 +126,43 @@ class Storage:
         return [self._session(r) for r in rows]
 
     def delete_session(self, session_id: str) -> None:
-        with self._db() as con:
-            con.execute("DELETE FROM sessions WHERE id=?", (session_id,))
-        shutil.rmtree(self.sessions_dir / session_id, ignore_errors=True)
+        with self._lock:
+            with self._db() as con:
+                con.execute("DELETE FROM sessions WHERE id=?", (session_id,))
+            shutil.rmtree(self.sessions_dir / session_id, ignore_errors=True)
 
     def delete_all(self) -> int:
-        with self._db() as con:
-            n = con.execute("SELECT count(*) FROM sessions").fetchone()[0]
-            con.execute("DELETE FROM results")
-            con.execute("DELETE FROM sessions")
         with self._lock:
+            with self._db() as con:
+                n = con.execute("SELECT count(*) FROM sessions").fetchone()[0]
+                con.execute("DELETE FROM results")
+                con.execute("DELETE FROM sessions")
             con = sqlite3.connect(self.db_path)
             con.execute("VACUUM")
             con.close()
-        shutil.rmtree(self.sessions_dir, ignore_errors=True)
+            shutil.rmtree(self.sessions_dir, ignore_errors=True)
         return n
 
     # results
     def add_result(self, session_id: str, img: Image.Image, fields: dict) -> ResultRecord:
         rec = ResultRecord(id=uuid.uuid4().hex, session_id=session_id, created_at=_now(),
                            **fields)
-        self._write(img, self.result_path(session_id, rec.id))
-        with self._db() as con:
-            con.execute("INSERT INTO results VALUES(?,?,?,?,?,?,?,?,?)",
-                        (rec.id, session_id, rec.created_at, rec.mode, rec.target_age,
-                         rec.weight_step, rec.seed, json.dumps(rec.settings), rec.likeness))
+        # Under the lock, so a delete can't run between the check and the write:
+        # a result for a deleted photo must never land on disk.
+        with self._lock:
+            if self.get_session(session_id) is None:
+                raise StorageError("This photo was deleted, so the result wasn't saved.")
+            path = self.result_path(session_id, rec.id)
+            self._write(img, path)
+            try:
+                with self._db() as con:
+                    con.execute("INSERT INTO results VALUES(?,?,?,?,?,?,?,?,?)",
+                                (rec.id, session_id, rec.created_at, rec.mode, rec.target_age,
+                                 rec.weight_step, rec.seed, json.dumps(rec.settings),
+                                 rec.likeness))
+            except Exception:
+                path.unlink(missing_ok=True)
+                raise
         return rec
 
     def list_results(self, session_id: str) -> list[ResultRecord]:
