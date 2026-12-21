@@ -226,11 +226,26 @@ def create_app(settings: Settings | None = None, detector: Detector | None = Non
     return app
 
 
+def port_in_use(port: int, host: str = HOST) -> bool:
+    import socket
+    with socket.socket() as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind((host, port))
+        except OSError:
+            return True
+    return False
+
+
 def run() -> None:
     from . import offline
     offline.install(strict=True)
     import uvicorn
     logging.basicConfig(level=logging.INFO)
+    if port_in_use(PORT):
+        print(f"Age Machine already seems to be running. Open http://{HOST}:{PORT} "
+              "in your browser, or close the other copy first.")
+        raise SystemExit(1)
     print(f"Age Machine is running at http://{HOST}:{PORT}  (press Ctrl+C to stop)")
     uvicorn.run(create_app(), host=HOST, port=PORT, log_level="warning")
 
